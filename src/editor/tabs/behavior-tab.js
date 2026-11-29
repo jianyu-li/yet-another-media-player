@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, nothing } from "lit";
 import { localize } from "../../localize/localize.js";
 import { normalizeCollapsedMode } from "../../constants.js";
 
@@ -297,7 +297,7 @@ export function renderBehaviorTab() {
               : this._config.entities?.length === 1 &&
                   collapsedMode === "mini" &&
                   this._config.expand_on_search !== true
-                ? "Not available with one entity in Always Collapsed mode unless Expand on Search is enabled"
+                ? localize("editor.subtitles.not_available_single_collapsed")
                 : ""
           }"
         >
@@ -501,16 +501,66 @@ export function renderBehaviorTab() {
         data-search-keys="lrclib_url lrclib url lyrics lyrics_url custom_lyrics"
         class="form-row"
       >
-        <ha-selector
-          .hass=${this.hass}
-          class="full-width"
-          .selector=${{ text: {} }}
-          .value=${this._config.lrclib_url || ""}
-          .disabled=${this._config.lyrics_source === "mass"}
-          label="${localize("editor.labels.lrclib_url")}"
-          helper="${localize("editor.subtitles.lrclib_url")}"
-          @value-changed=${(e) => this._updateConfig("lrclib_url", e.detail.value)}
-        ></ha-selector>
+        <div class="editor-field-wrapper">
+          ${
+            this._config.lyrics_source !== "mass" &&
+            this._isTemplateMode("lrclib_url", this._config.lrclib_url)
+              ? html`
+                  <div class="grow-children" style="flex-direction: column;">
+                    <span class="form-label">${localize("editor.labels.lrclib_url")}</span>
+                    <ha-code-editor
+                      lint
+                      .hass=${this.hass}
+                      mode="jinja2"
+                      autocomplete-entities
+                      label="${localize("editor.labels.lrclib_url")}"
+                      .value=${
+                        typeof this._config.lrclib_url === "string" ? this._config.lrclib_url : ""
+                      }
+                      @value-changed=${(e) => this._updateConfig("lrclib_url", e.detail.value)}
+                    ></ha-code-editor>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateToggle(
+                      "lrclib_url",
+                      this._config.lrclib_url,
+                      (v) => this._updateConfig("lrclib_url", v),
+                      this._config.lyrics_source === "mass"
+                    )}
+                  </div>
+                `
+              : html`
+                  <div class="grow-children">
+                    <ha-selector
+                      .hass=${this.hass}
+                      class="full-width"
+                      .selector=${{ text: {} }}
+                      .value=${
+                        typeof this._config.lrclib_url === "string" ? this._config.lrclib_url : ""
+                      }
+                      .disabled=${this._config.lyrics_source === "mass"}
+                      label="${localize("editor.labels.lrclib_url")}"
+                      helper="${localize("editor.subtitles.lrclib_url")}"
+                      @value-changed=${(e) => this._updateConfig("lrclib_url", e.detail.value)}
+                    ></ha-selector>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateToggle(
+                      "lrclib_url",
+                      this._config.lrclib_url,
+                      (v) => this._updateConfig("lrclib_url", v),
+                      this._config.lyrics_source === "mass"
+                    )}
+                  </div>
+                `
+          }
+        </div>
+        ${
+          this._config.lyrics_source !== "mass" &&
+          this._isTemplateMode("lrclib_url", this._config.lrclib_url)
+            ? html`<div class="config-subtitle">${localize("editor.subtitles.lrclib_url")}</div>`
+            : nothing
+        }
       </div>
       <div class="form-row form-row-multi-column">
         <div class="grow-children">

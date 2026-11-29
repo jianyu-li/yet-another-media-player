@@ -748,6 +748,19 @@ describe("mass_queue v0.11.0 Skip & Similar Songs + Non-Admin get_info Fallback"
       assert.equal(card._seekAnchor.position, 45);
     });
 
+    it("rolls back optimistic _seekAnchor and _seekConvergenceLock when mass_queue.skip rejects and SUPPORT_SEEK is unsupported", async () => {
+      card._massQueueAvailable = true;
+      card.hass.states["media_player.ma_podcast"].attributes.supported_features = 0;
+      card.hass.callService = async () => {
+        throw new Error("mass_queue.skip failed");
+      };
+
+      await card._onControlClick("skip_forward");
+
+      assert.equal(card._seekAnchor, null);
+      assert.equal(card._seekConvergenceLock, 0);
+    });
+
     it("_isPodcastOrAudiobookPlaying and _canSkipPlayback do not treat a paused companion MA entity as active on unrelated music, and return true when playing same media with podcast metadata", () => {
       card.config = {
         entities: [

@@ -770,15 +770,26 @@ export class YetAnotherMediaPlayerEditor extends LitElement {
    */
   _getEffectiveTemplate() {
     const raw = this._yamlConfig?.template || "custom";
+    const norm = String(raw)
+      .toLowerCase()
+      .trim()
+      .replace(/[-\s]+/g, "_");
     if (
-      raw === "group_players" ||
-      raw === "players" ||
-      raw === "dedicated_players" ||
-      raw === "dedicated_grouping" ||
-      raw === "transfer_queue" ||
-      raw === "dedicated_transfer_queue"
+      norm === "group_players" ||
+      norm === "players" ||
+      norm === "player" ||
+      norm === "dedicated_players" ||
+      norm === "dedicated_grouping" ||
+      norm === "transfer_queue" ||
+      norm === "dedicated_transfer_queue"
     ) {
       return "dedicated_grouping";
+    }
+    if (norm === "search" || norm === "dedicated_search") {
+      return "dedicated_search";
+    }
+    if (norm === "tiny" || norm === "tiny_player") {
+      return "tiny";
     }
     return raw;
   }

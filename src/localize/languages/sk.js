@@ -38,8 +38,6 @@ export default {
     template_label: "Šablóna karty",
     template_adjusted: "Upravené šablónou karty: {template}",
     template_overridden: "Predvolená hodnota šablóny ({template}) prepísaná — kliknutím obnovíte",
-    template_dropdown_info:
-      "Aktívna šablóna: {template}. Možnosti označené touto ikonou sú upravené touto šablónou.",
     template_filter_banner: "Zobrazujú sa možnosti ovplyvnené šablónou {template}",
     template_filter_tooltip_off: "Filtrovať možnosti ovplyvnené šablónou {template}",
     template_filter_tooltip_on: "Filter šablóny aktívny — kliknutím zobrazíte všetky možnosti",
@@ -248,6 +246,8 @@ export default {
       not_available_alt_collapsed:
         "Nedostupné s alternatívnym indikátorom priebehu alebo v režime Vždy zbalené.",
       not_available_collapsed: "Nedostupné, keď je zapnuté Vždy zbalené.",
+      not_available_single_collapsed:
+        "Nedostupné pri jednej entite v režime 'Vždy zbalené', pokiaľ nie je zapnuté 'Rozbaliť pri vyhľadávaní'",
       not_available_tiny: "Nedostupné v režime Tiny",
       forced_by_card_type_tiny: "Riadené typom karty: Tiny",
       only_available_collapsed: "Dostupné len pri zapnutom režime Vždy zbalené.",

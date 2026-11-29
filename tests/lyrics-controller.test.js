@@ -774,7 +774,7 @@ describe("LyricsController & Lyric Helpers", () => {
         }
       });
 
-      it("catches error and safely returns empty array when HTTP 503 persists after retry", async (context) => {
+      it("catches error and returns null when HTTP 503 persists after retry", async (context) => {
         const clock = context.mock.timers;
         clock.enable({ apis: ["setTimeout"] });
         const controller = new LyricsController(mockHost);
@@ -804,7 +804,7 @@ describe("LyricsController & Lyric Helpers", () => {
 
           const lyrics = await fetchPromise;
           assert.strictEqual(fetchCallCount, 2);
-          assert.deepStrictEqual(lyrics, []);
+          assert.strictEqual(lyrics, null);
         } finally {
           console.warn = originalWarn;
           globalThis.fetch = originalFetch;
@@ -1042,6 +1042,125 @@ describe("LyricsController & Lyric Helpers", () => {
         customController.cache.set("custom_key", [{ time: 10, text: "Custom Line" }]);
         assert.strictEqual(customCache.size, 1);
         assert.strictEqual(sharedLyricsCache.size, 0);
+      });
+
+      it("does not abort or poison shared cache for a second waiter when the first waiter cancels mid-flight", async (context) => {
+        const clock = context.mock.timers;
+        clock.enable({ apis: ["setTimeout"] });
+        const originalFetch = globalThis.fetch;
+        let fetchCallCount = 0;
+
+        globalThis.fetch = /** @type {any} */ (
+          async () => {
+            fetchCallCount++;
+            if (fetchCallCount === 1) {
+              return {
+                ok: false,
+                status: 503,
+                headers: new Headers({ "Retry-After": "1" }),
+              };
+            }
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                syncedLyrics: "[00:01.00] Shared survivor line",
+              }),
+            };
+          }
+        );
+
+        try {
+          const c1 = new LyricsController(/** @type {any} */ (mockHost));
+          c1.active = true;
+          mockHost._lyricsActive = true;
+
+          const mockHost2 = /** @type {any} */ ({
+            ...mockHost,
+            _massLyrics: [],
+            _lyricsActive: true,
+            requestUpdate: mock.fn(),
+          });
+          const c2 = new LyricsController(/** @type {any} */ (mockHost2));
+          c2.active = true;
+
+          const p1 = c1.fetchLyrics();
+          const p2 = c2.fetchLyrics();
+
+          await new Promise((resolve) => setImmediate(resolve));
+
+          // First controller switches tracks / disconnects while backoff is pending
+          c1.currentFetchToken = Symbol("cancelledToken");
+
+          clock.tick(3500);
+          await Promise.all([p1, p2]);
+
+          assert.strictEqual(fetchCallCount, 2);
+          assert.strictEqual(c2.lyrics.length, 1);
+          assert.strictEqual(c2.lyrics[0].text, "Shared survivor line");
+          const cacheKey = "spotify://track/123:Queen:Bohemian Rhapsody";
+          assert.strictEqual(sharedLyricsCache.get(cacheKey)?.[0]?.text, "Shared survivor line");
+        } finally {
+          globalThis.fetch = originalFetch;
+        }
+      });
+
+      it("sets error=true and does not cache [] on persistent 503 so subsequent fetchLyrics() retries and succeeds", async (context) => {
+        const clock = context.mock.timers;
+        clock.enable({ apis: ["setTimeout"] });
+        const originalFetch = globalThis.fetch;
+        const originalWarn = console.warn;
+        console.warn = () => {};
+        let fetchCallCount = 0;
+
+        globalThis.fetch = /** @type {any} */ (
+          async () => {
+            fetchCallCount++;
+            if (fetchCallCount <= 2) {
+              return {
+                ok: false,
+                status: 503,
+                headers: new Headers({ "Retry-After": "1" }),
+              };
+            }
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                syncedLyrics: "[00:03.00] Recovered after outage",
+              }),
+            };
+          }
+        );
+
+        try {
+          const controller = new LyricsController(/** @type {any} */ (mockHost));
+          controller.active = true;
+          mockHost._lyricsActive = true;
+
+          const p1 = controller.fetchLyrics();
+          await new Promise((resolve) => setImmediate(resolve));
+          clock.tick(3500);
+          await p1;
+
+          assert.strictEqual(fetchCallCount, 2);
+          assert.strictEqual(controller.error, true);
+          assert.strictEqual(mockHost._lyricsError, true);
+          assert.strictEqual(sharedLyricsCache.size, 0);
+
+          const p2 = controller.fetchLyrics();
+          await new Promise((resolve) => setImmediate(resolve));
+          await p2;
+
+          assert.strictEqual(fetchCallCount, 3);
+          assert.strictEqual(controller.error, false);
+          assert.strictEqual(mockHost._lyricsError, false);
+          assert.strictEqual(controller.lyrics.length, 1);
+          assert.strictEqual(controller.lyrics[0].text, "Recovered after outage");
+        } finally {
+          console.warn = originalWarn;
+          globalThis.fetch = originalFetch;
+        }
       });
     });
   });

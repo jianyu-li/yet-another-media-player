@@ -38,8 +38,6 @@ export default {
     template_label: "Шаблон картице",
     template_adjusted: "Прилагођено шаблоном картице: {template}",
     template_overridden: "Подразумевано за шаблон ({template}) прегласано — кликни за ресетовање",
-    template_dropdown_info:
-      "Шаблон активан: {template}. Опције означене овом иконом су прилагођене овим шаблоном.",
     template_filter_banner: "Приказују се опције на које утиче {template}",
     template_filter_tooltip_off: "Филтрирај на опције на које утиче {template}",
     template_filter_tooltip_on: "Филтер шаблона активан — кликни за приказ свих опција",
@@ -242,6 +240,8 @@ export default {
       not_available_alt_collapsed:
         "Није доступно са алтернативном траком напретка или у режиму Увек сажето",
       not_available_collapsed: "Није доступно када је омогућено Увек сажето",
+      not_available_single_collapsed:
+        "Није доступно са једним ентитетом у режиму Увек сажето осим ако је укључено Прошири при претрази",
       not_available_tiny: "Није доступно у Tiny режиму",
       forced_by_card_type_tiny: "Контролише се типом картице: Tiny",
       only_available_collapsed: "Доступно само када је омогућено Увек сажето",

@@ -39,8 +39,6 @@ export default {
     template_adjusted: "Prilagojeno s predlogo kartice: {template}",
     template_overridden:
       "Privzeta vrednost predloge ({template}) prepisana — kliknite za ponastavitev",
-    template_dropdown_info:
-      "Aktivna predloga: {template}. Možnosti, označene s to ikono, so prilagojene s to predlogo.",
     template_filter_banner: "Prikaz možnosti, na katere vpliva {template}",
     template_filter_tooltip_off: "Filtriraj na možnosti, na katere vpliva {template}",
     template_filter_tooltip_on: "Filter predlog aktiven — kliknite za prikaz vseh možnosti",
@@ -232,6 +230,8 @@ export default {
         "Vnesite Jinja predlogo, ki vrne entity_id daljinskega upravljalnika (npr. remote.dnevna_soba_tv):",
       not_available_alt_collapsed: "Ni na voljo z alternativno vrstico napredka.",
       not_available_collapsed: "Ni na voljo v vedno skrčenem načinu.",
+      not_available_single_collapsed:
+        "Ni na voljo z eno entiteto v načinu 'Vedno strnjeno', razen če je omogočeno 'Razširi ob iskanju'",
       not_available_tiny: "Ni na voljo v načinu Tiny",
       forced_by_card_type_tiny: "Nadzoruje Vrsta kartice: Tiny",
       only_available_collapsed: "Na voljo le v vedno skrčenem načinu.",
