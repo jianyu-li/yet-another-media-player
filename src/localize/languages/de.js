@@ -38,8 +38,6 @@ export default {
     template_label: "Karten-Vorlage",
     template_adjusted: "Angepasst durch Karten-Vorlage: {template}",
     template_overridden: "Vorlagen-Standard ({template}) überschrieben – zum Zurücksetzen klicken",
-    template_dropdown_info:
-      "Vorlage aktiv: {template}. Optionen mit diesem Symbol werden durch diese Vorlage angepasst.",
     template_filter_banner: "Optionen werden angezeigt, die von {template} beeinflusst werden",
     template_filter_tooltip_off: "Auf von {template} beeinflusste Optionen filtern",
     template_filter_tooltip_on: "Vorlagenfilter aktiv – zum Anzeigen aller Optionen klicken",
@@ -247,6 +245,8 @@ export default {
       not_available_alt_collapsed:
         "Nicht verfügbar mit alternativem Fortschrittsbalken oder im Modus 'Immer eingeklappt'.",
       not_available_collapsed: "Nicht verfügbar, wenn 'Immer eingeklappt' aktiviert ist.",
+      not_available_single_collapsed:
+        "Bei nur einer Entität im Modus 'Immer eingeklappt' nicht verfügbar, es sei denn, 'Bei Suche erweitern' ist aktiviert",
       not_available_tiny: "Nicht verfügbar im Tiny-Modus",
       forced_by_card_type_tiny: "Gesteuert durch Kartentyp: Tiny",
       only_available_collapsed: "Nur verfügbar, wenn 'Immer eingeklappt' aktiviert ist.",

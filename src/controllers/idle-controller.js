@@ -54,10 +54,10 @@ const IDLE_SCREEN_SEARCH_FILTER_MAP = Object.freeze({
 
 export class IdleController {
   /**
-   * @param {YetAnotherMediaPlayerCard} host
+   * @param {any} host
    */
   constructor(host) {
-    /** @type {YetAnotherMediaPlayerCard} */
+    /** @type {any} */
     this.host = host;
     if (host && typeof host.addController === "function") {
       host.addController(this);

@@ -468,6 +468,26 @@ describe("YetAnotherMediaPlayerEditor - Template Indicators and Reset", () => {
         );
       }
     });
+
+    it("normalizes search and tiny template aliases", () => {
+      editor.setConfig({
+        entities: ["media_player.living_room"],
+        template: "search",
+      });
+      assert.equal(editor._getEffectiveTemplate(), "dedicated_search");
+
+      for (const alias of ["tiny", "tiny_player", "tiny-player"]) {
+        editor.setConfig({
+          entities: ["media_player.living_room"],
+          template: alias,
+        });
+        assert.equal(
+          editor._getEffectiveTemplate(),
+          "tiny",
+          `Expected alias ${alias} to normalize to tiny`
+        );
+      }
+    });
   });
 
   describe("_isTemplateAdjusted", () => {

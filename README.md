@@ -83,7 +83,7 @@ Below you will find a list of all configuration options.
 | `lyrics_mode`             | choice       | No           | `default`   | Choose the lyrics display mode: `default` (sync + highlight), `scroll` (sync + no highlight), or `text` (plain text) |
 | `lyrics_source`           | choice       | No           | `mass_lrclib` | Choose where to fetch lyrics: `mass_lrclib` (MA with LRCLIB fallback), `mass` (MA only), `lrclib` (LRCLIB only), or `lrclib_mass` (LRCLIB with MA fallback). Note: MA sources require [mass_queue](#native-synced-lyrics-mass_queue) |
 | `lyrics_pre_roll`         | number       | No           | `0`       | Adjust the timing of lyric highlighting in seconds (positive to advance, negative to delay) |
-| `lrclib_url`              | string       | No           | `""`      | Custom LRCLIB API base URL for self-hosted instances (defaults to `https://lrclib.net`) |
+| `lrclib_url`              | string       | No           | `""`      | Custom LRCLIB API base URL for self-hosted instances (defaults to `https://lrclib.net`) ([Supports Templates](#template-support)) |
 |                                                                                                 |
 | **Search**                 |              |              |             |                                                                                                 |
 | `search_results_limit`     | number       | No           | `20`        | Maximum number of results to request per media category (artist/album/track/etc.) across favorites, recently played, and standard searches; set to `0` to fall back to Music Assistant’s own limits |
@@ -936,6 +936,7 @@ The following configuration keys support templates:
 - **`control_layout`**: Dynamically select the control layout style (`classic` or `modern`).
 - **`show_chip_row`**: Dynamically control chip row visibility mode (`auto`, `always`, `in_menu`, or `in_menu_on_idle`).
 - **`in_menu`**: Dynamically determine where an action is placed (`true`, `false`, or `hidden`).
+- **`lrclib_url`**: Dynamically resolve the LRCLIB lyrics API base URL.
 - **`image_url` / `missing_art_url`**: (Inside `media_artwork_overrides`) Dynamically determine artwork.
 
 ## Available Variables

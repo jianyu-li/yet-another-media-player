@@ -31,7 +31,7 @@ export function clearSharedLyricsCacheForTests() {
   sharedLyricsCache.clear();
 }
 
-/** @type {Map<string, Promise<LyricsLine[]>>} */
+/** @type {Map<string, Promise<LyricsLine[] | null>>} */
 export const inFlightLrclibRequests = new Map();
 
 /**
@@ -461,6 +461,9 @@ export class LyricsController {
         } else {
           lyrics = lrclibResults && lrclibResults.length > 0 ? lrclibResults : massResults;
         }
+        if ((!lyrics || lyrics.length === 0) && (massResults === null || lrclibResults === null)) {
+          lyrics = null;
+        }
       }
 
       if (this.currentFetchToken === fetchToken) {
@@ -506,7 +509,7 @@ export class LyricsController {
    * Internal helper to fetch lyrics from Music Assistant.
    * @param {HassEntity} activeState
    * @param {symbol} fetchToken
-   * @returns {Promise<LyricsLine[]>}
+   * @returns {Promise<LyricsLine[] | null>}
    */
   async getMassLyrics(activeState, fetchToken) {
     const host = this.host;
@@ -597,6 +600,7 @@ export class LyricsController {
       }
     } catch (e) {
       console.warn("YAMP: MA Lyrics fetch failed:", e);
+      return null;
     }
     return [];
   }
@@ -608,7 +612,7 @@ export class LyricsController {
    * @param {string | null | undefined} [album]
    * @param {number | null | undefined} [duration]
    * @param {symbol} [fetchToken]
-   * @returns {Promise<LyricsLine[]>}
+   * @returns {Promise<LyricsLine[] | null>}
    */
   async getLrclibLyrics(artist, title, album, duration, fetchToken) {
     if (!artist || !title) return [];
@@ -640,18 +644,31 @@ export class LyricsController {
 
       const dedupKey = `${baseUrl}:${cleanArtist}:${cleanTitle}:${cleanAlbum}:${duration ? Math.round(duration) : ""}`;
 
+      const waiter = { controller: this, fetchToken };
+
       if (inFlightLrclibRequests.has(dedupKey)) {
         const existingPromise = inFlightLrclibRequests.get(dedupKey);
         if (existingPromise && /** @type {any} */ (existingPromise)._fetchFn === globalThis.fetch) {
+          /** @type {Set<{ controller: LyricsController, fetchToken: symbol | undefined }> | undefined} */
+          const existingWaiters = /** @type {any} */ (existingPromise)._waiters;
+          if (existingWaiters) {
+            existingWaiters.add(waiter);
+          }
           const results = await existingPromise;
           if (fetchToken && this.currentFetchToken !== fetchToken) return [];
-          return results || [];
+          return results;
         } else {
           inFlightLrclibRequests.delete(dedupKey);
         }
       }
 
-      /** @type {Promise<LyricsLine[]>} */
+      const waiters = new Set([waiter]);
+      const hasActiveWaiter = () =>
+        Array.from(waiters).some(
+          (w) => !w.fetchToken || w.controller.currentFetchToken === w.fetchToken
+        );
+
+      /** @type {Promise<LyricsLine[] | null>} */
       const requestPromise = (async () => {
         const headers = {
           "Lrclib-Client": `yet-another-media-player/${version} (https://github.com/jianyu-li/yet-another-media-player)`,
@@ -664,7 +681,7 @@ export class LyricsController {
          */
         const fetchWithRetry = async (targetUrl) => {
           let response = await fetch(targetUrl, { headers });
-          if (fetchToken && this.currentFetchToken !== fetchToken) return null;
+          if (!hasActiveWaiter()) return null;
 
           if (response.status === 503 || response.status === 429) {
             let delayMs = 1000;
@@ -687,12 +704,12 @@ export class LyricsController {
             delayMs = Math.min(3000, Math.max(500, delayMs));
             delayMs += Math.floor(Math.random() * 250);
 
-            if (fetchToken && this.currentFetchToken !== fetchToken) return null;
+            if (!hasActiveWaiter()) return null;
             await new Promise((resolve) => setTimeout(resolve, delayMs));
-            if (fetchToken && this.currentFetchToken !== fetchToken) return null;
+            if (!hasActiveWaiter()) return null;
 
             response = await fetch(targetUrl, { headers });
-            if (fetchToken && this.currentFetchToken !== fetchToken) return null;
+            if (!hasActiveWaiter()) return null;
           }
 
           if (!response.ok && response.status !== 404) {
@@ -707,8 +724,8 @@ export class LyricsController {
         if (duration) url += `&duration=${Math.round(duration)}`;
 
         const response = await fetchWithRetry(url);
-        if (fetchToken && this.currentFetchToken !== fetchToken) return [];
-        if (!response) return [];
+        if (!hasActiveWaiter()) return null;
+        if (!response) return null;
 
         /** @type {any} */
         let data = null;
@@ -717,8 +734,8 @@ export class LyricsController {
         } else {
           const searchUrl = `${baseUrl}/search?artist_name=${encodeURIComponent(cleanArtist)}&track_name=${encodeURIComponent(cleanTitle)}`;
           const searchRes = await fetchWithRetry(searchUrl);
-          if (fetchToken && this.currentFetchToken !== fetchToken) return [];
-          if (!searchRes) return [];
+          if (!hasActiveWaiter()) return null;
+          if (!searchRes) return null;
 
           if (searchRes.ok) {
             const results = await searchRes.json();
@@ -746,17 +763,20 @@ export class LyricsController {
       })();
 
       /** @type {any} */ (requestPromise)._fetchFn = globalThis.fetch;
+      /** @type {any} */ (requestPromise)._waiters = waiters;
       inFlightLrclibRequests.set(dedupKey, requestPromise);
       try {
         const results = await requestPromise;
         if (fetchToken && this.currentFetchToken !== fetchToken) return [];
-        return results || [];
+        return results;
       } finally {
-        inFlightLrclibRequests.delete(dedupKey);
+        if (inFlightLrclibRequests.get(dedupKey) === requestPromise) {
+          inFlightLrclibRequests.delete(dedupKey);
+        }
       }
     } catch (e) {
       console.warn("YAMP: LRCLIB Lyrics fetch failed:", e);
+      return null;
     }
-    return [];
   }
 }

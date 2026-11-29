@@ -726,5 +726,49 @@ describe("Kiosk Satellite Optimizations & Runtime Integrations", () => {
       g.window.dispatchEvent(new CustomEvent("kiosksatellite:screenoff"));
       assert.equal(card._kioskObscured, false);
     });
+
+    it("_initKioskSatellite catches sync throw in getDeviceInfo, retries after rejection, and ignores callbacks when disconnected", async () => {
+      let attempt = 0;
+      const getDeviceInfoMock = mock.fn(() => {
+        attempt++;
+        if (attempt === 1) {
+          throw new Error("sync getDeviceInfo failure");
+        }
+        return Promise.resolve({ name: "Recovered Echo" });
+      });
+
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        getDeviceInfo: getDeviceInfoMock,
+      };
+
+      const card1 = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card1.requestUpdate = mock.fn();
+      assert.doesNotThrow(() => card1._initKioskSatellite());
+      await new Promise((r) => setTimeout(r, 10));
+      assert.equal(card1._kioskDeviceName, "");
+
+      // Next card retries after failed promise was cleared
+      const card2 = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card2.isConnected = false;
+      card2.requestUpdate = mock.fn();
+      let resolveState;
+      const statePromise = new Promise((r) => {
+        resolveState = r;
+      });
+      g.window.kioskSatellite.getKioskState = () => statePromise;
+
+      card2._initKioskSatellite();
+      resolveState?.({ screenOn: false });
+      await new Promise((r) => setTimeout(r, 10));
+
+      assert.equal(getDeviceInfoMock.mock.calls.length, 2);
+      assert.equal(card2._kioskDeviceName, "");
+      assert.equal(card2._kioskObscured, false);
+      assert.equal(card2.requestUpdate.mock.calls.length, 0);
+
+      card1._cleanupKioskSatellite();
+      card2._cleanupKioskSatellite();
+    });
   });
 });

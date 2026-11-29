@@ -39,8 +39,6 @@ export default {
     template_adjusted: "Regolato dal modello di scheda: {template}",
     template_overridden:
       "Predefinito del modello ({template}) sovrascritto — fai clic per ripristinare",
-    template_dropdown_info:
-      "Modello attivo: {template}. Le opzioni contrassegnate da questa icona sono regolate da questo modello.",
     template_filter_banner: "Mostra le opzioni interessate da {template}",
     template_filter_tooltip_off: "Filtra per le opzioni interessate da {template}",
     template_filter_tooltip_on: "Filtro modello attivo — fai clic per mostrare tutte le opzioni",
@@ -232,6 +230,8 @@ export default {
         "Modello Jinja che restituisce un entity_id telecomando (es. remote.salotto_tv):",
       not_available_alt_collapsed: "Non disponibile in modo contratto.",
       not_available_collapsed: "Non disponibile se contratto.",
+      not_available_single_collapsed:
+        "Non disponibile con una sola entità in modalità 'Sempre compresso' a meno che 'Espandi durante la ricerca' non sia abilitato",
       not_available_tiny: "Non disponibile in modalità Tiny",
       forced_by_card_type_tiny: "Controllato da Tipo di scheda: Tiny",
       only_available_collapsed: "Solo disponibile se contratto.",

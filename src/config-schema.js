@@ -265,6 +265,7 @@ export const TEMPLATE_SUPPORTED_FIELDS = Object.freeze(
     "remote_platform",
     "remote_commands",
     "disable_auto_select",
+    "lrclib_url",
   ])
 );
 

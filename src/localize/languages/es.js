@@ -39,8 +39,6 @@ export default {
     template_adjusted: "Ajustado por la plantilla de tarjeta: {template}",
     template_overridden:
       "Predeterminado de plantilla ({template}) anulado — pulse para restablecer",
-    template_dropdown_info:
-      "Plantilla activa: {template}. Las opciones marcadas con este icono están ajustadas por esta plantilla.",
     template_filter_banner: "Mostrando opciones afectadas por {template}",
     template_filter_tooltip_off: "Filtrar por opciones afectadas por {template}",
     template_filter_tooltip_on:
@@ -235,6 +233,8 @@ export default {
         "Plantilla Jinja que resuelve un entity_id remoto (p.ej. remote.salon_tv):",
       not_available_alt_collapsed: "No disponible en modo contraído.",
       not_available_collapsed: "No disponible si está contraído.",
+      not_available_single_collapsed:
+        "No disponible con una sola entidad en el modo 'Siempre contraído' a menos que 'Expandir al buscar' esté activado",
       not_available_tiny: "No disponible en modo Tiny",
       forced_by_card_type_tiny: "Controlado por Tipo de tarjeta: Tiny",
       only_available_collapsed: "Solo disponible si está contraído.",

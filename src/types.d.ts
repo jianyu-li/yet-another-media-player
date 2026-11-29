@@ -556,7 +556,7 @@ export declare class VolumeHoldController {
 export declare const MAX_LYRICS_CACHE_SIZE: number;
 export declare const sharedLyricsCache: Map<string, LyricsLine[]>;
 export declare function clearSharedLyricsCacheForTests(): void;
-export declare const inFlightLrclibRequests: Map<string, Promise<LyricsLine[]>>;
+export declare const inFlightLrclibRequests: Map<string, Promise<LyricsLine[] | null>>;
 export declare function clearInFlightLrclibRequestsForTests(): void;
 
 export declare class LyricsController {
@@ -581,14 +581,14 @@ export declare class LyricsController {
   toggle(forceState?: boolean): boolean;
   checkTrackLyrics(): void;
   fetchLyrics(): Promise<void>;
-  getMassLyrics(activeState: any, fetchToken: symbol): Promise<LyricsLine[]>;
+  getMassLyrics(activeState: any, fetchToken: symbol): Promise<LyricsLine[] | null>;
   getLrclibLyrics(
     artist?: string | null,
     title?: string | null,
     album?: string | null,
     duration?: number | null,
     fetchToken?: symbol
-  ): Promise<LyricsLine[]>;
+  ): Promise<LyricsLine[] | null>;
   isCurrentlyPlayingRadio(activeState?: HassEntity | null): boolean;
 }
 
@@ -925,7 +925,7 @@ export declare function getSearchDismissBehavior(
 ): { shouldDismiss: boolean; shouldReset: boolean };
 
 export declare class IdleController {
-  host: YetAnotherMediaPlayerCard;
+  host: any;
   isIdle: boolean;
   idleTimeout: any;
   initialCheckTimer: any;
@@ -933,7 +933,7 @@ export declare class IdleController {
   idleScreenApplied: boolean;
   hasSeenPlayback: boolean;
 
-  constructor(host: YetAnotherMediaPlayerCard);
+  constructor(host: any);
   hostConnected(): void;
   hostDisconnected(): void;
   clearIdleTimeout(): void;

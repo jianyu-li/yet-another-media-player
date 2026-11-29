@@ -193,6 +193,7 @@ describe("config-schema", () => {
         "music_assistant_entity",
         "volume_entity",
         "remote_entity",
+        "lrclib_url",
       ];
       expectedFields.forEach((field) => {
         assert.ok(TEMPLATE_SUPPORTED_FIELDS.has(field), `Field should support templates: ${field}`);

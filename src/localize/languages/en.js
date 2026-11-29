@@ -38,8 +38,6 @@ export default {
     template_label: "Card Template",
     template_adjusted: "Adjusted by card template: {template}",
     template_overridden: "Template default ({template}) overridden — click to reset",
-    template_dropdown_info:
-      "Template active: {template}. Options marked with this icon are adjusted by this template.",
     template_filter_banner: "Showing options affected by {template}",
     template_filter_tooltip_off: "Filter to options affected by {template}",
     template_filter_tooltip_on: "Template filter active — click to show all options",
@@ -240,6 +238,8 @@ export default {
       not_available_alt_collapsed:
         "Not available with Alternate Progress Bar or Always Collapsed mode",
       not_available_collapsed: "Not available when Always Collapsed is enabled",
+      not_available_single_collapsed:
+        "Not available with one entity in Always Collapsed mode unless Expand on Search is enabled",
       not_available_tiny: "Not available in Tiny mode",
       forced_by_card_type_tiny: "Controlled by Card Type: Tiny",
       only_available_collapsed: "Only available when Always Collapsed is enabled",

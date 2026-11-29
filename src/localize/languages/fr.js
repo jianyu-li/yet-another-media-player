@@ -39,8 +39,6 @@ export default {
     template_adjusted: "Ajusté par le modèle de carte : {template}",
     template_overridden:
       "Valeur par défaut du modèle ({template}) remplacée — cliquer pour réinitialiser",
-    template_dropdown_info:
-      "Modèle actif : {template}. Les options marquées de cette icône sont ajustées par ce modèle.",
     template_filter_banner: "Affichage des options affectées par {template}",
     template_filter_tooltip_off: "Filtrer selon les options affectées par {template}",
     template_filter_tooltip_on: "Filtre de modèle actif — cliquer pour afficher toutes les options",
@@ -239,6 +237,8 @@ export default {
         "Modèle Jinja résolvant un entity_id de télécommande (ex. remote.salon_tv) :",
       not_available_alt_collapsed: "Non disponible en mode 'Toujours réduit'.",
       not_available_collapsed: "Non disponible si 'Toujours réduit' est activé.",
+      not_available_single_collapsed:
+        "Non disponible avec une seule entité en mode 'Toujours réduit', sauf si 'Développer lors de la recherche' est activé",
       not_available_tiny: "Non disponible en mode Tiny",
       forced_by_card_type_tiny: "Contrôlé par Type de carte : Tiny",
       only_available_collapsed: "Uniquement disponible si 'Toujours réduit' est activé.",

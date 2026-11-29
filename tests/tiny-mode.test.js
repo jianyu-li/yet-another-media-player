@@ -521,11 +521,23 @@ describe("Tiny Mode & 3-Mode Collapsed State", () => {
       };
       assert.equal(card2.shouldUpdate(new Map([["hass", oldHass]])), false);
 
-      // _clearMenuFlagsForTinyMode clears stale menu flags in state
+      // _clearMenuFlagsForTinyMode clears stale menu flags in state and cleans up listeners/timers
+      const removeSourceSpy = mock.fn();
+      const clearFocusSpy = mock.fn();
+      const removeSwipeSpy = mock.fn();
+      card2._removeSourceDropdownOutsideHandler = removeSourceSpy;
+      card2._searchController = { clearFocusTimers: clearFocusSpy };
+      card2._removeSearchSwipeHandlers = removeSwipeSpy;
+      card2._showSourceMenu = true;
+
       card2._clearMenuFlagsForTinyMode();
       assert.equal(card2._showEntityOptions, false);
       assert.equal(card2._showSearchInSheet, false);
+      assert.equal(card2._showSourceMenu, false);
       assert.equal(card2._lyricsActive, false);
+      assert.equal(removeSourceSpy.mock.calls.length, 1);
+      assert.equal(clearFocusSpy.mock.calls.length, 1);
+      assert.equal(removeSwipeSpy.mock.calls.length, 1);
     });
   });
 
@@ -573,7 +585,7 @@ describe("Tiny Mode & 3-Mode Collapsed State", () => {
       const host = createMockHost({
         _isTinyMode: true,
       });
-      const controller = new IdleController(host);
+      const controller = new IdleController(/** @type {any} */ (host));
 
       assert.equal(controller.idleScreenApplied, false);
       controller.applyIdleScreen();
@@ -586,7 +598,7 @@ describe("Tiny Mode & 3-Mode Collapsed State", () => {
       const host = createMockHost({
         _cardType: "tiny",
       });
-      const controller = new IdleController(host);
+      const controller = new IdleController(/** @type {any} */ (host));
 
       assert.equal(controller.idleScreenApplied, false);
       controller.applyIdleScreen();
@@ -600,7 +612,7 @@ describe("Tiny Mode & 3-Mode Collapsed State", () => {
         _isTinyMode: false,
         _cardType: "standard",
       });
-      const controller = new IdleController(host);
+      const controller = new IdleController(/** @type {any} */ (host));
 
       assert.equal(controller.idleScreenApplied, false);
       controller.applyIdleScreen();

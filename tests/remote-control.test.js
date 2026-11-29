@@ -301,6 +301,27 @@ describe("Remote Control Overlay & Methods", () => {
       assert.equal(serviceCalls[0].data.command, "DPAD_UP");
     });
 
+    it("reuses _templateController.compiledJsTemplates across remote JS template invocations", () => {
+      card._selectedIndex = 0;
+      const tmpl = "[[[ return 'androidtv_remote'; ]]]";
+      card.config = {
+        entities: [
+          {
+            entity_id: "media_player.living_room_tv",
+            remote_platform: tmpl,
+          },
+        ],
+      };
+      card._sendRemoteCommand("up");
+      const compiledKeys = Object.keys(card._templateController.compiledJsTemplates);
+      assert.equal(compiledKeys.length, 1);
+      const cachedFn = card._templateController.compiledJsTemplates[compiledKeys[0]];
+      card._sendRemoteCommand("down");
+      assert.equal(card._templateController.compiledJsTemplates[compiledKeys[0]], cachedFn);
+      assert.equal(serviceCalls.length, 2);
+      assert.equal(serviceCalls[1].data.command, "DPAD_DOWN");
+    });
+
     it("resolves sync Jinja2 templates for remote_platform", () => {
       card._selectedIndex = 0;
       card.hass.states["input_text.remote_plat"] = {

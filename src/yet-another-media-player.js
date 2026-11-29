@@ -5552,6 +5552,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (this._showResolvedEntities) this._showResolvedEntities = false;
     if (this._showSourceMenu) this._showSourceMenu = false;
     if (this._lyricsActive) this._lyricsActive = false;
+    this._removeSourceDropdownOutsideHandler?.();
+    this._searchController?.clearFocusTimers?.();
+    this._removeSearchSwipeHandlers?.();
   }
 
   _toggleTinyChipOverlay() {
@@ -6269,6 +6272,10 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           } catch (_err) {
             if (this._supportsFeature(stateObj, SUPPORT_SEEK)) {
               mediaSeek(this.hass, targetEntity, targetPos);
+            } else {
+              this._seekAnchor = null;
+              this._seekConvergenceLock = 0;
+              this.requestUpdate();
             }
           }
         } else if (this._supportsFeature(stateObj, SUPPORT_SEEK)) {
@@ -8938,13 +8945,19 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     } else {
       const ks = /** @type {any} */ (window).kioskSatellite;
       if (!kioskDeviceInfoPromise && typeof ks?.getDeviceInfo === "function") {
-        kioskDeviceInfoPromise = Promise.resolve(ks.getDeviceInfo());
+        kioskDeviceInfoPromise = Promise.resolve()
+          .then(() => ks.getDeviceInfo())
+          .catch((err) => {
+            kioskDeviceInfoPromise = null;
+            throw err;
+          });
       }
       if (kioskDeviceInfoPromise) {
         kioskDeviceInfoPromise
           .then((info) => {
             if (info?.name) {
               cachedKioskDeviceName = String(info.name).trim();
+              if (this.isConnected === false) return;
               this._kioskDeviceName = cachedKioskDeviceName;
               this.requestUpdate();
             }
@@ -8958,7 +8971,12 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       try {
         const state = ks.getKioskState();
         if (state && typeof state.then === "function") {
-          state.then((s) => this._applyKioskState(s)).catch(() => {});
+          state
+            .then((s) => {
+              if (this.isConnected === false) return;
+              this._applyKioskState(s);
+            })
+            .catch(() => {});
         } else {
           this._applyKioskState(state);
         }
@@ -9284,7 +9302,12 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (typeof raw !== "string") return { value: raw, needsAsync: false };
     const trimmed = raw.trim();
     if (trimmed.startsWith("[[[") && trimmed.endsWith("]]]")) {
-      const evaluated = evaluateJsTemplate(raw, this.hass, context);
+      const evaluated = evaluateJsTemplate(
+        raw,
+        this.hass,
+        context,
+        this._templateController?.compiledJsTemplates
+      );
       if (allowObject && evaluated && typeof evaluated === "object" && !Array.isArray(evaluated)) {
         return { value: evaluated, needsAsync: false };
       }

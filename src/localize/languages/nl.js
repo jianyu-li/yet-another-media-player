@@ -38,8 +38,6 @@ export default {
     template_label: "Kaartsjabloon",
     template_adjusted: "Aangepast door kaartsjabloon: {template}",
     template_overridden: "Sjabloonstandaard ({template}) overschreven — klik om te herstellen",
-    template_dropdown_info:
-      "Sjabloon actief: {template}. Opties gemarkeerd met dit pictogram zijn aangepast door dit sjabloon.",
     template_filter_banner: "Opties beïnvloed door {template} worden weergegeven",
     template_filter_tooltip_off: "Filteren op opties die worden beïnvloed door {template}",
     template_filter_tooltip_on: "Sjabloonfilter actief — klik om alle opties weer te geven",
@@ -256,6 +254,8 @@ export default {
       not_available_alt_collapsed:
         "Niet beschikbaar met Alternatieve Voortgangsbalk of Altijd Ingeklapte modus",
       not_available_collapsed: "Niet beschikbaar wanneer Altijd Ingeklapt is ingeschakeld",
+      not_available_single_collapsed:
+        "Niet beschikbaar met één entiteit in de modus 'Altijd ingeklapt', tenzij 'Uitvouwen bij zoeken' is ingeschakeld",
       not_available_tiny: "Niet beschikbaar in Tiny-modus",
       forced_by_card_type_tiny: "Bepaald door Kaarttype: Tiny",
       only_available_collapsed: "Alleen beschikbaar wanneer Altijd Ingeklapt is ingeschakeld",

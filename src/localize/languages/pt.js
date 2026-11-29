@@ -38,8 +38,6 @@ export default {
     template_label: "Modelo de cartão",
     template_adjusted: "Ajustado pelo modelo de cartão: {template}",
     template_overridden: "Padrão do modelo ({template}) substituído — clique para repor",
-    template_dropdown_info:
-      "Modelo ativo: {template}. As opções marcadas com este ícone são ajustadas por este modelo.",
     template_filter_banner: "A mostrar opções afetadas por {template}",
     template_filter_tooltip_off: "Filtrar opções afetadas por {template}",
     template_filter_tooltip_on: "Filtro de modelo ativo — clique para mostrar todas as opções",
@@ -231,6 +229,8 @@ export default {
         "Modelo Jinja que resolve um entity_id de controlo remoto (ex. remote.sala_tv):",
       not_available_alt_collapsed: "Não disponível em modo contraído.",
       not_available_collapsed: "Não disponível se contraído.",
+      not_available_single_collapsed:
+        "Não disponível com uma única entidade no modo 'Sempre recolhido', a menos que 'Expandir na pesquisa' esteja ativado",
       not_available_tiny: "Não disponível no modo Tiny",
       forced_by_card_type_tiny: "Controlado por Tipo de cartão: Tiny",
       only_available_collapsed: "Apenas disponível se contraído.",
