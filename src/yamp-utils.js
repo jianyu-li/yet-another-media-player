@@ -1,9 +1,49 @@
 // Utility functions for Yet Another Media Player (YAMP)
 import { localize } from "./localize/localize.js";
-import { ARTWORK_OVERRIDE_MATCH_KEYS } from "./constants.js";
+import { ARTWORK_OVERRIDE_MATCH_KEYS, ANDROIDTV_REMOTE_COMMAND_MAP } from "./constants.js";
 
 // WeakMap cache for compiled override regexes to avoid mutating config objects
 const overrideRegexCache = new WeakMap();
+
+/**
+ * Check if running inside Kiosk Satellite runtime environment.
+ * @returns {boolean}
+ */
+export function isKioskSatellite() {
+  return Boolean(
+    typeof window !== "undefined" &&
+    /** @type {any} */ (window).kioskSatellite?.platform === "kiosksatellite"
+  );
+}
+
+/**
+ * Return media player entity IDs without enumerating hass.states if entitiesRegistry is provided.
+ * Keeps Kiosk Satellite's 'Filter dashboard updates' optimization active.
+ * @param {Record<string, any>|null|undefined} states - hass.states object
+ * @param {Record<string, any>|null} [entitiesRegistry=null] - hass.entities registry
+ * @returns {string[]} Array of media_player entity IDs
+ */
+export function getMediaPlayerEntityIds(states, entitiesRegistry = null) {
+  if (entitiesRegistry && typeof entitiesRegistry === "object") {
+    const registryKeys = Object.keys(entitiesRegistry);
+    if (registryKeys.length > 0) {
+      const ids = [];
+      for (let i = 0; i < registryKeys.length; i++) {
+        const id = registryKeys[i];
+        if (id.startsWith("media_player.") && !entitiesRegistry[id]?.disabled_by) {
+          ids.push(id);
+        }
+      }
+      return ids;
+    }
+  }
+
+  if (states && typeof states === "object") {
+    return Object.keys(states).filter((id) => id.startsWith("media_player."));
+  }
+
+  return [];
+}
 
 /**
  * Get a valid artwork attribute value (non-empty string with content)
@@ -302,6 +342,7 @@ export function evaluateJsTemplate(templateStr, hass, context = {}, compiledCach
         "is_state",
         "state_attr",
         "context",
+        "entity",
         "current",
         "is_idle",
         "is_playing",
@@ -320,6 +361,8 @@ export function evaluateJsTemplate(templateStr, hass, context = {}, compiledCach
         "is_mobile",
         "is_music_assistant",
         "is_music",
+        "is_kiosk",
+        "kiosk_name",
         body
       );
     }
@@ -330,6 +373,7 @@ export function evaluateJsTemplate(templateStr, hass, context = {}, compiledCach
       is_state,
       state_attr,
       context,
+      context?.entity,
       context?.current,
       context?.is_idle,
       context?.is_playing,
@@ -347,7 +391,9 @@ export function evaluateJsTemplate(templateStr, hass, context = {}, compiledCach
       context?.is_dark_mode,
       context?.is_mobile,
       context?.is_music_assistant,
-      context?.is_music
+      context?.is_music,
+      context?.is_kiosk,
+      context?.kiosk_name
     );
   } catch (err) {
     console.warn("yamp: failed to evaluate JS template:", templateStr, err);
@@ -699,6 +745,14 @@ function _findArtworkOverride(state, overrides, resolveOverrideSource, options =
     overrides.find((override) => {
       // Don't match idle_image rules when not in idle image mode
       if (override?.idle_image === true || override?.match_type === "idle_image") return false;
+      // Don't match missing_art rules here (they are handled when hasExistingArtwork is false)
+      if (
+        override?.missing_art === true ||
+        override?.missing_art_url !== undefined ||
+        override?.match_type === "missing_art"
+      ) {
+        return false;
+      }
 
       return ARTWORK_OVERRIDE_MATCH_KEYS.some((key) => {
         const expected = override[key];
@@ -809,8 +863,13 @@ function _findArtworkOverride(state, overrides, resolveOverrideSource, options =
 
   if (override?.image_url) {
     overrideSource = override.image_url;
-  } else if (override?.missing_art_url && !hasExistingArtwork) {
-    overrideSource = override.missing_art_url;
+  } else if (
+    (override?.missing_art === true ||
+      override?.missing_art_url !== undefined ||
+      override?.match_type === "missing_art") &&
+    !hasExistingArtwork
+  ) {
+    overrideSource = override.missing_art_url || override.image_url || null;
     overrideType = "missing";
   } else if (override && hasExistingArtwork) {
     overrideSource =
@@ -820,10 +879,16 @@ function _findArtworkOverride(state, overrides, resolveOverrideSource, options =
   }
 
   if (!override && !hasExistingArtwork) {
-    const missingOverride = overrides.find((item) => item?.missing_art_url);
-    if (missingOverride?.missing_art_url) {
+    const missingOverride = overrides.find(
+      (item) =>
+        (item?.missing_art === true ||
+          item?.missing_art_url !== undefined ||
+          item?.match_type === "missing_art") &&
+        (!item?.entity_id || item.entity_id === entityId || item.entity_id === "*")
+    );
+    if (missingOverride) {
       override = missingOverride;
-      overrideSource = missingOverride.missing_art_url;
+      overrideSource = missingOverride.missing_art_url || missingOverride.image_url || null;
       overrideType = "missing";
     }
   }
@@ -901,6 +966,10 @@ export function getArtworkUrl(
     objectPosition = resolvedOverride.objectPosition;
   }
 
+  if (objectFit === "no_artwork") {
+    return { url: null, sizePercentage, objectFit: "no_artwork", objectPosition };
+  }
+
   // If no override found, use standard artwork (only when not in idle image mode)
   if (!artworkUrl && !isIdleImageActive) {
     artworkUrl =
@@ -935,6 +1004,40 @@ export function getArtworkUrl(
   return { url: artworkUrl, sizePercentage, objectFit, objectPosition };
 }
 
+const configuredArtworkHostnames = new Set();
+
+/**
+ * Register a configured artwork hostname to bypass mixed-content rejection.
+ * @param {string | null | undefined} hostname
+ */
+export function registerArtworkHostname(hostname) {
+  if (!hostname || typeof hostname !== "string") return;
+  const cleanHost = hostname.trim().replace(/\/+$/, "").toLowerCase();
+  if (cleanHost && /^https?:\/\//i.test(cleanHost)) {
+    configuredArtworkHostnames.add(cleanHost);
+  }
+}
+
+/**
+ * Clear all registered artwork hostnames (primarily for test isolation).
+ */
+export function clearConfiguredArtworkHostnames() {
+  configuredArtworkHostnames.clear();
+}
+
+/**
+ * Check if running inside Google Cast receiver environment (e.g., Nest Hub, Chromecast).
+ * @returns {boolean}
+ */
+export function isCastReceiver() {
+  return Boolean(
+    typeof window !== "undefined" &&
+    (window.location?.hostname === "cast.home-assistant.io" ||
+      /** @type {any} */ (window).cast?.framework ||
+      /** @type {any} */ (window).__onGCastApiAvailable)
+  );
+}
+
 /**
  * Applies a hostname prefix to a relative URL.
  * @param {string} url - The artwork URL
@@ -944,16 +1047,20 @@ export function getArtworkUrl(
 export function applyHostnameToUrl(url, hostname) {
   let finalUrl = url;
 
-  // Apply hostname prefix if configured and artwork URL is relative
-  if (finalUrl && hostname && !/^https?:\/\//i.test(finalUrl) && !finalUrl.startsWith("data:")) {
-    const cleanHost = hostname.endsWith("/") ? hostname.slice(0, -1) : hostname;
-    const cleanUrl = finalUrl.startsWith("/") ? finalUrl : `/${finalUrl}`;
-    finalUrl = cleanHost + cleanUrl;
-  }
-
-  // Validate artwork URL to prevent proxy errors (e.g. containing undefined/null)
-  if (finalUrl && !isValidArtworkUrl(finalUrl)) {
-    return null;
+  if (hostname && typeof hostname === "string" && hostname.trim() !== "") {
+    registerArtworkHostname(hostname);
+    const cleanHost = hostname.trim().replace(/\/+$/, "");
+    if (finalUrl && !/^https?:\/\//i.test(finalUrl) && !finalUrl.startsWith("data:")) {
+      const cleanUrl = finalUrl.startsWith("/") ? finalUrl : `/${finalUrl}`;
+      finalUrl = cleanHost + cleanUrl;
+    }
+    if (finalUrl && !isValidArtworkUrl(finalUrl, { allowHttp: true, hostname: cleanHost })) {
+      return null;
+    }
+  } else {
+    if (finalUrl && !isValidArtworkUrl(finalUrl)) {
+      return null;
+    }
   }
 
   return finalUrl;
@@ -974,7 +1081,16 @@ export function isInsecureHttpUrlOnHttps(url) {
   if (typeof window === "undefined" || window.location?.protocol !== "https:") {
     return false;
   }
-  return /^http:\/\//i.test(url.trim());
+  if (isCastReceiver()) return false;
+  const trimmed = url.trim();
+  if (!/^http:\/\//i.test(trimmed)) return false;
+  const lower = trimmed.toLowerCase();
+  for (const host of configuredArtworkHostnames) {
+    if (lower === host || lower.startsWith(host + "/") || lower.startsWith(host + "?")) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -1070,16 +1186,25 @@ export async function resolveSecureThumbnailUrl(hass, url) {
 /**
  * Validate artwork URL to prevent proxy errors
  * @param {string | null | undefined} [url] - Artwork URL to validate
+ * @param {{ allowHttp?: boolean, hostname?: string }} [options={}] - Validation options
  * @returns {boolean} True if valid
  */
-export function isValidArtworkUrl(url) {
+export function isValidArtworkUrl(url, options = {}) {
   if (!url || typeof url !== "string") return false;
 
   // Check for obviously invalid URLs
   if (url.includes("undefined") || url.includes("null") || url.trim() === "") return false;
 
+  let allowInsecure = Boolean(options?.allowHttp);
+  if (!allowInsecure && options?.hostname && typeof options.hostname === "string") {
+    const cleanHost = options.hostname.trim().replace(/\/+$/, "").toLowerCase();
+    if (cleanHost && url.trim().toLowerCase().startsWith(cleanHost)) {
+      allowInsecure = true;
+    }
+  }
+
   // Reject insecure HTTP URLs on HTTPS pages to prevent browser Mixed Content warnings
-  if (isInsecureHttpUrlOnHttps(url)) return false;
+  if (!allowInsecure && isInsecureHttpUrlOnHttps(url)) return false;
 
   // Skip validation for data URLs and base64 images
   if (url.startsWith("data:")) return true;
@@ -1269,7 +1394,8 @@ export function resolveSelectedArtwork({
   mainState = null,
   isPlayingSameMedia = false,
 }) {
-  let selectedArt = metadataArtwork?.url ? metadataArtwork : null;
+  const isArtValid = (art) => Boolean(art?.url || art?.objectFit === "no_artwork");
+  let selectedArt = isArtValid(metadataArtwork) ? metadataArtwork : null;
 
   const matchesTitle = (titleA, titleB) =>
     typeof titleA === "string" &&
@@ -1280,12 +1406,12 @@ export function resolveSelectedArtwork({
   // allow fallback to playback/main entity ONLY if they match the displayed title or are verified to play the same media.
   if (displayTitle && !selectedArt) {
     if (
-      playbackArtwork?.url &&
+      isArtValid(playbackArtwork) &&
       (matchesTitle(playbackStateObj?.attributes?.media_title, displayTitle) || isPlayingSameMedia)
     ) {
       selectedArt = playbackArtwork;
     } else if (
-      mainArtwork?.url &&
+      isArtValid(mainArtwork) &&
       (matchesTitle(mainState?.attributes?.media_title, displayTitle) || isPlayingSameMedia)
     ) {
       selectedArt = mainArtwork;
@@ -1294,16 +1420,16 @@ export function resolveSelectedArtwork({
 
   // When no display title is present (e.g. system sounds, gaming, idle), fall back to any available artwork.
   if (!displayTitle && !selectedArt) {
-    if (playbackArtwork?.url) {
+    if (isArtValid(playbackArtwork)) {
       selectedArt = playbackArtwork;
-    } else if (mainArtwork?.url) {
+    } else if (isArtValid(mainArtwork)) {
       selectedArt = mainArtwork;
     } else {
       selectedArt = playbackArtwork || mainArtwork || null;
     }
   }
 
-  return selectedArt || (metadataArtwork?.url ? metadataArtwork : null);
+  return selectedArt || (isArtValid(metadataArtwork) ? metadataArtwork : null);
 }
 
 const _globRegexCache = new Map();
@@ -1395,16 +1521,22 @@ export function matchesEntityPattern(entityId, patterns, friendlyName = "") {
  * @param {Record<string, any>} states - hass.states object
  * @param {Set<string> | string[]} coveredIds - IDs already configured, resolved, or grouped
  * @param {string[] | string} [excludePatterns] - IDs or wildcard patterns to exclude
+ * @param {Record<string, any>|null} [entitiesRegistry=null] - Optional entity registry map
  * @returns {string[]} Array of playing entity IDs
  */
-export function findPlayingUnconfiguredPlayers(states, coveredIds, excludePatterns) {
+export function findPlayingUnconfiguredPlayers(
+  states,
+  coveredIds,
+  excludePatterns,
+  entitiesRegistry = null
+) {
   if (!states || typeof states !== "object") return [];
   const coveredSet = coveredIds instanceof Set ? coveredIds : new Set(coveredIds || []);
 
   const candidates = [];
-  for (const [id, st] of Object.entries(states)) {
-    if (!id.startsWith("media_player.")) continue;
+  for (const id of getMediaPlayerEntityIds(states, entitiesRegistry)) {
     if (coveredSet.has(id)) continue;
+    const st = states[id];
     if (!st || st.state !== "playing") continue;
     if (matchesEntityPattern(id, excludePatterns, st.attributes?.friendly_name)) continue;
     candidates.push({ id, st });
@@ -1493,17 +1625,25 @@ export function findPlayingUnconfiguredPlayers(states, coveredIds, excludePatter
  * @param {Set<string> | string[]} coveredIds
  * @param {string[] | string} [excludePatterns]
  * @param {number} [limit=8]
+ * @param {Record<string, any>|null} [entitiesRegistry=null]
  * @returns {Array<{ id: string, name: string, state: string, icon: string, isPlaying: boolean }>}
  */
-export function searchMediaPlayers(states, query, coveredIds, excludePatterns, limit = 8) {
+export function searchMediaPlayers(
+  states,
+  query,
+  coveredIds,
+  excludePatterns,
+  limit = 8,
+  entitiesRegistry = null
+) {
   if (!states || typeof states !== "object") return [];
   const coveredSet = coveredIds instanceof Set ? coveredIds : new Set(coveredIds || []);
   const q = (query || "").trim().toLowerCase();
 
   const results = [];
-  for (const [id, st] of Object.entries(states)) {
-    if (!id.startsWith("media_player.")) continue;
+  for (const id of getMediaPlayerEntityIds(states, entitiesRegistry)) {
     if (coveredSet.has(id)) continue;
+    const st = states[id];
     if (!st || st.state === "unavailable" || st.state === "unknown") continue;
 
     const friendlyName = st.attributes?.friendly_name || id;
@@ -1530,4 +1670,111 @@ export function searchMediaPlayers(states, query, coveredIds, excludePatterns, l
   });
 
   return results.slice(0, limit);
+}
+
+/**
+ * Parses a remote_commands configuration value (object or JSON string) into a key-to-command map.
+ *
+ * @param {any} raw - Object map or JSON string (supports single-quoted fallback)
+ * @returns {Record<string, string>|null} Parsed command map or null
+ */
+export function parseRemoteCommandsMap(raw) {
+  let parsed = raw;
+  if (typeof parsed === "string") {
+    try {
+      parsed = JSON.parse(parsed);
+    } catch (_) {
+      try {
+        parsed = JSON.parse(parsed.replace(/'/g, '"'));
+      } catch (_ignored) {
+        return null;
+      }
+    }
+  }
+  return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+}
+
+/**
+ * Resolves the appropriate command string to send to a remote entity,
+ * accounting for custom command overrides and platform-specific mappings
+ * (such as androidtv_remote requiring DPAD keycodes).
+ *
+ * @param {string} command - Generic command name (e.g. 'up', 'down', 'select')
+ * @param {string} [targetEntity] - Target remote entity ID
+ * @param {import("./types.d.ts").HomeAssistant|any} [hass] - Home Assistant instance
+ * @param {object} [options]
+ * @param {Record<string, string>|string} [options.customCommands] - Custom remote_commands map or JSON string
+ * @param {string} [options.platform] - Explicit remote platform override
+ * @param {string} [options.currentEntityId] - Associated media player entity ID
+ * @returns {string} The resolved command string to dispatch
+ */
+export function resolveRemoteCommand(command, targetEntity, hass = null, options = {}) {
+  if (!command) return command;
+
+  // 1. Custom command override takes highest precedence
+  const custom = parseRemoteCommandsMap(options.customCommands);
+  if (custom && typeof custom[command] === "string" && custom[command].trim() !== "") {
+    return custom[command].trim();
+  }
+
+  // 2. Platform detection (e.g., androidtv_remote)
+  const rawPlatform =
+    options.platform ||
+    (targetEntity && hass?.entities?.[targetEntity]?.platform) ||
+    (options.currentEntityId && hass?.entities?.[options.currentEntityId]?.platform);
+  const platform = typeof rawPlatform === "string" ? rawPlatform.trim().toLowerCase() : "";
+
+  if (platform === "androidtv_remote") {
+    if (ANDROIDTV_REMOTE_COMMAND_MAP[command]) {
+      return ANDROIDTV_REMOTE_COMMAND_MAP[command];
+    }
+  }
+
+  return command;
+}
+
+/**
+ * Checks whether the given media player state represents an active podcast or audiobook playback.
+ * @param {import("./types.d.ts").HassEntity|null|undefined} stateObj
+ * @returns {boolean}
+ */
+export function isPodcastOrAudiobook(stateObj) {
+  if (!stateObj?.attributes || !["playing", "paused", "buffering"].includes(stateObj.state)) {
+    return false;
+  }
+  const attrs = stateObj.attributes;
+  const contentType =
+    typeof attrs.media_content_type === "string"
+      ? attrs.media_content_type.trim().toLowerCase()
+      : "";
+  const massItemType =
+    typeof attrs.mass_item_type === "string" ? attrs.mass_item_type.trim().toLowerCase() : "";
+  const contentId =
+    typeof attrs.media_content_id === "string" ? attrs.media_content_id.trim().toLowerCase() : "";
+
+  if (
+    contentType === "podcast" ||
+    contentType === "podcast_episode" ||
+    contentType === "audiobook"
+  ) {
+    return true;
+  }
+  if (
+    massItemType === "podcast" ||
+    massItemType === "podcast_episode" ||
+    massItemType === "audiobook"
+  ) {
+    return true;
+  }
+  if (
+    contentId.startsWith("library://podcast") ||
+    contentId.startsWith("library://audiobook") ||
+    contentId.startsWith("podcast://") ||
+    contentId.startsWith("audiobook://") ||
+    contentId.startsWith("spotify:episode:") ||
+    contentId.startsWith("spotify://episode/")
+  ) {
+    return true;
+  }
+  return false;
 }

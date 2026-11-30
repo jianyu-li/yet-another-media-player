@@ -4,6 +4,7 @@ import {
   applyHostnameToUrl,
   isValidArtworkUrl,
   getCachedSecureThumbnail,
+  getMediaPlayerEntityIds,
 } from "./yamp-utils.js";
 import { localize } from "./localize/localize.js";
 import { playMedia } from "./services/ha-media-services.js";
@@ -217,7 +218,21 @@ export async function getMassQueueConfigEntryId(hass, targetEntityId = null) {
       }
     }
 
-    const resolvedId = _resolveIntegrationId(hass, null, ["mass_queue"]);
+    let resolvedId = _resolveIntegrationId(hass, null, ["mass_queue"]);
+
+    if (!resolvedId && targetEntityId && hass.connection?.sendMessagePromise) {
+      try {
+        const info = await hass.connection.sendMessagePromise({
+          type: "mass_queue/get_info",
+          entity_id: targetEntityId,
+        });
+        if (info?.entries?.mass_queue) {
+          resolvedId = info.entries.mass_queue;
+        }
+      } catch (e) {
+        // Ignored: WebSocket call failed
+      }
+    }
 
     cachedMassQueueEntryId = resolvedId || "auto";
     cachedMassQueueEntryTs = now;
@@ -495,8 +510,8 @@ export function renderSearchResultActions({
 
   const isLoading =
     loadingSearchRowMenuId != null &&
-    item?.media_content_id != null &&
-    loadingSearchRowMenuId === item.media_content_id;
+    ((item?.media_content_id != null && loadingSearchRowMenuId === item.media_content_id) ||
+      (item?.uri != null && loadingSearchRowMenuId === item.uri));
 
   return html`
     <div class="${containerClass}">
@@ -826,13 +841,12 @@ export function renderSearchResultItem({
     item.media_content_id != null &&
     activeSearchRowMenuId === item.media_content_id;
   const hideActions = isSelectionFlow;
+  const isLoading =
+    loadingSearchRowMenuId != null &&
+    ((item?.media_content_id != null && loadingSearchRowMenuId === item.media_content_id) ||
+      (item?.uri != null && loadingSearchRowMenuId === item.uri));
 
   if (isGridMode) {
-    const isLoading =
-      loadingSearchRowMenuId != null &&
-      item.media_content_id != null &&
-      loadingSearchRowMenuId === item.media_content_id;
-
     return html`
       <button
         class="entity-options-item menu-action-item search-result-grid-mode ${
@@ -892,11 +906,7 @@ export function renderSearchResultItem({
         isActive ? "menu-active" : ""
       } ${isClickable ? "clickable" : ""}"
       @click=${(e) => {
-        if (
-          loadingSearchRowMenuId != null &&
-          item.media_content_id != null &&
-          loadingSearchRowMenuId === item.media_content_id
-        ) {
+        if (isLoading) {
           return;
         }
         if (isSelectionFlow || (!isCard && isClickable)) {
@@ -1042,10 +1052,7 @@ export function renderSearchResultItem({
         hideActions,
       })}
       ${
-        isSelectionFlow &&
-        loadingSearchRowMenuId != null &&
-        item.media_content_id != null &&
-        loadingSearchRowMenuId === item.media_content_id
+        isSelectionFlow && isLoading
           ? html`
               <div class="search-row-loading-overlay">
                 <ha-icon icon="mdi:loading" class="spin"></ha-icon>
@@ -1576,13 +1583,15 @@ export async function isTrackFavorited(
     // Use the provided entityId or try to find a Music Assistant entity
     let targetEntityId = entityId;
     if (!targetEntityId) {
-      const states = Object.values(hass.states);
-      const maEntity = states.find(
-        (state) => isMusicAssistantEntity(state) && state.entity_id.startsWith("media_player.")
-      );
-      if (maEntity) {
-        targetEntityId = maEntity.entity_id;
-      } else {
+      const mediaIds = getMediaPlayerEntityIds(hass.states, hass.entities);
+      for (const id of mediaIds) {
+        const state = hass.states?.[id];
+        if (state && isMusicAssistantEntity(state)) {
+          targetEntityId = state.entity_id || id;
+          break;
+        }
+      }
+      if (!targetEntityId) {
         return false;
       }
     }

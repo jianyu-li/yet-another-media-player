@@ -36,6 +36,12 @@ export default {
     },
     search_placeholder: "Configuratieopties zoeken...",
     template_label: "Kaartsjabloon",
+    template_adjusted: "Aangepast door kaartsjabloon: {template}",
+    template_overridden: "Sjabloonstandaard ({template}) overschreven — klik om te herstellen",
+    template_filter_banner: "Opties beïnvloed door {template} worden weergegeven",
+    template_filter_tooltip_off: "Filteren op opties die worden beïnvloed door {template}",
+    template_filter_tooltip_on: "Sjabloonfilter actief — klik om alle opties weer te geven",
+    show_all_options: "Alle opties weergeven",
     templates: {
       custom: {
         label: "Aangepast (Originele configuratie)",
@@ -84,6 +90,11 @@ export default {
         label: "Dat is een enorme YAMP!",
         description:
           "Gemaximaliseerde bediening, grote tekst en een enorme voortgangsbalk voor weergave op afstand.",
+      },
+      tiny: {
+        label: "Tiny speler",
+        description:
+          "Ultracompacte spelerbalk van één rij met artwork, titel, artiest en snelle bediening.",
       },
     },
     placeholders: {
@@ -200,6 +211,8 @@ export default {
         "Kies welke tekstgroepen moeten schalen met de beschikbare ruimte (laat leeg om adaptieve tekst uit te schakelen).",
       collapse_expand:
         "Altijd Ingeklapt creëert de mini-spelermodus. Uitklappen bij Zoeken klapt tijdelijk uit tijdens het zoeken.",
+      always_collapsed:
+        "Kies hoe de kaart wordt weergegeven: Standaard (volledige kaart), Mini (compacte ingeklapte kaart) of Tiny (enkele rij).",
       disable_mini_menu:
         "Keer terug naar standaardlijsten in plaats van de nieuwe mini rastermenu's te gebruiken in de modus 'Altijd ingeklapt'.",
       idle_screen:
@@ -241,6 +254,10 @@ export default {
       not_available_alt_collapsed:
         "Niet beschikbaar met Alternatieve Voortgangsbalk of Altijd Ingeklapte modus",
       not_available_collapsed: "Niet beschikbaar wanneer Altijd Ingeklapt is ingeschakeld",
+      not_available_single_collapsed:
+        "Niet beschikbaar met één entiteit in de modus 'Altijd ingeklapt', tenzij 'Uitvouwen bij zoeken' is ingeschakeld",
+      not_available_tiny: "Niet beschikbaar in Tiny-modus",
+      forced_by_card_type_tiny: "Bepaald door Kaarttype: Tiny",
       only_available_collapsed: "Alleen beschikbaar wanneer Altijd Ingeklapt is ingeschakeld",
       only_available_mini_menu:
         "Alleen beschikbaar wanneer 'Altijd ingeklapt' waar is en 'Uitvouwen bij zoeken' onwaar is",
@@ -265,6 +282,8 @@ export default {
         "Music Assistant vereist de mass_queue-integratie om songteksten op te halen uit de interne metadata-engine.",
       lyrics_pre_roll:
         "Verschuif de timing van de songtekstmarkering. Positieve waarden versnellen het, negatieve waarden vertragen het (standaard: 0).",
+      lrclib_url:
+        "Aangepaste basis-URL voor de LRCLIB-songteksten-API (standaard https://lrclib.net). Handig voor zelf-gehoste instanties.",
       lyrics_background_fade:
         "Pas de achtergrondvervaging en dim-dekking van de songtekst-overlay aan (0% voor transparant artwork, 100% voor een effen achtergrond).",
       background_fade:
@@ -273,6 +292,8 @@ export default {
       hide_collapsed_artwork:
         "Verberg de kleine afbeelding aan de rechterkant wanneer de kaart is ingeklapt",
       disable_artwork_gradient: "Het verloop onderaan de albumhoes uitschakelen",
+      menu_artwork_gradient:
+        "Houd het kleurverloop onderaan de albumhoes zichtbaar wanneer het menu-overlay geopend is",
       show_idle_artwork_when_not_playing:
         "Indien ingeschakeld, zal het selecteren van een chip die momenteel niet wordt afgespeeld de geconfigureerde stand-by afbeelding weergeven in plaats van de actieve afspeel-art.",
       prefer_ma_metadata:
@@ -336,11 +357,13 @@ export default {
       lyrics_mode: "Songtekstmodus",
       lyrics_source: "Songtekstbron",
       lyrics_pre_roll: "Songtekst Pre-Roll (seconden)",
+      lrclib_url: "LRCLIB API-URL",
       lyrics_background_fade: "Songtekst achtergrondvervaging",
       background_fade: "Achtergrondvervaging",
       blurred_artwork: "Vervaagde afbeelding",
       hide_collapsed_artwork: "Verkleinde afbeelding verbergen",
       disable_artwork_gradient: "Kleurverloop van hoes uitschakelen",
+      menu_artwork_gradient: "Kleurverloop van hoes in menu",
       show_idle_artwork_when_not_playing: "Toon stand-by afbeelding wanneer niet afgespeeld",
       prefer_ma_metadata: "Voorkeur voor Music Assistant-metadata",
       show_volume_overlay: "Volume-overlay weergeven",
@@ -466,6 +489,12 @@ export default {
       players: "Spelers",
       up_next: "Hierna",
       remote_control: "Afstandsbediening",
+      tiny: "Tiny",
+    },
+    always_collapsed_options: {
+      standard: "Standaard",
+      mini: "Mini",
+      tiny: "Tiny",
     },
     appearance_options: {
       automatic: "Automatisch",
@@ -523,6 +552,8 @@ export default {
       repeat: "Herhalen",
       lock_screen_ready: "Vergrendelschermbediening actief",
       lock_screen_connecting: "Vergrendelschermbediening verbinden...",
+      skip_back: "15s terug",
+      skip_forward: "15s vooruit",
     },
     menu: {
       more_info: "Meer Info",
@@ -603,6 +634,8 @@ export default {
     radio_mode: "Radiomodus",
     show_track_options: "Nummeropties weergeven",
     play_similar: "Vergelijkbare nummers afspelen",
+    similar_loading: "Vergelijkbare nummers zoeken...",
+    similar_queued: "Vergelijkbare nummers aan wachtrij toegevoegd",
     close: "Zoeken Sluiten",
     no_results: "Geen resultaten.",
     play_next: "Volgende afspelen",

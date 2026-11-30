@@ -164,6 +164,23 @@ export interface ArtworkOverrideRule {
   match_key?: string;
   match_value?: string;
   url?: string;
+  missing_art?: boolean;
+  missing_art_url?: string;
+  idle_image?: boolean;
+  idle_image_url?: string;
+  image_url?: string;
+  size_percentage?: number;
+  object_fit?:
+    | "cover"
+    | "contain"
+    | "fill"
+    | "scale-down"
+    | "none"
+    | "scaled-contain"
+    | "scaled-contain-alternate"
+    | "no_artwork"
+    | string;
+  object_position?: "top center" | "center center" | "bottom center" | string;
   [key: string]: any;
 }
 
@@ -249,9 +266,13 @@ export interface YampEntityConfig {
   lyrics?: boolean | string;
   hidden_controls?: string[] | string;
   hidden_filter_chips?: string[];
+  remote_entity?: string | boolean;
+  remote_platform?: string;
+  remote_commands?: Record<string, string> | string;
   hide_remote_buttons?: string[] | string;
   hidden_menu_options?: string[] | string;
   hide_menu_options?: string[] | string;
+  disable_auto_select?: boolean | string;
   transient?: "session" | "auto";
 }
 
@@ -267,8 +288,20 @@ export interface YampCardConfig {
   card_height?: string;
   appearance?:
     "automatic" | "glassmorphism" | "minimal" | "flat" | "transparent" | "custom" | string;
-  card_type?: "standard" | "search" | "group_players" | "players" | string;
+  card_type?:
+    | "standard"
+    | "default"
+    | "search"
+    | "group_players"
+    | "players"
+    | "up_next"
+    | "remote_control"
+    | "tiny"
+    | string;
   control_layout?: "classic" | "modern" | "stacked" | string;
+  hide_remote_buttons?: string[] | string;
+  remote_platform?: string;
+  remote_commands?: Record<string, string> | string;
   volume_mode?: "slider" | "stepper" | "buttons" | "none" | "hidden" | string;
   volume_step?: number;
   hold_to_pin?: boolean;
@@ -307,6 +340,7 @@ export interface YampCardConfig {
   display_timestamps?: boolean;
   adaptive_controls?: boolean;
   adaptive_text?: boolean;
+  adaptive_text_targets?: ("details" | "menu" | "action_chips" | "lyrics" | string)[];
   details_alignment?: "left" | "center" | "right" | string;
   keep_filters_on_search?: boolean;
   dismiss_search_on_play?: boolean;
@@ -315,7 +349,7 @@ export interface YampCardConfig {
   hold_title_for_volume?: boolean;
   hold_track_title_for_volume?: boolean;
   always_show_quick_group?: boolean;
-  always_collapsed?: boolean;
+  always_collapsed?: "standard" | "mini" | "tiny" | boolean | string;
   hide_menu_player?: boolean;
   hide_active_entity_label?: boolean;
   hide_active_entity_label_on_idle?: boolean;
@@ -323,13 +357,17 @@ export interface YampCardConfig {
   show_album?: boolean;
   background_fade?: number | string;
   lyrics_background_fade?: number | string;
+  menu_artwork_gradient?: boolean;
   lock_screen_controls?: boolean | string;
   full_screen?: boolean | string;
   show_player_search?: boolean;
   auto_add_playing_entities?: boolean;
   auto_add_exclude?: string[];
+  lrclib_url?: string;
   [key: string]: any;
 }
+
+export type CardConfig = YampCardConfig;
 
 export interface TemplateContext {
   is_playing: boolean;
@@ -351,6 +389,8 @@ export interface TemplateContext {
   is_mobile: boolean;
   is_music_assistant: boolean;
   is_music: boolean;
+  is_kiosk: boolean;
+  kiosk_name: string;
   entity?: string;
   current: HassEntity | string | null;
   current_entity?: HassEntity | null;
@@ -380,17 +420,25 @@ export interface LyricsLine {
   isInstrumental?: boolean;
 }
 
+export function normalizeCollapsedMode(value?: any): "standard" | "mini" | "tiny";
 export function getEntityName(
   hass?: HomeAssistant | null,
   stateOrEntityId?: HassEntity | string | null
 ): string;
 export function getValidArtworkAttr(attrs: any, key: string): string | null;
-export function isValidArtworkUrl(url?: string | null): boolean;
+export function isValidArtworkUrl(
+  url?: string | null,
+  options?: { allowHttp?: boolean; hostname?: string }
+): boolean;
 export function isInsecureHttpUrlOnHttps(url?: string | null): boolean;
+export function registerArtworkHostname(hostname?: string | null): void;
+export function clearConfiguredArtworkHostnames(): void;
+export function isCastReceiver(): boolean;
 export function getCachedSecureThumbnail(url?: string | null): string | null;
 export function clearSecureThumbnailCache(url?: string): void;
 export function resolveSecureThumbnailUrl(hass?: any, url?: string | null): Promise<string | null>;
 export function applyHostnameToUrl(url?: string | null, hostname?: string): string | null;
+export function getLrclibBaseUrl(configUrl?: string | null): string;
 export function resolveTemplateAtActionTime(
   hass?: any,
   templateString?: string,
@@ -505,8 +553,14 @@ export declare class VolumeHoldController {
   hostDisconnected(): void;
 }
 
+export declare const MAX_LYRICS_CACHE_SIZE: number;
+export declare const sharedLyricsCache: Map<string, LyricsLine[]>;
+export declare function clearSharedLyricsCacheForTests(): void;
+export declare const inFlightLrclibRequests: Map<string, Promise<LyricsLine[] | null>>;
+export declare function clearInFlightLrclibRequestsForTests(): void;
+
 export declare class LyricsController {
-  constructor(host: any);
+  constructor(host: any, cache?: Map<string, LyricsLine[]>);
   host: any;
   lyrics: LyricsLine[];
   loading: boolean;
@@ -527,14 +581,15 @@ export declare class LyricsController {
   toggle(forceState?: boolean): boolean;
   checkTrackLyrics(): void;
   fetchLyrics(): Promise<void>;
-  getMassLyrics(activeState: any, fetchToken: symbol): Promise<LyricsLine[]>;
+  getMassLyrics(activeState: any, fetchToken: symbol): Promise<LyricsLine[] | null>;
   getLrclibLyrics(
     artist?: string | null,
     title?: string | null,
     album?: string | null,
     duration?: number | null,
     fetchToken?: symbol
-  ): Promise<LyricsLine[]>;
+  ): Promise<LyricsLine[] | null>;
+  isCurrentlyPlayingRadio(activeState?: HassEntity | null): boolean;
 }
 
 export declare const MAX_ASPECT_RATIO_CACHE_SIZE: number;
@@ -585,7 +640,11 @@ export function getMaxCollapsedArtworkWidth(cardWidth: number): number;
 export function getBackgroundSizeForFit(fit?: string): string;
 export function isExternalImageUrl(url?: string): boolean;
 export function normalizeImageSourceValue(value: any): string;
-export function resolveImageUrlFromInput(input: string, hass?: any): string | null;
+export function resolveImageUrlFromInput(
+  input: string,
+  hass?: any,
+  hostname?: string
+): string | null;
 export function compileArtworkOverrides(overrides?: any): any[];
 
 export declare class QueueController {
@@ -751,7 +810,7 @@ export declare class SearchController {
   removeSearchSwipeHandlers(): void;
   getMockItemFromCurrentTrack(): any;
   isCurrentlyPlayingRadio(): boolean;
-  handlePlaySimilar(): void;
+  handlePlaySimilar(): Promise<void> | void;
   handleAddCurrentToPlaylist(): Promise<void>;
   searchArtistFromNowPlaying(): Promise<void>;
   resolveMediaUri(
@@ -769,6 +828,8 @@ export declare class SearchController {
   resolvePlaylistUri(playlistName: string, entityId?: string): Promise<string | null>;
   searchAlbumFromNowPlaying(): Promise<void>;
   showSearchSheetInOptions(mode?: string): void;
+  clearFocusTimers(): void;
+  scheduleSearchInputFocus(options?: { preservePending?: boolean }): void;
   openQuickSearchOverlay(mode?: string): void;
   hideSearchSheetInOptions(): void;
   closeMenuIfOpen(): void;
@@ -857,6 +918,35 @@ export declare class SearchController {
   showSearchSuccessToast(menuId?: string | null, type?: string | null): void;
 }
 
+export declare function parseIdleTimeoutMs(value?: any, defaultValue?: number): number;
+export declare function getSearchDismissBehavior(
+  config?: any,
+  cardType?: string
+): { shouldDismiss: boolean; shouldReset: boolean };
+
+export declare class IdleController {
+  host: any;
+  isIdle: boolean;
+  idleTimeout: any;
+  initialCheckTimer: any;
+  idleTimeoutMs: number;
+  idleScreenApplied: boolean;
+  hasSeenPlayback: boolean;
+
+  constructor(host: any);
+  hostConnected(): void;
+  hostDisconnected(): void;
+  clearIdleTimeout(): void;
+  setConfig(config?: YampCardConfig): void;
+  setIdleState(idle: boolean): void;
+  applyIdleScreen(): void;
+  resetIdleScreen(): void;
+  getSearchDismissBehavior(): { shouldDismiss: boolean; shouldReset: boolean };
+  scheduleInitialIdleCheck(): void;
+  updateIdleState(changedProps?: Map<string | number | symbol, unknown>): void;
+  handleIdleTimeoutCallback(): void;
+}
+
 export function mediaPlay(hass?: HomeAssistant, entityId?: string): Promise<any>;
 export function mediaPause(hass?: HomeAssistant, entityId?: string): Promise<any>;
 export function mediaPlayPause(hass?: HomeAssistant, entityId?: string): Promise<any>;
@@ -928,18 +1018,65 @@ export function matchesEntityPattern(
   patterns?: string[] | string | null,
   friendlyName?: string
 ): boolean;
+export function isKioskSatellite(): boolean;
+export function getMediaPlayerEntityIds(
+  states: Record<string, any> | null | undefined,
+  entitiesRegistry?: Record<string, any> | null
+): string[];
 export function findPlayingUnconfiguredPlayers(
-  states?: Record<string, any>,
-  coveredIds?: Set<string> | string[],
-  excludePatterns?: string[] | string | null
+  states: Record<string, any>,
+  coveredIds: Set<string> | string[],
+  excludePatterns?: string[] | string,
+  entitiesRegistry?: Record<string, any> | null
 ): string[];
 export function searchMediaPlayers(
-  states?: Record<string, any>,
-  query?: string,
-  coveredIds?: Set<string> | string[],
-  excludePatterns?: string[] | string | null,
-  limit?: number
+  states: Record<string, any>,
+  query: string,
+  coveredIds: Set<string> | string[],
+  excludePatterns?: string[] | string,
+  limit?: number,
+  entitiesRegistry?: Record<string, any> | null
 ): Array<{ id: string; name: string; state: string; icon: string; isPlaying: boolean }>;
+export function parseRemoteCommandsMap(raw: any): Record<string, string> | null;
+export function resolveRemoteCommand(
+  command: string,
+  targetEntity?: string | null,
+  hass?: HomeAssistant | any,
+  options?: {
+    customCommands?: Record<string, string> | string;
+    platform?: string;
+    currentEntityId?: string;
+  }
+): string;
+export const DEFAULT_SKIP_SECONDS: number;
+export const ANDROIDTV_REMOTE_COMMAND_MAP: Readonly<Record<string, string>>;
+export function isPodcastOrAudiobook(stateObj?: any): boolean;
+export function renderControlsRow(params: {
+  stateObj?: any;
+  showStop?: boolean;
+  shuffleActive?: boolean;
+  repeatActive?: boolean;
+  onControlClick?: (action: string) => void;
+  supportsFeature?: (stateObj: any, bit: number) => boolean;
+  showFavorite?: boolean;
+  favoriteActive?: boolean;
+  hiddenControls?: Record<string, boolean>;
+  adaptiveControls?: boolean;
+  controlLayout?: string;
+  swapPauseForStop?: boolean;
+  lockScreenState?: string | null;
+  showSkip?: boolean;
+  [key: string]: any;
+}): any;
+export function countMainControls(
+  stateObj?: any,
+  supportsFeature?: any,
+  showFavorite?: boolean,
+  hiddenControls?: Record<string, boolean>,
+  showStop?: boolean,
+  controlLayout?: string,
+  showSkip?: boolean
+): number;
 
 export interface GroupPlayerState {
   isGroupable: boolean;
@@ -958,6 +1095,9 @@ export interface YetAnotherMediaPlayerCard {
   currentEntityId?: string;
   config?: YampCardConfig;
   _config?: YampCardConfig;
+  _collapsedMode?: "standard" | "mini" | "tiny";
+  _isTinyMode?: boolean;
+  _tinyChipOverlayOpen?: boolean;
   templateController?: TemplateController;
   lyricsController?: LyricsController;
   artworkController?: ArtworkController;
@@ -967,7 +1107,12 @@ export interface YetAnotherMediaPlayerCard {
   searchController?: SearchController;
   _searchController?: SearchController;
   _volumeHoldController?: VolumeHoldController;
-  _canUseVolumeHold?: (allowMenuMode?: boolean, isTitle?: boolean) => boolean;
+  idleController?: IdleController;
+  _idleController?: IdleController;
+  _ensureIdleController?(): IdleController;
+  _canUseVolumeHold?: (allowMenuMode?: boolean, isTitle?: boolean, isTiny?: boolean) => boolean;
+  _gestureActive?: boolean;
+  _gestureHoldTimer?: any;
   _holdTitleForVolume?: boolean;
   _getEffectiveHoldTitleForVolume?: () => boolean;
   _applyVolumeLevel?: (newVol: number) => void;
@@ -979,7 +1124,14 @@ export interface YetAnotherMediaPlayerCard {
   _backgroundFadeResolveCache?: Record<string, TemplateResolveCacheEntry<string | number>>;
   _lyricsBackgroundFadeTemplateValue?: Record<string, TemplateValueEntry>;
   _lyricsBackgroundFadeResolveCache?: Record<string, TemplateResolveCacheEntry<string | number>>;
+  disableAutoSelectTemplateValues?: Record<string | number, TemplateValueEntry<any>>;
+  disableAutoSelectResolveCache?: Record<number, TemplateResolveCacheEntry<any>>;
+  readonly _menuArtworkGradient?: boolean;
   _aiRadioShowsAvailable?: boolean;
+  _similarTracksStatus?: "loading" | "success" | null;
+  _isPodcastOrAudiobookPlaying?: (playbackStateObj: any) => boolean;
+  _isActiveCompanionMaState?: (playbackStateObj: any, maState: any) => boolean;
+  _canSkipPlayback?: (playbackStateObj: any) => boolean;
   _isFullScreen?: boolean;
   _fullScreenOverride?: boolean | null;
   _toggleFullScreen?: () => void;

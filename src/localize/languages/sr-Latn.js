@@ -36,6 +36,12 @@ export default {
     },
     search_placeholder: "Pretraga opcija konfiguracije...",
     template_label: "Šablon kartice",
+    template_adjusted: "Prilagođeno šablonom kartice: {template}",
+    template_overridden: "Podrazumevano za šablon ({template}) preglasano — klikni za resetovanje",
+    template_filter_banner: "Prikazuju se opcije na koje utiče {template}",
+    template_filter_tooltip_off: "Filtriraj na opcije na koje utiče {template}",
+    template_filter_tooltip_on: "Filter šablona aktivan — klikni za prikaz svih opcija",
+    show_all_options: "Prikaži sve opcije",
     templates: {
       custom: {
         label: "Prilagođeno (Originalna konfiguracija)",
@@ -84,6 +90,11 @@ export default {
         label: "To je ogroman YAMP!",
         description:
           "Maksimizovane kontrole, veliki tekst i masivna traka napretka za pregled iz druge prostorije.",
+      },
+      tiny: {
+        label: "Tiny plejer",
+        description:
+          "Ultra-kompaktna jednoredna traka plejera sa omotom, naslovom, izvođačem i brzim kontrolama.",
       },
     },
     placeholders: {
@@ -191,6 +202,8 @@ export default {
         "Izaberi koje grupe teksta treba da se skaliraju sa dostupnim prostorom (ostavi prazno da onemogućiš adaptivni tekst).",
       collapse_expand:
         "Uvek sažeto kreira mini plejer režim. Proširi pri pretrazi privremeno proširuje karticu.",
+      always_collapsed:
+        "Izaberi kako se kartica prikazuje: Standardno (puna kartica), Mini (kompaktna sažeta kartica) ili Tiny (jednoredna traka).",
       disable_mini_menu:
         "Vrati se na standardne liste umesto korišćenja novog mini menija u režimu Uvek sažeto.",
       idle_screen: "Izaberi koji ekran da se automatski prikaže kada kartica pređe u mirovanje.",
@@ -227,6 +240,10 @@ export default {
       not_available_alt_collapsed:
         "Nije dostupno sa alternativnom trakom napretka ili u režimu Uvek sažeto",
       not_available_collapsed: "Nije dostupno kada je omogućeno Uvek sažeto",
+      not_available_single_collapsed:
+        "Nije dostupno sa jednim entitetom u režimu Uvek sažeto osim ako je uključeno Proširi pri pretrazi",
+      not_available_tiny: "Nije dostupno u Tiny režimu",
+      forced_by_card_type_tiny: "Kontroliše se tipom kartice: Tiny",
       only_available_collapsed: "Dostupno samo kada je omogućeno Uvek sažeto",
       only_available_mini_menu:
         "Dostupno samo kada je Uvek sažeto uključeno i Proširi pri pretrazi isključeno",
@@ -252,12 +269,15 @@ export default {
         "Music Assistant zahteva mass_queue integraciju da bi preuzeo tekst iz svog internog sistema metapodataka.",
       lyrics_pre_roll:
         "Podesi tajming isticanja teksta pesme. Pozitivne vrednosti ubrzavaju, negativne usporavaju (podrazumevano: 0).",
+      lrclib_url:
+        "Prilagođeni osnovni URL za LRCLIB API tekstova (podrazumevano https://lrclib.net). Korisno za samohostovane instance.",
       lyrics_background_fade:
         "Podesi zatamnjenje pozadine i neprozirnost sloja teksta pesme (0% za providan omot, 100% za punu pozadinu).",
       background_fade: "Prilagodite neprozirnost prekrivanja pozadine i preliva omota (0-100%).",
       blurred_artwork: "Uvek zamuti pozadinski omot",
       hide_collapsed_artwork: "Sakrij manji omot sa desne strane kada je kartica sažeta",
       disable_artwork_gradient: "Onemogući donji gradijent preko omota",
+      menu_artwork_gradient: "Zadrži donji gradijent omota vidljivim kada je meni otvoren",
       show_idle_artwork_when_not_playing:
         "Kada je omogućeno, izbor čipa koji trenutno ne svira prikazuje konfigurisan idle omot umesto aktivnog omota reprodukcije.",
       prefer_ma_metadata:
@@ -319,11 +339,13 @@ export default {
       lyrics_mode: "Režim teksta pesme",
       lyrics_source: "Izvor teksta pesme",
       lyrics_pre_roll: "Predhodni pomak teksta (sekunde)",
+      lrclib_url: "URL za LRCLIB API",
       lyrics_background_fade: "Zatamnjenje pozadine teksta pesme",
       background_fade: "Prelivanje pozadine",
       blurred_artwork: "Zamućen omot",
       hide_collapsed_artwork: "Sakrij omot u sažetom prikazu",
       disable_artwork_gradient: "Onemogući gradijent omota",
+      menu_artwork_gradient: "Gradijent omota u meniju",
       show_idle_artwork_when_not_playing: "Prikaži sliku mirovanja kada ne svira",
       prefer_ma_metadata: "Preferiraj Music Assistant metapodatke",
       show_volume_overlay: "Prikaži indikator jačine zvuka",
@@ -445,6 +467,12 @@ export default {
       players: "Plejeri",
       up_next: "Sledeće",
       remote_control: "Daljinska kontrola",
+      tiny: "Tiny",
+    },
+    always_collapsed_options: {
+      standard: "Standardno",
+      mini: "Mini",
+      tiny: "Tiny",
     },
     queue_controls_style_options: {
       drag_handle: "Ručka za prevlačenje",
@@ -506,6 +534,8 @@ export default {
       repeat: "Ponovi",
       lock_screen_ready: "Kontrole na zaključanom ekranu aktivne",
       lock_screen_connecting: "Povezivanje kontrola na zaključanom ekranu...",
+      skip_back: "Preskoči unazad 15 s",
+      skip_forward: "Preskoči unapred 15 s",
     },
     menu: {
       more_info: "Više informacija",
@@ -586,6 +616,8 @@ export default {
     radio_mode: "Radio režim",
     show_track_options: "Prikaži opcije pesme",
     play_similar: "Pusti slične pesme",
+    similar_loading: "Traženje sličnih pesama...",
+    similar_queued: "Slične pesme dodate u red",
     close: "Zatvori pretragu",
     no_results: "Nema rezultata.",
     play_next: "Pusti sledeće",

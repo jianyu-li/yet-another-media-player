@@ -36,6 +36,12 @@ export default {
     },
     search_placeholder: "Vyhľadať možnosti konfigurácie...",
     template_label: "Šablóna karty",
+    template_adjusted: "Upravené šablónou karty: {template}",
+    template_overridden: "Predvolená hodnota šablóny ({template}) prepísaná — kliknutím obnovíte",
+    template_filter_banner: "Zobrazujú sa možnosti ovplyvnené šablónou {template}",
+    template_filter_tooltip_off: "Filtrovať možnosti ovplyvnené šablónou {template}",
+    template_filter_tooltip_on: "Filter šablóny aktívny — kliknutím zobrazíte všetky možnosti",
+    show_all_options: "Zobraziť všetky možnosti",
     templates: {
       custom: {
         label: "Vlastné (Pôvodná konfigurácia)",
@@ -84,6 +90,11 @@ export default {
         label: "To je poriadny YAMP!",
         description:
           "Maximalizované ovládacie prvky, veľký text a masívny indikátor priebehu pre sledovanie z diaľky.",
+      },
+      tiny: {
+        label: "Tiny prehrávač",
+        description:
+          "Ultrakompaktný jednoriadkový panel prehrávača s obalom, názvom, interpretom a rýchlym ovládaním.",
       },
     },
     placeholders: {
@@ -195,6 +206,8 @@ export default {
         "Vyberte skupiny textu, ktoré sa majú škálovať podľa priestoru (nechajte prázdne pre vypnutie).",
       collapse_expand:
         '"Vždy zbalené" vytvorí režim mini prehrávača. "Rozbaliť pri hľadaní" kartu dočasne rozbalí pri vyhľadávaní.',
+      always_collapsed:
+        "Vyberte spôsob zobrazenia karty: Štandard (úplná karta), Mini (kompaktná zbalená karta) alebo Tiny (jednoriadkový panel).",
       disable_mini_menu:
         "Návrat k štandardným zoznamom namiesto použitia nových mini mriežkových ponúk v režime 'Vždy zbalené'.",
       idle_screen: "Vyberte obrazovku, ktorá sa má automaticky zobraziť v režime nečinnosti.",
@@ -233,6 +246,10 @@ export default {
       not_available_alt_collapsed:
         "Nedostupné s alternatívnym indikátorom priebehu alebo v režime Vždy zbalené.",
       not_available_collapsed: "Nedostupné, keď je zapnuté Vždy zbalené.",
+      not_available_single_collapsed:
+        "Nedostupné pri jednej entite v režime 'Vždy zbalené', pokiaľ nie je zapnuté 'Rozbaliť pri vyhľadávaní'",
+      not_available_tiny: "Nedostupné v režime Tiny",
+      forced_by_card_type_tiny: "Riadené typom karty: Tiny",
       only_available_collapsed: "Dostupné len pri zapnutom režime Vždy zbalené.",
       only_available_mini_menu:
         "K dispozícii iba vtedy, keď je 'Vždy zbalené' zapnuté a 'Rozbaliť pri vyhľadávaní' vypnuté",
@@ -257,12 +274,16 @@ export default {
         "Music Assistant vyžaduje integráciu mass_queue na načítanie textov z jeho interného metadátového modulu.",
       lyrics_pre_roll:
         "Posunutie načasovania zvýraznenia textu piesne. Kladné hodnoty ho zrýchľujú, záporné spomaľujú (predvolené: 0).",
+      lrclib_url:
+        "Vlastná základná URL adresa LRCLIB API pre texty piesní (predvolená https://lrclib.net). Užitočné pre vlastné hostované inštancie.",
       lyrics_background_fade:
         "Upravte prelínanie pozadia a nepriehľadnosť stmavenia prekrytia textu piesne (0% pre priehľadný obrázok, 100% pre plné pozadie).",
       background_fade: "Upravte nepriehľadnosť prekrytia pozadia a prechodu obalu (0-100%).",
       blurred_artwork: "Vždy rozmazať obrázok na pozadí",
       hide_collapsed_artwork: "Skryť malý obrázok vpravo, keď je karta zbalená",
       disable_artwork_gradient: "Zakázať prekrytie spodného prechodu na obrázku",
+      menu_artwork_gradient:
+        "Ponechať spodný prechod obrázka viditeľný, keď je otvorené prekrytie menu",
       show_idle_artwork_when_not_playing:
         "Keď je táto možnosť povolená, pri výbere čipu, na ktorom sa momentálne nič neprehráva, sa namiesto aktívnej grafiky prehrávania zobrazí nakonfigurovaný obrázok pri nečinnosti.",
       prefer_ma_metadata:
@@ -326,11 +347,13 @@ export default {
       lyrics_mode: "Režim textov piesní",
       lyrics_source: "Zdroj textov",
       lyrics_pre_roll: "Pre-roll textu piesne (sekundy)",
+      lrclib_url: "URL rozhrania LRCLIB API",
       lyrics_background_fade: "Prelínanie pozadia textu piesne",
       background_fade: "Prelínanie pozadia",
       blurred_artwork: "Rozmazaný obrázok",
       hide_collapsed_artwork: "Skryť zmenšený obrázok",
       disable_artwork_gradient: "Zakázať prechod obrázka",
+      menu_artwork_gradient: "Prechod obrázka v menu",
       show_idle_artwork_when_not_playing: "Zobraziť obrázok nečinnosti, keď sa neprehráva",
       prefer_ma_metadata: "Uprednostniť metadáta z Music Assistant",
       show_volume_overlay: "Zobraziť prekrytie hlasitosti",
@@ -457,6 +480,12 @@ export default {
       players: "Prehrávače",
       up_next: "Nasleduje",
       remote_control: "Diaľkové ovládanie",
+      tiny: "Tiny",
+    },
+    always_collapsed_options: {
+      standard: "Štandard",
+      mini: "Mini",
+      tiny: "Tiny",
     },
     appearance_options: {
       automatic: "Automaticky",
@@ -514,6 +543,8 @@ export default {
       repeat: "Opakovať",
       lock_screen_ready: "Ovládacie prvky na uzamknutej obrazovke aktívne",
       lock_screen_connecting: "Pripájanie ovládacích prvkov na uzamknutej obrazovke...",
+      skip_back: "Preskočiť späť o 15 s",
+      skip_forward: "Preskočiť dopredu o 15 s",
     },
     menu: {
       more_info: "Viac informácií",
@@ -594,6 +625,8 @@ export default {
     radio_mode: "Režim rádio",
     show_track_options: "Zobraziť možnosti skladby",
     play_similar: "Prehrať podobné skladby",
+    similar_loading: "Hľadajú sa podobné skladby...",
+    similar_queued: "Podobné skladby pridané do fronty",
     close: "Zatvoriť vyhľadávanie",
     no_results: "Žiadne výsledky.",
     play_next: "Prehrať ako nasledujúce",

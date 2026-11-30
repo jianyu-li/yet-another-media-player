@@ -36,6 +36,13 @@ export default {
     },
     search_placeholder: "Rechercher des options de configuration...",
     template_label: "Modèle de carte",
+    template_adjusted: "Ajusté par le modèle de carte : {template}",
+    template_overridden:
+      "Valeur par défaut du modèle ({template}) remplacée — cliquer pour réinitialiser",
+    template_filter_banner: "Affichage des options affectées par {template}",
+    template_filter_tooltip_off: "Filtrer selon les options affectées par {template}",
+    template_filter_tooltip_on: "Filtre de modèle actif — cliquer pour afficher toutes les options",
+    show_all_options: "Afficher toutes les options",
     templates: {
       custom: {
         label: "Personnalisé (Configuration d'origine)",
@@ -85,6 +92,11 @@ export default {
         label: "C'est un énorme YAMP !",
         description:
           "Contrôles maximisés, grand texte et barre de progression imposante pour une visibilité à distance.",
+      },
+      tiny: {
+        label: "Lecteur Tiny",
+        description:
+          "Barre de lecteur ultra-compacte sur une seule ligne avec illustration, titre, artiste et commandes rapides.",
       },
     },
     placeholders: {
@@ -193,6 +205,8 @@ export default {
       adaptive_text: "Choisir quels textes doivent s'adapter à l'espace.",
       collapse_expand:
         "Toujours réduit crée un mini lecteur. Agrandir à la Recherche agrandit temporairement.",
+      always_collapsed:
+        "Choisissez le mode d'affichage de la carte : Standard (carte complète), Mini (carte compacte réduite) ou Tiny (barre sur une seule ligne).",
       disable_mini_menu:
         "Revenir aux listes standards au lieu d'utiliser les nouveaux mini menus en grille en mode 'Toujours réduit'.",
       idle_screen: "Choisir l'écran à afficher automatiquement en veille.",
@@ -223,6 +237,10 @@ export default {
         "Modèle Jinja résolvant un entity_id de télécommande (ex. remote.salon_tv) :",
       not_available_alt_collapsed: "Non disponible en mode 'Toujours réduit'.",
       not_available_collapsed: "Non disponible si 'Toujours réduit' est activé.",
+      not_available_single_collapsed:
+        "Non disponible avec une seule entité en mode 'Toujours réduit', sauf si 'Développer lors de la recherche' est activé",
+      not_available_tiny: "Non disponible en mode Tiny",
+      forced_by_card_type_tiny: "Contrôlé par Type de carte : Tiny",
       only_available_collapsed: "Uniquement disponible si 'Toujours réduit' est activé.",
       only_available_mini_menu:
         "Uniquement disponible lorsque 'Toujours réduit' est vrai et 'Développer lors de la recherche' est faux",
@@ -248,6 +266,8 @@ export default {
         "Music Assistant nécessite l'intégration mass_queue pour récupérer les paroles de son moteur de métadonnées interne.",
       lyrics_pre_roll:
         "Ajuste le timing de mise en évidence des paroles. Les valeurs positives l'accélèrent, les négatives le ralentissent (par défaut : 0).",
+      lrclib_url:
+        "URL de base personnalisée de l'API de paroles LRCLIB (par défaut https://lrclib.net). Utile pour les instances auto-hébergées.",
       lyrics_background_fade:
         "Ajuster le fondu d'arrière-plan et l'opacité d'assombrissement de la superposition des paroles (0% pour une illustration transparente, 100% pour un arrière-plan plein).",
       background_fade:
@@ -255,6 +275,8 @@ export default {
       blurred_artwork: "Toujours flouter l'image d'arrière-plan",
       hide_collapsed_artwork: "Masquer l'image réduite sur la droite lorsque la carte est repliée",
       disable_artwork_gradient: "Désactiver le dégradé inférieur superposé sur l'illustration",
+      menu_artwork_gradient:
+        "Conserver le dégradé inférieur de l'illustration visible lorsque le menu est ouvert",
       show_idle_artwork_when_not_playing:
         "Lorsqu'il est activé, la sélection d'un badge qui n'est pas en cours de lecture affichera l'image d'inactivité configurée à la place de l'illustration de lecture active.",
       prefer_ma_metadata:
@@ -318,11 +340,13 @@ export default {
       lyrics_mode: "Mode des paroles",
       lyrics_source: "Source des paroles",
       lyrics_pre_roll: "Pré-roll des paroles (secondes)",
+      lrclib_url: "URL de l'API LRCLIB",
       lyrics_background_fade: "Fondu d'arrière-plan des paroles",
       background_fade: "Fondu d'arrière-plan",
       blurred_artwork: "Image floutée",
       hide_collapsed_artwork: "Masquer l'image réduite",
       disable_artwork_gradient: "Désactiver le dégradé de l'illustration",
+      menu_artwork_gradient: "Dégradé de l'illustration dans le menu",
       show_idle_artwork_when_not_playing: "Afficher l'image d'inactivité si pas de lecture",
       prefer_ma_metadata: "Préférer les métadonnées Music Assistant",
       show_volume_overlay: "Afficher la superposition de volume",
@@ -449,6 +473,12 @@ export default {
       players: "Lecteurs",
       up_next: "À suivre",
       remote_control: "Télécommande",
+      tiny: "Tiny",
+    },
+    always_collapsed_options: {
+      standard: "Standard",
+      mini: "Mini",
+      tiny: "Tiny",
     },
     appearance_options: {
       automatic: "Automatique",
@@ -506,6 +536,8 @@ export default {
       repeat: "Répéter",
       lock_screen_ready: "Contrôles de l'écran de verrouillage actifs",
       lock_screen_connecting: "Connexion des contrôles de l'écran de verrouillage...",
+      skip_back: "Reculer de 15 s",
+      skip_forward: "Avancer de 15 s",
     },
     menu: {
       more_info: "Plus d'infos",
@@ -586,6 +618,8 @@ export default {
     radio_mode: "Mode Radio",
     show_track_options: "Afficher les options du titre",
     play_similar: "Lire des chansons similaires",
+    similar_loading: "Recherche de chansons similaires...",
+    similar_queued: "Chansons similaires ajoutées à la file",
     close: "Fermer la recherche",
     no_results: "Aucun résultat.",
     play_next: "Lire après",

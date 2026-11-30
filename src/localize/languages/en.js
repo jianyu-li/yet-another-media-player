@@ -36,6 +36,12 @@ export default {
     },
     search_placeholder: "Search configuration options...",
     template_label: "Card Template",
+    template_adjusted: "Adjusted by card template: {template}",
+    template_overridden: "Template default ({template}) overridden — click to reset",
+    template_filter_banner: "Showing options affected by {template}",
+    template_filter_tooltip_off: "Filter to options affected by {template}",
+    template_filter_tooltip_on: "Template filter active — click to show all options",
+    show_all_options: "Show all options",
     templates: {
       custom: {
         label: "Custom (Original Config)",
@@ -81,6 +87,11 @@ export default {
         label: "That's a Huge YAMP!",
         description:
           "Maximized controls, large text, and a massive progress bar for across room viewing.",
+      },
+      tiny: {
+        label: "Tiny Player",
+        description:
+          "Ultra-compact single-row player bar with artwork, title, artist, and quick controls.",
       },
     },
     placeholders: {
@@ -189,6 +200,8 @@ export default {
         "Choose which text groups should scale with available space (leave empty to disable adaptive text).",
       collapse_expand:
         "Always Collapsed creates mini player mode. Expand on Search temporarily expands when searching.",
+      always_collapsed:
+        "Choose how the card is displayed: Standard (full card), Mini (compact collapsed card), or Tiny (single-row bar).",
       disable_mini_menu:
         "Revert to standard lists instead of using the new mini grid menus in Always Collapsed mode.",
       idle_screen: "Choose which screen to display automatically when the card becomes idle.",
@@ -225,6 +238,10 @@ export default {
       not_available_alt_collapsed:
         "Not available with Alternate Progress Bar or Always Collapsed mode",
       not_available_collapsed: "Not available when Always Collapsed is enabled",
+      not_available_single_collapsed:
+        "Not available with one entity in Always Collapsed mode unless Expand on Search is enabled",
+      not_available_tiny: "Not available in Tiny mode",
+      forced_by_card_type_tiny: "Controlled by Card Type: Tiny",
       only_available_collapsed: "Only available when Always Collapsed is enabled",
       only_available_mini_menu:
         "Only available when Always Collapsed is true and Expand on Search is false",
@@ -250,6 +267,8 @@ export default {
         "Music Assistant requires the mass_queue integration to fetch lyrics from its internal metadata engine.",
       lyrics_pre_roll:
         "Shift the lyrics highlight timing. Positive values speed it up, negative values slow it down (default: 0).",
+      lrclib_url:
+        "Custom LRCLIB lyrics API base URL (defaults to https://lrclib.net). Useful for self-hosted instances.",
       background_fade:
         "Adjust the background fade and dimming opacity of the overlay (0% for transparent artwork, 100% for solid background).",
       lyrics_background_fade:
@@ -257,6 +276,8 @@ export default {
       blurred_artwork: "Always blur the background artwork",
       hide_collapsed_artwork: "Hide the smaller artwork on the right when the card is collapsed",
       disable_artwork_gradient: "Disable the bottom fade gradient overlay on the artwork",
+      menu_artwork_gradient:
+        "Keep the bottom artwork fade gradient visible when the menu overlay is open",
       show_idle_artwork_when_not_playing:
         "When enabled, selecting a chip that is not currently playing will display the configured idle image instead of the active playback artwork.",
       prefer_ma_metadata:
@@ -318,11 +339,13 @@ export default {
       lyrics_mode: "Lyrics Mode",
       lyrics_source: "Lyrics Source",
       lyrics_pre_roll: "Lyrics Pre-Roll (seconds)",
+      lrclib_url: "LRCLIB API URL",
       background_fade: "Background Fade",
       lyrics_background_fade: "Lyrics Background Fade",
       blurred_artwork: "Blurred Artwork",
       hide_collapsed_artwork: "Hide Collapsed Artwork",
       disable_artwork_gradient: "Disable Artwork Gradient",
+      menu_artwork_gradient: "Menu Artwork Gradient",
       show_idle_artwork_when_not_playing: "Show Idle Image When Not Playing",
       prefer_ma_metadata: "Prefer Music Assistant Metadata",
       show_volume_overlay: "Show Volume Overlay",
@@ -444,6 +467,12 @@ export default {
       players: "Players",
       up_next: "Up Next",
       remote_control: "Remote Control",
+      tiny: "Tiny",
+    },
+    always_collapsed_options: {
+      standard: "Standard",
+      mini: "Mini",
+      tiny: "Tiny",
     },
     queue_controls_style_options: {
       drag_handle: "Drag Handle",
@@ -505,6 +534,8 @@ export default {
       repeat: "Repeat",
       lock_screen_ready: "Lock screen controls active",
       lock_screen_connecting: "Connecting lock screen controls...",
+      skip_back: "Skip back 15s",
+      skip_forward: "Skip forward 15s",
     },
     menu: {
       more_info: "More Info",
@@ -585,6 +616,8 @@ export default {
     radio_mode: "Radio Mode",
     show_track_options: "Show track options",
     play_similar: "Play similar songs",
+    similar_loading: "Finding similar songs...",
+    similar_queued: "Queued similar songs",
     close: "Close Search",
     no_results: "No results.",
     play_next: "Play next",

@@ -280,6 +280,12 @@ export class SearchController {
   constructor(host) {
     /** @type {any} */
     this.host = host;
+    this._similarStatusTimer = null;
+    this._similarOpToken = 0;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    this._focusTimer = null;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    this._focusRetryTimer = null;
 
     if (host && typeof host.addController === "function") {
       host.addController(this);
@@ -295,6 +301,12 @@ export class SearchController {
    * Lit lifecycle hook: disconnectedCallback
    */
   hostDisconnected() {
+    this._similarOpToken++;
+    this.clearFocusTimers();
+    if (this._similarStatusTimer) {
+      clearTimeout(this._similarStatusTimer);
+      this._similarStatusTimer = null;
+    }
     if (this.host?._searchHeaderTransitionTimer) {
       clearTimeout(this.host._searchHeaderTransitionTimer);
       this.host._searchHeaderTransitionTimer = null;
@@ -459,6 +471,10 @@ export class SearchController {
     };
   }
 
+  /**
+   * Checks whether the current playback state represents radio or streaming broadcast.
+   * @returns {boolean}
+   */
   isCurrentlyPlayingRadio() {
     const stateObj =
       this.host?.currentActivePlaybackStateObj ||
@@ -467,12 +483,113 @@ export class SearchController {
     if (!stateObj?.attributes) return false;
     const ct = (stateObj.attributes.media_content_type || "").toLowerCase();
     const cid = (stateObj.attributes.media_content_id || "").toLowerCase();
-    return ct === "radio" || cid.startsWith("library://radio/");
+    return (
+      ct === "radio" ||
+      ct === "channel" ||
+      cid.startsWith("library://radio/") ||
+      cid.startsWith("radiobrowser://") ||
+      cid.startsWith("tunein:") ||
+      cid.startsWith("radioparadise:") ||
+      stateObj.attributes.mass_item_type === "radio"
+    );
   }
 
-  handlePlaySimilar() {
+  clearSimilarStatus() {
+    this._similarOpToken++;
+    if (this._similarStatusTimer) {
+      clearTimeout(this._similarStatusTimer);
+      this._similarStatusTimer = null;
+    }
+    if (this.host && this.host._similarTracksStatus !== null) {
+      this.host._similarTracksStatus = null;
+    }
+  }
+
+  async handlePlaySimilar() {
+    if (this.host?._similarTracksStatus === "loading") return;
+    if (this._similarStatusTimer) {
+      clearTimeout(this._similarStatusTimer);
+      this._similarStatusTimer = null;
+    }
+
+    const maState = this.host?._getMusicAssistantState?.();
+    const playbackState =
+      this.host?.currentActivePlaybackStateObj ||
+      this.host?.currentPlaybackStateObj ||
+      this.host?.currentStateObj;
+
+    const isValidTrackUri = (val) =>
+      typeof val === "string" &&
+      val.includes("://") &&
+      !val.toLowerCase().startsWith("http://") &&
+      !val.toLowerCase().startsWith("https://");
+
+    const maContentId = maState?.attributes?.media_content_id;
+    const playbackContentId = playbackState?.attributes?.media_content_id;
+    const trackUri = isValidTrackUri(maContentId)
+      ? maContentId
+      : isValidTrackUri(playbackContentId)
+        ? playbackContentId
+        : null;
     const mockItem = this.getMockItemFromCurrentTrack();
-    if (!mockItem) return;
+
+    const isMaActive =
+      Boolean(maState?.entity_id) &&
+      (playbackState?.entity_id === maState.entity_id ||
+        (["playing", "paused", "buffering"].includes(maState.state) &&
+          this.host?._areEntitiesPlayingSameMedia?.(playbackState, maState) !== false));
+
+    const canSeamlessRadio =
+      isMaActive &&
+      !this.isCurrentlyPlayingRadio() &&
+      Boolean(trackUri || mockItem) &&
+      !(trackUri && trackUri.toLowerCase().startsWith("library://radio/"));
+
+    const opToken = ++this._similarOpToken;
+
+    if (canSeamlessRadio) {
+      this.host._similarTracksStatus = "loading";
+      this.host?.requestUpdate?.();
+      try {
+        /** @type {Record<string, any>} */
+        const playParams = {
+          entity_id: maState.entity_id,
+          media_id: trackUri || mockItem?.media_content_id,
+          media_type: "track",
+          enqueue: "replace_next",
+          radio_mode: true,
+        };
+        if (!trackUri && mockItem?.media_artist) {
+          playParams.artist = mockItem.media_artist;
+        }
+        await this.host.hass.callService("music_assistant", "play_media", playParams);
+        if (opToken !== this._similarOpToken) return;
+        this.invalidateUpcomingCache();
+        if (this.host._upcomingFilterActive) {
+          this.host._queueController?.refreshQueue?.();
+        }
+        this.host._similarTracksStatus = "success";
+        this.host?.requestUpdate?.();
+        this._similarStatusTimer = setTimeout(() => {
+          this._similarStatusTimer = null;
+          if (this.host) {
+            this.host._similarTracksStatus = null;
+            this.host._showMediaTitleOptions = false;
+            this.host.requestUpdate?.();
+          }
+        }, 1500);
+        return;
+      } catch (_error) {
+        if (opToken !== this._similarOpToken) return;
+        // Fall through to playMediaFromSearch fallback
+      }
+      this.host._similarTracksStatus = null;
+    }
+
+    if (!mockItem) {
+      this.host?.requestUpdate?.();
+      return;
+    }
 
     this.host._showMediaTitleOptions = false;
     this.host._radioModeActive = true;
@@ -679,6 +796,69 @@ export class SearchController {
     });
   }
 
+  /**
+   * Cancels any pending search input autofocus timers.
+   */
+  clearFocusTimers() {
+    if (this._focusTimer) {
+      clearTimeout(this._focusTimer);
+      this._focusTimer = null;
+    }
+    if (this._focusRetryTimer) {
+      clearTimeout(this._focusRetryTimer);
+      this._focusRetryTimer = null;
+    }
+  }
+
+  /**
+   * Schedules autofocus on `#search-input-box` with a single retry if the input has not mounted yet.
+   * @param {{ preservePending?: boolean }} [options]
+   */
+  scheduleSearchInputFocus({ preservePending = false } = {}) {
+    if (
+      !this.host._showSearchInSheet ||
+      this.host._disableSearchAutofocus ||
+      this.host._searchInputAutoFocused ||
+      this.host._cardType === "up_next"
+    ) {
+      if (!preservePending) {
+        this.clearFocusTimers();
+      }
+      return;
+    }
+    if (preservePending && (this._focusTimer || this._focusRetryTimer)) {
+      return;
+    }
+    this.clearFocusTimers();
+    const isMiniCollapsed =
+      this.host._collapsedMode === "mini" ||
+      (!this.host._collapsedMode && Boolean(this.host._alwaysCollapsed));
+    const focusDelay = isMiniCollapsed && this.host._expandOnSearch ? 300 : 200;
+    const canFocusSearchInput = () =>
+      Boolean(
+        this.host._showSearchInSheet &&
+        !this.host._disableSearchAutofocus &&
+        !this.host._searchInputAutoFocused &&
+        this.host._cardType !== "up_next"
+      );
+    const tryFocus = () => {
+      if (!canFocusSearchInput()) return true;
+      const inp = this.host.renderRoot?.querySelector("#search-input-box");
+      if (!inp) return false;
+      inp.focus();
+      this.host._searchInputAutoFocused = true;
+      return true;
+    };
+    this._focusTimer = setTimeout(() => {
+      this._focusTimer = null;
+      if (tryFocus()) return;
+      this._focusRetryTimer = setTimeout(() => {
+        this._focusRetryTimer = null;
+        tryFocus();
+      }, 200);
+    }, focusDelay);
+  }
+
   showSearchSheetInOptions(mode = "default") {
     this.host._showSearchInSheet = true;
     this.host._searchHeadersRetracted = false;
@@ -732,22 +912,7 @@ export class SearchController {
       }
     }, 100);
 
-    if (!this.host._disableSearchAutofocus) {
-      const focusDelay = this.host._alwaysCollapsed && this.host._expandOnSearch ? 300 : 200;
-      setTimeout(() => {
-        const inp = this.host.renderRoot?.querySelector("#search-input-box");
-        if (inp) {
-          inp.focus();
-        } else {
-          setTimeout(() => {
-            const retryInp = this.host.renderRoot?.querySelector("#search-input-box");
-            if (retryInp) {
-              retryInp.focus();
-            }
-          }, 200);
-        }
-      }, focusDelay);
-    }
+    this.scheduleSearchInputFocus();
   }
 
   openQuickSearchOverlay(mode = "default") {
@@ -772,6 +937,7 @@ export class SearchController {
     this.host._searchQuery = "";
     this.host._searchDisplaySortOverride = null;
     this.host._searchInputAutoFocused = false;
+    this.clearFocusTimers();
     this.host._searchLoading = false;
     this.host._searchAttempted = false;
     this.host._searchResultsByType = {};
@@ -1256,20 +1422,54 @@ export class SearchController {
   }
 
   async playCurrentCollection() {
-    if (this.host._searchHierarchy.length === 0) return;
+    if (!this.host._searchHierarchy || this.host._searchHierarchy.length === 0) return;
     const currentLevel = this.host._searchHierarchy[this.host._searchHierarchy.length - 1];
-    if (!currentLevel || !currentLevel.uri) {
-      this.host._searchError = localize("search.play_collection_error");
+    if (!currentLevel) return;
+
+    const collectionToken = currentLevel.uri || currentLevel.name;
+    this.host._loadingSearchRowMenuId = collectionToken;
+    this.host.requestUpdate();
+
+    try {
+      if (!currentLevel.uri) {
+        if (currentLevel.name && this.host?._isMusicAssistantEntity?.()) {
+          try {
+            const searchEntityIdTemplate = this.host._getSearchEntityId(this.host._selectedIndex);
+            const searchEntityId = await this.host._resolveTemplateAtActionTime(
+              searchEntityIdTemplate,
+              this.host.currentEntityId
+            );
+            if (currentLevel.type === "album") {
+              currentLevel.uri = await this.resolveAlbumUri(
+                currentLevel.name,
+                null,
+                searchEntityId
+              );
+            } else if (currentLevel.type === "playlist") {
+              currentLevel.uri = await this.resolvePlaylistUri(currentLevel.name, searchEntityId);
+            }
+          } catch (e) {
+            console.warn("yamp: error resolving collection URI on play:", e);
+          }
+        }
+      }
+
+      if (!currentLevel.uri) {
+        this.host._searchError = localize("search.play_collection_error");
+        this.host.requestUpdate();
+        return;
+      }
+
+      const item = {
+        media_content_id: currentLevel.uri,
+        media_content_type: currentLevel.type,
+      };
+
+      await this.playMediaFromSearch(item);
+    } finally {
+      this.host._loadingSearchRowMenuId = null;
       this.host.requestUpdate();
-      return;
     }
-
-    const item = {
-      media_content_id: currentLevel.uri,
-      media_content_type: currentLevel.type,
-    };
-
-    await this.playMediaFromSearch(item);
   }
 
   handleSearchSubmit() {
@@ -1337,7 +1537,7 @@ export class SearchController {
     this.host._mediaSessionManager?.startPlaybackGesture(targetEntityId);
     this.host._searchError = "";
 
-    this.host._loadingSearchRowMenuId = item?.media_content_id || null;
+    this.host._loadingSearchRowMenuId = item?.media_content_id || item?.uri || null;
     this.host.requestUpdate();
 
     let playbackStarted;

@@ -36,6 +36,12 @@ export default {
     },
     search_placeholder: "Konfigurationsoptionen suchen...",
     template_label: "Karten-Vorlage",
+    template_adjusted: "Angepasst durch Karten-Vorlage: {template}",
+    template_overridden: "Vorlagen-Standard ({template}) überschrieben – zum Zurücksetzen klicken",
+    template_filter_banner: "Optionen werden angezeigt, die von {template} beeinflusst werden",
+    template_filter_tooltip_off: "Auf von {template} beeinflusste Optionen filtern",
+    template_filter_tooltip_on: "Vorlagenfilter aktiv – zum Anzeigen aller Optionen klicken",
+    show_all_options: "Alle Optionen anzeigen",
     templates: {
       custom: {
         label: "Benutzerdefiniert (Originalkonfiguration)",
@@ -84,6 +90,11 @@ export default {
         label: "Das ist ein riesiges YAMP!",
         description:
           "Maximierte Steuerelemente, großer Text und ein massiver Fortschrittsbalken für die Betrachtung aus der Ferne.",
+      },
+      tiny: {
+        label: "Tiny Player",
+        description:
+          "Ultrakompakte einzeilige Player-Leiste mit Artwork, Titel, Interpret und Schnellsteuerung.",
       },
     },
     placeholders: {
@@ -197,6 +208,8 @@ export default {
         "Textgruppen wählen, die mit dem Platz skalieren (leer lassen zum Deaktivieren).",
       collapse_expand:
         "Immer eingeklappt aktiviert den Mini-Player-Modus. Bei Suche ausklappen aktiviert ihn temporär.",
+      always_collapsed:
+        "Wählen Sie, wie die Karte angezeigt wird: Standard (vollständige Karte), Mini (kompakte eingeklappte Karte) oder Tiny (einzeilige Leiste).",
       disable_mini_menu:
         "Kehrt zu Standardlisten zurück, anstatt die neuen Mini-Grid-Menüs im Modus 'Immer eingeklappt' zu verwenden.",
       idle_screen: "Wählen Sie, welcher Bildschirm im Leerlauf automatisch angezeigt wird.",
@@ -232,6 +245,10 @@ export default {
       not_available_alt_collapsed:
         "Nicht verfügbar mit alternativem Fortschrittsbalken oder im Modus 'Immer eingeklappt'.",
       not_available_collapsed: "Nicht verfügbar, wenn 'Immer eingeklappt' aktiviert ist.",
+      not_available_single_collapsed:
+        "Bei nur einer Entität im Modus 'Immer eingeklappt' nicht verfügbar, es sei denn, 'Bei Suche erweitern' ist aktiviert",
+      not_available_tiny: "Nicht verfügbar im Tiny-Modus",
+      forced_by_card_type_tiny: "Gesteuert durch Kartentyp: Tiny",
       only_available_collapsed: "Nur verfügbar, wenn 'Immer eingeklappt' aktiviert ist.",
       only_available_mini_menu:
         "Nur verfügbar, wenn 'Immer eingeklappt' aktiviert und 'Bei Suche erweitern' deaktiviert ist",
@@ -256,6 +273,8 @@ export default {
         "Music Assistant benötigt die mass_queue-Integration, um Liedtexte von seiner internen Metadaten-Engine abzurufen.",
       lyrics_pre_roll:
         "Passen Sie das Timing der Songtext-Hervorhebung an. Positive Werte beschleunigen sie, negative verzögern sie (Standard: 0).",
+      lrclib_url:
+        "Benutzerdefinierte LRCLIB-Songtext-API-Basis-URL (Standard: https://lrclib.net). Nützlich für selbst gehostete Instanzen.",
       background_fade:
         "Hintergrundüberblendung und Dimm-Deckkraft des Overlays anpassen (0% für transparentes Artwork, 100% für durchgehenden Hintergrund).",
       lyrics_background_fade:
@@ -264,6 +283,8 @@ export default {
       hide_collapsed_artwork:
         "Das kleine Artwork auf der rechten Seite ausblenden, wenn die Karte eingeklappt ist",
       disable_artwork_gradient: "Den unteren Farbverlauf auf dem Artwork deaktivieren",
+      menu_artwork_gradient:
+        "Den unteren Artwork-Farbverlauf sichtbar halten, wenn das Menü-Overlay geöffnet ist",
       show_idle_artwork_when_not_playing:
         "Wenn aktiviert, wird beim Auswählen eines Chips, auf dem derzeit nichts abgespielt wird, das konfigurierte Ruhebild anstelle des aktiven Wiedergabe-Artworks angezeigt.",
       prefer_ma_metadata:
@@ -327,11 +348,13 @@ export default {
       lyrics_mode: "Liedtext-Modus",
       lyrics_source: "Liedtext-Quelle",
       lyrics_pre_roll: "Liedtext Pre-Roll (Sekunden)",
+      lrclib_url: "LRCLIB-API-URL",
       background_fade: "Hintergrundüberblendung",
       lyrics_background_fade: "Liedtext Hintergrundüberblendung",
       blurred_artwork: "Verschwommenes Artwork",
       hide_collapsed_artwork: "Verkleinertes Artwork ausblenden",
       disable_artwork_gradient: "Artwork-Farbverlauf deaktivieren",
+      menu_artwork_gradient: "Menü-Artwork-Farbverlauf",
       show_idle_artwork_when_not_playing: "Ruhebild anzeigen, wenn nicht abgespielt wird",
       prefer_ma_metadata: "Music Assistant Metadaten bevorzugen",
       show_volume_overlay: "Lautstärke-Overlay anzeigen",
@@ -457,6 +480,12 @@ export default {
       players: "Player",
       up_next: "Als Nächstes",
       remote_control: "Fernbedienung",
+      tiny: "Tiny",
+    },
+    always_collapsed_options: {
+      standard: "Standard",
+      mini: "Mini",
+      tiny: "Tiny",
     },
     appearance_options: {
       automatic: "Automatisch",
@@ -514,6 +543,8 @@ export default {
       repeat: "Wiederholen",
       lock_screen_ready: "Sperrbildschirm-Steuerung aktiv",
       lock_screen_connecting: "Sperrbildschirm-Steuerung wird verbunden...",
+      skip_back: "15s zurückspringen",
+      skip_forward: "15s vorspringen",
     },
     menu: {
       more_info: "Mehr Info",
@@ -594,6 +625,8 @@ export default {
     radio_mode: "Radiomodus",
     show_track_options: "Titeloptionen anzeigen",
     play_similar: "Ähnliche Lieder abspielen",
+    similar_loading: "Ähnliche Lieder werden gesucht...",
+    similar_queued: "Ähnliche Lieder zur Warteschlange hinzugefügt",
     close: "Suche schließen",
     no_results: "Keine Ergebnisse.",
     play_next: "Als Nächstes spielen",

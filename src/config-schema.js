@@ -10,6 +10,12 @@ export const DEFAULT_IDLE_TIMEOUT_MS = 60000;
 export const DEFAULT_VOLUME_STEP = 0.05;
 export const DEFAULT_BACKGROUND_FADE = 75;
 export const DEFAULT_LYRICS_BACKGROUND_FADE = DEFAULT_BACKGROUND_FADE;
+export const DEFAULT_ADAPTIVE_TEXT_TARGETS = Object.freeze([
+  "details",
+  "menu",
+  "action_chips",
+  "lyrics",
+]);
 
 /**
  * Predefined card configuration presets
@@ -22,6 +28,7 @@ export const TEMPLATE_CONFIGS = Object.freeze({
     control_layout: "modern",
     adaptive_controls: true,
     adaptive_text: true,
+    adaptive_text_targets: DEFAULT_ADAPTIVE_TEXT_TARGETS,
     artwork_object_fit: "cover",
     extend_artwork: true,
     show_chip_row: "in_menu_on_idle",
@@ -56,7 +63,7 @@ export const TEMPLATE_CONFIGS = Object.freeze({
   minimal_mini: {
     match_theme: true,
     appearance: "automatic",
-    always_collapsed: true,
+    always_collapsed: "mini",
     show_chip_row: "in_menu",
     details_alignment: "left",
     hold_to_pin: true,
@@ -69,7 +76,7 @@ export const TEMPLATE_CONFIGS = Object.freeze({
   normal_mini: {
     match_theme: true,
     appearance: "automatic",
-    always_collapsed: true,
+    always_collapsed: "mini",
     show_chip_row: "auto",
     details_alignment: "left",
     hold_to_pin: true,
@@ -77,6 +84,14 @@ export const TEMPLATE_CONFIGS = Object.freeze({
     volume_mode: "slider",
     extend_artwork: true,
     blurred_artwork: true,
+  },
+  tiny: {
+    match_theme: true,
+    appearance: "automatic",
+    card_type: "tiny",
+    always_collapsed: "tiny",
+    blurred_artwork: true,
+    progress_bar_height: 2,
   },
   dedicated_search: {
     match_theme: true,
@@ -132,6 +147,7 @@ export const TEMPLATE_CONFIGS = Object.freeze({
     control_layout: "modern",
     adaptive_controls: true,
     adaptive_text: true,
+    adaptive_text_targets: DEFAULT_ADAPTIVE_TEXT_TARGETS,
     progress_bar_height: 48,
     display_timestamps: true,
     artwork_object_fit: "cover",
@@ -186,7 +202,7 @@ export const CARD_CONFIG_DEFAULTS = Object.freeze({
   show_volume_overlay: false,
   hold_title_for_volume: false,
   always_show_quick_group: false,
-  always_collapsed: false,
+  always_collapsed: "standard",
   hide_menu_player: false,
   hide_active_entity_label: false,
   hide_active_entity_label_on_idle: false,
@@ -194,11 +210,13 @@ export const CARD_CONFIG_DEFAULTS = Object.freeze({
   show_album: true,
   background_fade: DEFAULT_BACKGROUND_FADE,
   lyrics_background_fade: DEFAULT_LYRICS_BACKGROUND_FADE,
+  menu_artwork_gradient: false,
   lock_screen_controls: false,
   full_screen: false,
   show_player_search: true,
   auto_add_playing_entities: false,
   auto_add_exclude: [],
+  lrclib_url: "",
 });
 
 /**
@@ -244,6 +262,10 @@ export const TEMPLATE_SUPPORTED_FIELDS = Object.freeze(
     "music_assistant_entity",
     "volume_entity",
     "remote_entity",
+    "remote_platform",
+    "remote_commands",
+    "disable_auto_select",
+    "lrclib_url",
   ])
 );
 
@@ -254,6 +276,44 @@ export const TEMPLATE_SUPPORTED_FIELDS = Object.freeze(
  */
 export function isFieldTemplateSupported(fieldName) {
   return TEMPLATE_SUPPORTED_FIELDS.has(fieldName);
+}
+
+/**
+ * Normalize collapsed mode value to "standard" | "mini" | "tiny"
+ * @param {any} value
+ * @returns {"standard" | "mini" | "tiny"}
+ */
+export function normalizeCollapsedMode(value) {
+  if (value === true) return "mini";
+  if (value === false || value === undefined || value === null || value === "") return "standard";
+  if (typeof value === "string") {
+    const s = value.trim().toLowerCase();
+    if (s === "tiny" || s === "tiny_player" || s === "tiny-player") {
+      return "tiny";
+    }
+    if (
+      s === "mini" ||
+      s === "collapsed" ||
+      s === "true" ||
+      s === "1" ||
+      s === "on" ||
+      s === "yes"
+    ) {
+      return "mini";
+    }
+    if (
+      s === "standard" ||
+      s === "default" ||
+      s === "false" ||
+      s === "0" ||
+      s === "off" ||
+      s === "no"
+    ) {
+      return "standard";
+    }
+    return "standard";
+  }
+  return "standard";
 }
 
 /**
@@ -281,6 +341,9 @@ export function getTemplatePresetDefaults(templateName = "custom") {
   if (norm === "search" || norm === "dedicated_search") {
     return TEMPLATE_CONFIGS.dedicated_search;
   }
+  if (norm === "tiny" || norm === "tiny_player" || norm === "tiny-player") {
+    return TEMPLATE_CONFIGS.tiny;
+  }
   return TEMPLATE_CONFIGS[norm] || TEMPLATE_CONFIGS[templateName] || {};
 }
 
@@ -292,26 +355,52 @@ export function getTemplatePresetDefaults(templateName = "custom") {
 export function normalizeCardConfig(rawConfig = {}) {
   const templateName = rawConfig.template || "custom";
   const templateBase = getTemplatePresetDefaults(templateName);
-  const normalized = {
+  const definedRaw = Object.fromEntries(
+    Object.entries(rawConfig).filter(([, v]) => v !== undefined)
+  );
+  const normalized = /** @type {Record<string, any>} */ ({
     ...CARD_CONFIG_DEFAULTS,
     ...templateBase,
-    ...rawConfig,
-  };
-  if (rawConfig.lyrics_background_fade !== undefined && rawConfig.background_fade === undefined) {
-    normalized.background_fade = rawConfig.lyrics_background_fade;
+    ...definedRaw,
+  });
+  if (definedRaw.lyrics_background_fade !== undefined && definedRaw.background_fade === undefined) {
+    normalized.background_fade = definedRaw.lyrics_background_fade;
   } else if (
-    rawConfig.background_fade !== undefined &&
-    rawConfig.lyrics_background_fade === undefined
+    definedRaw.background_fade !== undefined &&
+    definedRaw.lyrics_background_fade === undefined
   ) {
-    normalized.lyrics_background_fade = rawConfig.background_fade;
+    normalized.lyrics_background_fade = definedRaw.background_fade;
   }
   if (
     templateBase.card_type &&
-    (!rawConfig.card_type ||
-      rawConfig.card_type === "default" ||
-      rawConfig.card_type === "standard")
+    (!definedRaw.card_type ||
+      definedRaw.card_type === "default" ||
+      definedRaw.card_type === "standard")
   ) {
     normalized.card_type = templateBase.card_type;
+  }
+  if (normalized.card_type === "tiny_player" || normalized.card_type === "tiny-player") {
+    normalized.card_type = "tiny";
+  }
+  const collapsedVal = normalized.always_collapsed;
+  const isCollapsedTemplate =
+    typeof collapsedVal === "string" &&
+    (collapsedVal.includes("{{") ||
+      collapsedVal.includes("{%") ||
+      collapsedVal.trim().startsWith("[[["));
+  if (!isCollapsedTemplate) {
+    normalized.always_collapsed = normalizeCollapsedMode(collapsedVal);
+  }
+  if (definedRaw.adaptive_text === false && !Array.isArray(definedRaw.adaptive_text_targets)) {
+    normalized.adaptive_text_targets = [];
+  } else if (!Array.isArray(definedRaw.adaptive_text_targets)) {
+    normalized.adaptive_text_targets =
+      normalized.adaptive_text === true ? [...DEFAULT_ADAPTIVE_TEXT_TARGETS] : [];
+  }
+  if (typeof normalized.lrclib_url === "string") {
+    normalized.lrclib_url = normalized.lrclib_url.trim();
+  } else {
+    normalized.lrclib_url = "";
   }
   return normalized;
 }

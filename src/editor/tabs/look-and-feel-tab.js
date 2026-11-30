@@ -1,6 +1,6 @@
 import { html } from "lit";
 import { localize } from "../../localize/localize.js";
-import { DEFAULT_BACKGROUND_FADE } from "../../constants.js";
+import { DEFAULT_BACKGROUND_FADE, normalizeCollapsedMode } from "../../constants.js";
 import {
   VOLUME_MODE_SELECTOR,
   VOLUME_STEP_SELECTOR,
@@ -13,6 +13,18 @@ import {
  * @this {import("../../types.d.ts").YetAnotherMediaPlayerEditor}
  */
 export function renderVisualTab() {
+  const isCardTypeTiny =
+    this._config.card_type === "tiny" ||
+    this._config.card_type === "tiny_player" ||
+    this._config.card_type === "tiny-player";
+  const isAlwaysCollapsedTemplate =
+    !isCardTypeTiny && this._isTemplateValue(this._config.always_collapsed);
+  const collapsedMode = isCardTypeTiny
+    ? "tiny"
+    : isAlwaysCollapsedTemplate
+      ? "template"
+      : normalizeCollapsedMode(this._config.always_collapsed);
+
   return html`
     <div class="config-section">
       <div class="section-header">
@@ -35,6 +47,7 @@ export function renderVisualTab() {
             @change=${(e) => this._updateConfig("match_theme", e.target.checked)}
           ></ha-switch>
           <span>${localize("editor.labels.match_theme")}</span>
+          ${this._renderTemplateIndicator("match_theme")}
         </div>
         <div>
           <ha-switch
@@ -43,6 +56,7 @@ export function renderVisualTab() {
             @change=${(e) => this._updateConfig("alternate_progress_bar", e.target.checked)}
           ></ha-switch>
           <span>${localize("editor.labels.alt_progress")}</span>
+          ${this._renderTemplateIndicator("alternate_progress_bar")}
         </div>
       </div>
       <div class="form-row form-row-multi-column">
@@ -57,6 +71,7 @@ export function renderVisualTab() {
             @value-changed=${(e) => this._updateConfig("progress_bar_height", e.detail.value)}
           ></ha-selector>
         </div>
+        ${this._renderTemplateIndicator("progress_bar_height")}
         <ha-icon
           class="icon-button"
           icon="mdi:restore"
@@ -65,22 +80,26 @@ export function renderVisualTab() {
         ></ha-icon>
       </div>
       <div class="form-row">
-        <ha-selector
-          .hass=${this.hass}
-          .selector=${{
-            select: {
-              mode: "dropdown",
-              options: [
-                { value: "automatic", label: localize("editor.appearance_options.automatic") },
-                { value: "light", label: localize("editor.appearance_options.light") },
-                { value: "dark", label: localize("editor.appearance_options.dark") },
-              ],
-            },
-          }}
-          .value=${this._config.appearance ?? "automatic"}
-          label="${localize("editor.fields.appearance")}"
-          @value-changed=${(e) => this._updateConfig("appearance", e.detail.value)}
-        ></ha-selector>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <ha-selector
+            style="flex: 1;"
+            .hass=${this.hass}
+            .selector=${{
+              select: {
+                mode: "dropdown",
+                options: [
+                  { value: "automatic", label: localize("editor.appearance_options.automatic") },
+                  { value: "light", label: localize("editor.appearance_options.light") },
+                  { value: "dark", label: localize("editor.appearance_options.dark") },
+                ],
+              },
+            }}
+            .value=${this._config.appearance ?? "automatic"}
+            label="${localize("editor.fields.appearance")}"
+            @value-changed=${(e) => this._updateConfig("appearance", e.detail.value)}
+          ></ha-selector>
+          ${this._renderTemplateIndicator("appearance")}
+        </div>
       </div>
 
       <div class="form-row" data-search-keys="font_color font color appearance text_color">
@@ -151,7 +170,8 @@ export function renderVisualTab() {
         <div
           title=${
             this._config.alternate_progress_bar ||
-            (!this._isTemplateValue(this._config.always_collapsed) && this._config.always_collapsed)
+            collapsedMode === "mini" ||
+            collapsedMode === "tiny"
               ? localize("editor.subtitles.not_available_alt_collapsed")
               : ""
           }
@@ -160,9 +180,14 @@ export function renderVisualTab() {
             id="display-timestamps-toggle"
             .checked=${this._config.display_timestamps ?? false}
             @change=${(e) => this._updateConfig("display_timestamps", e.target.checked)}
-            .disabled=${this._config.alternate_progress_bar || (!this._isTemplateValue(this._config.always_collapsed) && this._config.always_collapsed)}
+            .disabled=${Boolean(
+              this._config.alternate_progress_bar ||
+              collapsedMode === "mini" ||
+              collapsedMode === "tiny"
+            )}
           ></ha-switch>
           <span>${localize("editor.labels.display_timestamps")}</span>
+          ${this._renderTemplateIndicator("display_timestamps")}
         </div>
       </div>
       <div class="form-row">
@@ -334,38 +359,67 @@ export function renderVisualTab() {
               `
         }
       </div>
-      <div class="form-row">
-        <ha-selector
-          .hass=${this.hass}
-          .selector=${{
-            select: {
-              mode: "dropdown",
-              options: [
-                { value: "list", label: localize("editor.search_view_options.list") },
-                { value: "card", label: localize("editor.search_view_options.card") },
-                {
-                  value: "card_minimal",
-                  label: localize("editor.search_view_options.card_minimal"),
-                },
-              ],
-            },
-          }}
-          .value=${this._config.search_view ?? "list"}
-          label="${localize("editor.fields.search_view")}"
-          helper="${localize("editor.subtitles.search_view")}"
-          @value-changed=${(e) => this._updateConfig("search_view", e.detail.value)}
-        ></ha-selector>
+      <div
+        class="form-row"
+        data-search-keys="menu_artwork_gradient background_fade artwork gradient menu overlay"
+        style="${this._config.disable_artwork_gradient === true ? "opacity: 0.5;" : ""}"
+        title="${
+          this._config.disable_artwork_gradient === true
+            ? localize("editor.subtitles.disable_artwork_gradient")
+            : ""
+        }"
+      >
+        <div>
+          <ha-switch
+            id="menu-artwork-gradient-toggle"
+            .checked=${this._config.menu_artwork_gradient === true}
+            @change=${(e) => this._updateConfig("menu_artwork_gradient", e.target.checked)}
+            .disabled=${this._config.disable_artwork_gradient === true}
+          ></ha-switch>
+          <span>${localize("editor.labels.menu_artwork_gradient")}</span>
+        </div>
+        <div class="config-subtitle">${localize("editor.subtitles.menu_artwork_gradient")}</div>
       </div>
       <div class="form-row">
-        <ha-selector
-          .hass=${this.hass}
-          .selector=${{ number: { min: 1, max: 12, step: 1, mode: "box" } }}
-          .value=${this._config.search_card_columns ?? 4}
-          .disabled=${this._config.search_view !== "card" && this._config.search_view !== "card_minimal"}
-          label="${localize("editor.fields.search_card_columns")}"
-          helper="${localize("editor.subtitles.search_card_columns")}"
-          @value-changed=${(e) => this._updateConfig("search_card_columns", e.detail.value)}
-        ></ha-selector>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <ha-selector
+            style="flex: 1;"
+            .hass=${this.hass}
+            .selector=${{
+              select: {
+                mode: "dropdown",
+                options: [
+                  { value: "list", label: localize("editor.search_view_options.list") },
+                  { value: "card", label: localize("editor.search_view_options.card") },
+                  {
+                    value: "card_minimal",
+                    label: localize("editor.search_view_options.card_minimal"),
+                  },
+                ],
+              },
+            }}
+            .value=${this._config.search_view ?? "list"}
+            label="${localize("editor.fields.search_view")}"
+            helper="${localize("editor.subtitles.search_view")}"
+            @value-changed=${(e) => this._updateConfig("search_view", e.detail.value)}
+          ></ha-selector>
+          ${this._renderTemplateIndicator("search_view")}
+        </div>
+      </div>
+      <div class="form-row">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <ha-selector
+            style="flex: 1;"
+            .hass=${this.hass}
+            .selector=${{ number: { min: 1, max: 12, step: 1, mode: "box" } }}
+            .value=${this._config.search_card_columns ?? 4}
+            .disabled=${this._config.search_view !== "card" && this._config.search_view !== "card_minimal"}
+            label="${localize("editor.fields.search_card_columns")}"
+            helper="${localize("editor.subtitles.search_card_columns")}"
+            @value-changed=${(e) => this._updateConfig("search_card_columns", e.detail.value)}
+          ></ha-selector>
+          ${this._renderTemplateIndicator("search_card_columns")}
+        </div>
       </div>
       <div class="form-row">
         <ha-selector
@@ -420,6 +474,7 @@ export function renderVisualTab() {
                     ></ha-code-editor>
                   </div>
                   <div class="field-actions">
+                    ${this._renderTemplateIndicator("control_layout")}
                     ${this._renderTemplateToggle(
                       "control_layout",
                       this._config.control_layout,
@@ -448,6 +503,7 @@ export function renderVisualTab() {
                     ></ha-selector>
                   </div>
                   <div class="field-actions">
+                    ${this._renderTemplateIndicator("control_layout")}
                     ${this._renderTemplateToggle(
                       "control_layout",
                       this._config.control_layout,
@@ -486,6 +542,7 @@ export function renderVisualTab() {
             @change=${(e) => this._updateConfig("adaptive_controls", e.target.checked)}
           ></ha-switch>
           <span>${localize("editor.labels.adaptive_controls")}</span>
+          ${this._renderTemplateIndicator("adaptive_controls")}
         </div>
         <div class="config-subtitle">${localize("editor.subtitles.adaptive_controls")}</div>
       </div>
@@ -640,9 +697,15 @@ export function renderVisualTab() {
           ${localize("editor.subtitles.hide_active_entity_on_idle")}
         </div>
       </div>
-      <div class="form-row">
+      <div
+        class="form-row"
+        data-search-keys="adaptive_text adaptive_text_targets lyrics details menu action_chips"
+      >
         <div class="full-width">
-          <span class="form-label">${localize("editor.labels.adaptive_text_elements")}</span>
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <span class="form-label">${localize("editor.labels.adaptive_text_elements")}</span>
+            ${this._renderTemplateIndicator("adaptive_text_targets")}
+          </div>
           <div class="config-subtitle">${localize("editor.subtitles.adaptive_text")}</div>
           <ha-selector
             .hass=${this.hass}
@@ -658,32 +721,40 @@ export function renderVisualTab() {
         </div>
       </div>
       <div class="form-row">
-        <ha-selector
-          .hass=${this.hass}
-          .selector=${{
-            select: {
-              mode: "dropdown",
-              options: [
-                { value: "left", label: "Left" },
-                { value: "center", label: "Center" },
-                { value: "right", label: "Right" },
-                { value: "none", label: "None" },
-              ],
-            },
-          }}
-          .value=${this._config.details_alignment ?? "left"}
-          label="${localize("editor.fields.details_alignment")}"
-          @value-changed=${(e) => this._updateConfig("details_alignment", e.detail.value)}
-        ></ha-selector>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <ha-selector
+            style="flex: 1;"
+            .hass=${this.hass}
+            .selector=${{
+              select: {
+                mode: "dropdown",
+                options: [
+                  { value: "left", label: "Left" },
+                  { value: "center", label: "Center" },
+                  { value: "right", label: "Right" },
+                  { value: "none", label: "None" },
+                ],
+              },
+            }}
+            .value=${this._config.details_alignment ?? "left"}
+            label="${localize("editor.fields.details_alignment")}"
+            @value-changed=${(e) => this._updateConfig("details_alignment", e.detail.value)}
+          ></ha-selector>
+          ${this._renderTemplateIndicator("details_alignment")}
+        </div>
       </div>
       <div class="form-row">
-        <ha-selector
-          .hass=${this.hass}
-          .selector=${VOLUME_MODE_SELECTOR}
-          .value=${this._config.volume_mode ?? "slider"}
-          label="${localize("editor.fields.volume_mode")}"
-          @value-changed=${(e) => this._updateConfig("volume_mode", e.detail.value)}
-        ></ha-selector>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <ha-selector
+            style="flex: 1;"
+            .hass=${this.hass}
+            .selector=${VOLUME_MODE_SELECTOR}
+            .value=${this._config.volume_mode ?? "slider"}
+            label="${localize("editor.fields.volume_mode")}"
+            @value-changed=${(e) => this._updateConfig("volume_mode", e.detail.value)}
+          ></ha-selector>
+          ${this._renderTemplateIndicator("volume_mode")}
+        </div>
       </div>
       ${html`
         <div class="form-row form-row-multi-column">
@@ -697,6 +768,7 @@ export function renderVisualTab() {
               @value-changed=${(e) => this._updateConfig("volume_step", e.detail.value)}
             ></ha-selector>
           </div>
+          ${this._renderTemplateIndicator("volume_step")}
           <ha-icon
             class="icon-button"
             icon="mdi:restore"
@@ -730,32 +802,30 @@ export function renderVisualTab() {
           <span>${localize("editor.labels.collapse_on_idle")}</span>
         </div>
         <div
-          style="${this._isTemplateValue(this._config.always_collapsed) || !this._config.always_collapsed ? "" : "opacity: 0.5;"}"
+          style="${collapsedMode === "mini" || collapsedMode === "tiny" ? "opacity: 0.5;" : ""}"
           title="${
-            this._isTemplateValue(this._config.always_collapsed) || !this._config.always_collapsed
-              ? ""
-              : localize("editor.subtitles.not_available_collapsed")
+            collapsedMode === "mini" || collapsedMode === "tiny"
+              ? localize("editor.subtitles.not_available_collapsed")
+              : ""
           }"
         >
           <ha-switch
             id="hide-menu-player-toggle"
             .checked=${this._config.hide_menu_player ?? false}
             @change=${(e) => this._updateConfig("hide_menu_player", e.target.checked)}
-            .disabled=${
-              (!this._isTemplateValue(this._config.always_collapsed) &&
-                !!this._config.always_collapsed) ||
-              (this._config.always_collapsed === true &&
-                this._config.pin_search_headers === true &&
-                this._config.expand_on_search === true)
-            }
+            .disabled=${collapsedMode === "mini" || collapsedMode === "tiny"}
           ></ha-switch>
           <span>${localize("editor.labels.hide_menu_player_toggle")}</span>
+          ${this._renderTemplateIndicator("hide_menu_player")}
         </div>
       </div>
       ${
-        this._isTemplateMode("always_collapsed", this._config.always_collapsed)
+        !isCardTypeTiny && this._isTemplateMode("always_collapsed", this._config.always_collapsed)
           ? html`
-              <div class="form-row">
+              <div
+                class="form-row"
+                data-search-keys="always_collapsed standard mini tiny expand_on_search"
+              >
                 <div class="editor-field-wrapper">
                   <div class="grow-children" style="flex-direction: column;">
                     <span class="form-label">${localize("editor.labels.always_collapsed")}</span>
@@ -776,6 +846,7 @@ export function renderVisualTab() {
                     ></ha-code-editor>
                   </div>
                   <div class="field-actions">
+                    ${this._renderTemplateIndicator("always_collapsed")}
                     ${this._renderTemplateToggle(
                       "always_collapsed",
                       this._config.always_collapsed,
@@ -787,26 +858,51 @@ export function renderVisualTab() {
             `
           : html`
               <div
-                data-search-keys="always_collapsed expand_on_search"
+                data-search-keys="always_collapsed standard mini tiny expand_on_search"
                 class="form-row form-row-multi-column"
               >
-                <div style="display: flex; align-items: center; gap: 8px;">
-                  <ha-switch
-                    id="always-collapsed-toggle"
-                    .checked=${this._config.always_collapsed === true}
-                    @change=${(e) => this._updateConfig("always_collapsed", e.target.checked)}
-                  ></ha-switch>
-                  <span>${localize("editor.labels.always_collapsed")}</span>
+                <div style="display: flex; align-items: center; gap: 8px; flex: 1;">
+                  <ha-selector
+                    style="flex: 1;"
+                    .hass=${this.hass}
+                    .selector=${{
+                      select: {
+                        mode: "dropdown",
+                        options: [
+                          {
+                            value: "standard",
+                            label:
+                              localize("editor.always_collapsed_options.standard") || "Standard",
+                          },
+                          {
+                            value: "mini",
+                            label: localize("editor.always_collapsed_options.mini") || "Mini",
+                          },
+                          {
+                            value: "tiny",
+                            label: localize("editor.always_collapsed_options.tiny") || "Tiny",
+                          },
+                        ],
+                      },
+                    }}
+                    .value=${isCardTypeTiny ? "tiny" : normalizeCollapsedMode(this._config.always_collapsed)}
+                    .disabled=${isCardTypeTiny}
+                    helper="${isCardTypeTiny ? localize("editor.subtitles.forced_by_card_type_tiny") || "Controlled by Card Type: Tiny" : ""}"
+                    label="${localize("editor.labels.always_collapsed")}"
+                    @value-changed=${(e) => this._updateConfig("always_collapsed", e.detail.value)}
+                  ></ha-selector>
+                  ${this._renderTemplateIndicator("always_collapsed")}
                   ${this._renderTemplateToggle(
                     "always_collapsed",
                     this._config.always_collapsed,
-                    (v) => this._updateConfig("always_collapsed", v)
+                    (v) => this._updateConfig("always_collapsed", v),
+                    isCardTypeTiny
                   )}
                 </div>
                 <div
-                  style="${this._config.always_collapsed ? "" : "opacity: 0.5;"}"
+                  style="${collapsedMode === "mini" ? "" : "opacity: 0.5;"}"
                   title="${
-                    this._config.always_collapsed
+                    collapsedMode === "mini"
                       ? ""
                       : localize("editor.subtitles.only_available_collapsed")
                   }"
@@ -815,7 +911,7 @@ export function renderVisualTab() {
                     id="expand-on-search-toggle"
                     .checked=${this._config.expand_on_search ?? false}
                     @change=${(e) => this._updateConfig("expand_on_search", e.target.checked)}
-                    .disabled=${!this._config.always_collapsed}
+                    .disabled=${collapsedMode !== "mini"}
                   ></ha-switch>
                   <span>${localize("editor.labels.expand_on_search")}</span>
                 </div>
@@ -828,9 +924,9 @@ export function renderVisualTab() {
       <div
         data-search-keys="disable_mini_menu"
         class="form-row"
-        style="${this._config.always_collapsed === true && !this._config.expand_on_search ? "" : "opacity: 0.5;"}"
+        style="${collapsedMode === "mini" && !this._config.expand_on_search ? "" : "opacity: 0.5;"}"
         title="${
-          this._config.always_collapsed === true && !this._config.expand_on_search
+          collapsedMode === "mini" && !this._config.expand_on_search
             ? ""
             : localize("editor.subtitles.only_available_mini_menu")
         }"
@@ -840,7 +936,7 @@ export function renderVisualTab() {
             id="disable-mini-menu-toggle"
             .checked=${this._config.disable_mini_menu === true}
             @change=${(e) => this._updateConfig("disable_mini_menu", e.target.checked)}
-            .disabled=${!(this._config.always_collapsed === true && !this._config.expand_on_search)}
+            .disabled=${!(collapsedMode === "mini" && !this._config.expand_on_search)}
           ></ha-switch>
           <span>${localize("editor.labels.disable_mini_menu")}</span>
         </div>

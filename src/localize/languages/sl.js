@@ -36,6 +36,13 @@ export default {
     },
     search_placeholder: "Iskanje možnosti konfiguracije...",
     template_label: "Predloga kartice",
+    template_adjusted: "Prilagojeno s predlogo kartice: {template}",
+    template_overridden:
+      "Privzeta vrednost predloge ({template}) prepisana — kliknite za ponastavitev",
+    template_filter_banner: "Prikaz možnosti, na katere vpliva {template}",
+    template_filter_tooltip_off: "Filtriraj na možnosti, na katere vpliva {template}",
+    template_filter_tooltip_on: "Filter predlog aktiven — kliknite za prikaz vseh možnosti",
+    show_all_options: "Pokaži vse možnosti",
     templates: {
       custom: {
         label: "Po meri (Izvirna konfiguracija)",
@@ -84,6 +91,11 @@ export default {
         label: "To je ogromen YAMP!",
         description:
           "Maksimizirane kontrole, veliko besedilo in masivna vrstica napredka za ogled od daleč.",
+      },
+      tiny: {
+        label: "Tiny predvajalnik",
+        description:
+          "Izjemno kompaktna enovrstična vrstica predvajalnika z grafiko, naslovom, izvajalcem in hitrimi kontrolniki.",
       },
     },
     placeholders: {
@@ -187,6 +199,8 @@ export default {
         "Skrij lebdeči indikator napredka prerazvrščanja čakalne vrste na dnu.",
       adaptive_text: "Izberi skupine besedila za prilagajanje velikosti.",
       collapse_expand: "Vedno skrčeno ustvari mini predvajalnik.",
+      always_collapsed:
+        "Izberite način prikaza kartice: Standardno (polna kartica), Mini (kompaktna strnjena kartica) ali Tiny (enovrstična vrstica).",
       disable_mini_menu:
         "Vrnite se na standardne sezname namesto uporabe novih mini mrežnih menijev v načinu 'Vedno strnjeno'.",
       idle_screen: "Izberi zaslon, prikazan v mirovanju.",
@@ -216,6 +230,10 @@ export default {
         "Vnesite Jinja predlogo, ki vrne entity_id daljinskega upravljalnika (npr. remote.dnevna_soba_tv):",
       not_available_alt_collapsed: "Ni na voljo z alternativno vrstico napredka.",
       not_available_collapsed: "Ni na voljo v vedno skrčenem načinu.",
+      not_available_single_collapsed:
+        "Ni na voljo z eno entiteto v načinu 'Vedno strnjeno', razen če je omogočeno 'Razširi ob iskanju'",
+      not_available_tiny: "Ni na voljo v načinu Tiny",
+      forced_by_card_type_tiny: "Nadzoruje Vrsta kartice: Tiny",
       only_available_collapsed: "Na voljo le v vedno skrčenem načinu.",
       only_available_mini_menu:
         "Na voljo samo, ko je 'Vedno strnjeno' omogočeno in 'Razširi ob iskanju' onemogočeno",
@@ -238,12 +256,16 @@ export default {
         "Music Assistant zahteva integracijo mass_queue za pridobivanje besedil iz svojega notranjega mehanizma metapodatkov.",
       lyrics_pre_roll:
         "Zamaknite časovno uskladitev označevanja besedila. Pozitivne vrednosti ga pospešijo, negativne pa upočasnijo (privzeto: 0).",
+      lrclib_url:
+        "Lastni osnovni URL naslov API LRCLIB za besedila (privzeto https://lrclib.net). Uporabno za lastno gostovane primerke.",
       lyrics_background_fade:
         "Prilagodite prelivanje ozadja in motnost zatemnitve prekrivne plošče z besedilom (0% za prosojno grafiko, 100% za enobarvno ozadje).",
       background_fade: "Prilagodite motnost prekrivanja ozadja in preliva ovitka (0-100%).",
       blurred_artwork: "Vedno zamegli ozadje",
       hide_collapsed_artwork: "Skrij majhno sliko na desni, ko je kartica strnjena",
       disable_artwork_gradient: "Onemogoči spodnji barvni prehod na grafiki",
+      menu_artwork_gradient:
+        "Ohrani viden spodnji barvni prehod grafike, ko je odprta prekrivna plošča menija",
       show_idle_artwork_when_not_playing:
         "Ko je to omogočeno, se ob izbiri čipa, na katerem se trenutno nič ne predvaja, prikaže nastavljena slika za nedejavnost namesto aktivne grafike predvajanja.",
       prefer_ma_metadata:
@@ -307,11 +329,13 @@ export default {
       lyrics_mode: "Način besedila",
       lyrics_source: "Vir besedil",
       lyrics_pre_roll: "Pre-roll besedila (sekunde)",
+      lrclib_url: "URL naslov API LRCLIB",
       lyrics_background_fade: "Prelivanje ozadja besedila",
       background_fade: "Prelivanje ozadja",
       blurred_artwork: "Zamegljena grafika",
       hide_collapsed_artwork: "Skrij skrčeno grafika",
       disable_artwork_gradient: "Onemogoči prehod grafike",
+      menu_artwork_gradient: "Prehod grafike v meniju",
       show_idle_artwork_when_not_playing: "Prikaži sliko za nedejavnost, ko se ne predvaja",
       prefer_ma_metadata: "Prednost metapodatkom Music Assistant",
       show_volume_overlay: "Prikaži prekrivno ploščo za glasnost",
@@ -438,6 +462,12 @@ export default {
       players: "Predvajalniki",
       up_next: "Sledi",
       remote_control: "Daljinski upravljalnik",
+      tiny: "Tiny",
+    },
+    always_collapsed_options: {
+      standard: "Standardno",
+      mini: "Mini",
+      tiny: "Tiny",
     },
     appearance_options: {
       automatic: "Samodejno",
@@ -495,6 +525,8 @@ export default {
       repeat: "Ponovi",
       lock_screen_ready: "Kontrole zaklenjenega zaslona aktivne",
       lock_screen_connecting: "Povezovanje kontrol zaklenjenega zaslona...",
+      skip_back: "Preskoči nazaj za 15 s",
+      skip_forward: "Preskoči naprej za 15 s",
     },
     menu: {
       more_info: "Več informacij",
@@ -575,6 +607,8 @@ export default {
     radio_mode: "Radijski način",
     show_track_options: "Prikaži možnosti skladbe",
     play_similar: "Predvajaj podobne pesmi",
+    similar_loading: "Iskanje podobnih pesmi...",
+    similar_queued: "Podobne pesmi dodane v čakalno vrsto",
     close: "Zapri iskanje",
     no_results: "Ni rezultatov.",
     play_next: "Predvajaj naslednje",

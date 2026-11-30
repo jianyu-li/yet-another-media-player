@@ -8,6 +8,7 @@ import { renderActionChipRow } from "./action-chip-row.js";
 import { renderControlsRow, countMainControls } from "./controls-row.js";
 import { renderVolumeRow } from "./volume-row.js";
 import { renderProgressBar } from "./progress-bar.js";
+import { renderTinyCard } from "./tiny-card.js";
 import { yampCardStyles } from "./yamp-card-styles.js";
 import { QueueDragMixin } from "./yamp-queue-drag.js";
 import "./lyrics-view.js";
@@ -40,6 +41,7 @@ import { ArtworkController } from "./controllers/artwork-controller.js";
 import { QueueController } from "./controllers/queue-controller.js";
 import { VolumeHoldController, getVolumeIconForPercent } from "./controllers/volume-hold-controller.js";
 import { SearchController } from "./controllers/search-controller.js";
+import { IdleController } from "./controllers/idle-controller.js";
 import {
   mediaPlay,
   mediaPause,
@@ -64,6 +66,7 @@ import {
   resolveTemplateAtActionTime,
   resolveStringTemplate,
   resolveStringTemplateSync,
+  evaluateJsTemplate,
   getActionPlacement,
   findAssociatedButtonEntities,
   getMusicAssistantState,
@@ -72,12 +75,18 @@ import {
   getEntityName,
   areEntitiesPlayingSameMedia,
   isPlaceholderMediaTitle,
-  findPlayingUnconfiguredPlayers
+  findPlayingUnconfiguredPlayers,
+  isKioskSatellite,
+  getMediaPlayerEntityIds,
+  parseRemoteCommandsMap,
+  resolveRemoteCommand,
+  isPodcastOrAudiobook,
 } from "./yamp-utils.js";
 import { localize, setHassLanguage } from "./localize/localize.js";
 
 
 import {
+  SUPPORT_SEEK,
   SUPPORT_VOLUME_SET,
   SUPPORT_VOLUME_MUTE,
   SUPPORT_TURN_ON,
@@ -86,8 +95,10 @@ import {
   SUPPORT_GROUPING,
   DEFAULT_PROGRESS_BAR_HEIGHT,
   DEFAULT_BACKGROUND_FADE,
+  DEFAULT_SKIP_SECONDS,
   GROUP_SELECTION_FEEDBACK_DURATION_MS,
   getTemplatePresetDefaults,
+  normalizeCollapsedMode,
   CANONICAL_MENU_OPTION_MAP,
   SESSION_STORAGE_PREFIX,
   SESSION_STORAGE_TTL_MS,
@@ -108,6 +119,13 @@ const GESTURE_DOUBLE_TAP_MAX_DELAY = 300;
 const GESTURE_DOUBLE_TAP_IGNORE_NATIVE_DELAY = 500;
 const GESTURE_TAP_DELAY = 300;
 const GESTURE_SWIPE_THRESHOLD = 50;
+
+let cachedKioskDeviceName = "";
+let kioskDeviceInfoPromise = null;
+export function _resetKioskSatelliteCacheForTests() {
+  cachedKioskDeviceName = "";
+  kioskDeviceInfoPromise = null;
+}
 
 window.customCards = window.customCards || [];
 if (!window.customCards.some(card => card.type === "yet-another-media-player")) {
@@ -146,73 +164,15 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   _applyIdleScreen() {
-    if (this._cardType === "group_players") return;
-    if (this._idleScreenApplied) return;
-    const mode = this._idleScreen || "default";
-    switch (mode) {
-      case "search":
-        this._showEntityOptions = true;
-        this._showGrouping = false;
-        this._showSourceList = false;
-        this._showTransferQueue = false;
-        this._showResolvedEntities = false;
-        this._showSearchSheetInOptions("default");
-        break;
-      case "search-recently-played":
-        this._showEntityOptions = true;
-        this._showGrouping = false;
-        this._showSourceList = false;
-        this._showTransferQueue = false;
-        this._showResolvedEntities = false;
-        this._showSearchSheetInOptions("recently-played");
-        break;
-      case "search-next-up":
-        this._showEntityOptions = true;
-        this._showGrouping = false;
-        this._showSourceList = false;
-        this._showTransferQueue = false;
-        this._showResolvedEntities = false;
-        this._showSearchSheetInOptions("next-up");
-        break;
-      default:
-        return;
-    }
-    this._idleScreenApplied = true;
+    this._ensureIdleController().applyIdleScreen();
   }
 
   _getSearchDismissBehavior() {
-    const cardDismissSetting = this.config.dismiss_search_on_play !== false;
-    const isSearchMode = this._cardType === "search";
-    return {
-      shouldDismiss: !isSearchMode && cardDismissSetting,
-      shouldReset: isSearchMode && cardDismissSetting,
-    };
+    return this._ensureIdleController().getSearchDismissBehavior();
   }
 
   _resetIdleScreen() {
-    if (!this._idleScreenApplied) return;
-
-    const { shouldDismiss, shouldReset } = this._getSearchDismissBehavior();
-
-    switch (this._idleScreen) {
-      case "search":
-      case "search-recently-played":
-      case "search-next-up":
-        if (shouldDismiss) {
-          this._hideSearchSheetInOptions();
-          this._showEntityOptions = false;
-        } else if (shouldReset) {
-          this._showSearchSheetInOptions();
-        } else {
-          this._idleScreenApplied = false;
-          return;
-        }
-        break;
-      default:
-        break;
-    }
-    this._idleScreenApplied = false;
-    this.requestUpdate();
+    this._ensureIdleController().resetIdleScreen();
   }
   _handleChipPointerMove(e, idx) {
     if (this._holdToPin && this._holdHandler) {
@@ -419,6 +379,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   connectedCallback() {
     super.connectedCallback();
+    this._initKioskSatellite();
     this._isEditorPreviewCached = undefined;
     this._initialAutoDiscoveryDone = false;
     if (this.config) {
@@ -468,6 +429,44 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (item) item.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
+  _isActiveCompanionMaState(playbackStateObj, maState) {
+    if (!maState?.entity_id) return false;
+    if (playbackStateObj?.entity_id === maState.entity_id) return true;
+    return (
+      ["playing", "paused", "buffering"].includes(maState.state) &&
+      this._areEntitiesPlayingSameMedia(playbackStateObj, maState)
+    );
+  }
+
+  _isPodcastOrAudiobookPlaying(playbackStateObj) {
+    if (isPodcastOrAudiobook(playbackStateObj)) return true;
+    const metadataStateObj = this.metadataStateObj;
+    if (
+      metadataStateObj &&
+      (playbackStateObj?.entity_id === metadataStateObj.entity_id ||
+        this._areEntitiesPlayingSameMedia(playbackStateObj, metadataStateObj)) &&
+      isPodcastOrAudiobook(metadataStateObj)
+    ) {
+      return true;
+    }
+    const maState = this._getMusicAssistantState();
+    return (
+      this._isActiveCompanionMaState(playbackStateObj, maState) &&
+      isPodcastOrAudiobook(maState)
+    );
+  }
+
+  _canSkipPlayback(playbackStateObj) {
+    const maState = this._getMusicAssistantState();
+    const isMaActive = this._isActiveCompanionMaState(playbackStateObj, maState);
+    return Boolean(
+      (this._massQueueAvailable &&
+        this.config?.disable_mass_queue !== true &&
+        isMaActive) ||
+        this._supportsFeature(playbackStateObj, SUPPORT_SEEK)
+    );
+  }
+
   // Show Stop button if supported and layout allows.
   _shouldShowStopButton(stateObj) {
     if (!this._supportsFeature(stateObj, SUPPORT_STOP)) return false;
@@ -477,20 +476,72 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     const minWide = row.offsetWidth > 480;
     const hiddenControls = this._getHiddenControlsForCurrentEntity();
     const showFavorite = !hiddenControls.favorite && !!this._getFavoriteButtonEntity();
+    const showSkip = Boolean(
+      this._isPodcastOrAudiobookPlaying?.(stateObj) && this._canSkipPlayback?.(stateObj)
+    );
     const controls = countMainControls(
       stateObj,
       (s, f) => this._supportsFeature(s, f),
       showFavorite,
       hiddenControls,
       true,
-      this._controlLayout
+      this._controlLayout,
+      showSkip
     );
     // Limit Stop visibility on compact layouts.
     return minWide || controls <= 5;
   }
   _isAutoSelectDisabled(idx) {
-    const conf = this._effectiveEntities[idx];
-    return typeof conf === "string" ? false : !!conf?.disable_auto_select;
+    const conf = this._effectiveEntities?.[idx];
+    const raw = typeof conf === "string" ? false : conf?.disable_auto_select;
+    if (
+      typeof raw === "string" &&
+      (raw.includes("{{") || raw.includes("{%") || raw.trim().startsWith("[[["))
+    ) {
+      let resolved;
+      if (raw.trim().startsWith("[[[")) {
+        if (!this._evaluatingAutoSelectIndices) {
+          this._evaluatingAutoSelectIndices = new Set();
+        }
+        if (this._evaluatingAutoSelectIndices.has(idx)) {
+          return false;
+        }
+        this._evaluatingAutoSelectIndices.add(idx);
+        try {
+          const entityId = this.entityIds?.[idx];
+          const extraContext = entityId ? { entity: entityId } : null;
+          if (typeof this._templateController?.evaluateJsTemplate === "function") {
+            resolved = this._templateController.evaluateJsTemplate(raw, extraContext);
+          } else {
+            const baseContext =
+              typeof this._getTemplateContext === "function" ? this._getTemplateContext() : {};
+            const context = extraContext ? { ...baseContext, ...extraContext } : baseContext;
+            resolved = evaluateJsTemplate(
+              raw,
+              this.hass,
+              context,
+              this._compiledJsTemplates || {}
+            );
+          }
+        } catch {
+          resolved = false;
+        } finally {
+          this._evaluatingAutoSelectIndices.delete(idx);
+        }
+      } else {
+        resolved = this._disableAutoSelectResolveCache?.[idx]?.value;
+      }
+
+      if (typeof resolved === "boolean") {
+        return resolved;
+      }
+      if (resolved !== undefined && resolved !== null && resolved !== "") {
+        const lower = String(resolved).trim().toLowerCase();
+        return lower === "true" || lower === "1" || lower === "on" || lower === "yes";
+      }
+      return false;
+    }
+    return !!raw;
   }
 
   get sortedEntityIds() {
@@ -575,6 +626,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     _showSearchInSheet: { state: true },
     _addToPlaylistTarget: { state: true },
     _showMediaTitleOptions: { state: true },
+    _similarTracksStatus: { state: true },
     _dismissMenuAfterPlaylistAdd: { state: false },
     _lyricsActive: { state: true },
     _massLyrics: { state: true },
@@ -590,7 +642,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     _sessionEntities: { state: true },
     _autoEntities: { state: true },
     _playerSearchQuery: { state: true },
-    _renderTick: { state: true }
+    _renderTick: { state: true },
+    _tinyChipOverlayOpen: { state: true }
   };
 
   static styles = yampCardStyles;
@@ -661,13 +714,17 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
     // Check if any overlay, sheet, or menu is active
     if (
-      this._showEntityOptions ||
-      this._showSearchInSheet ||
-      this._showTransferQueue ||
-      this._showGrouping ||
-      this._showRemoteControl ||
-      this._showSourceList ||
-      this._lyricsActive
+      this._isTinyMode
+        ? this._tinyChipOverlayOpen
+        : (
+            this._showEntityOptions ||
+            this._showSearchInSheet ||
+            this._showTransferQueue ||
+            this._showGrouping ||
+            this._showRemoteControl ||
+            this._showSourceList ||
+            this._lyricsActive
+          )
     ) {
       return true;
     }
@@ -736,6 +793,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       for (let i = 0; i < this._jsTemplateEntities.length; i++) {
         const id = this._jsTemplateEntities[i];
         if (currentStates[id] !== oldStates[id]) {
+          this._cachedEntityObjs = null;
           return true;
         }
       }
@@ -807,23 +865,40 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     return raw;
   }
 
-  get _alwaysCollapsed() {
+  get _collapsedMode() {
     if (this._isFullScreen) {
-      return false;
+      return "standard";
+    }
+    if (this._cardType === "tiny") {
+      return "tiny";
     }
     const raw = this.config?.always_collapsed;
-    if (typeof raw === 'string' && (raw.includes('{{') || raw.includes('{%') || raw.trim().startsWith('[[['))) {
-      const resolved = this._alwaysCollapsedResolveCache?.['card']?.value;
-      if (resolved !== undefined && resolved !== null && resolved !== "") {
-        // If JS template evaluated to boolean, handle it
-        if (typeof resolved === 'boolean') return resolved;
-
-        const lower = String(resolved).trim().toLowerCase();
-        return lower === "true" || lower === "1" || lower === "on" || lower === "yes";
+    if (
+      typeof raw === "string" &&
+      (raw.includes("{{") || raw.includes("{%") || raw.trim().startsWith("[[["))
+    ) {
+      let resolved = this._alwaysCollapsedResolveCache?.["card"]?.value;
+      if (resolved === undefined && raw.trim().startsWith("[[[")) {
+        try {
+          resolved = resolveStringTemplateSync(this.hass, raw, this._getTemplateContext());
+        } catch {
+          resolved = undefined;
+        }
       }
-      return false; // Default until template resolves
+      if (resolved !== undefined && resolved !== null && resolved !== "") {
+        return normalizeCollapsedMode(resolved);
+      }
+      return "standard"; // Default until template resolves
     }
-    return !!raw;
+    return normalizeCollapsedMode(raw);
+  }
+
+  get _isTinyMode() {
+    return this._collapsedMode === "tiny";
+  }
+
+  get _alwaysCollapsed() {
+    return this._collapsedMode !== "standard";
   }
 
   get _backgroundFade() {
@@ -891,6 +966,10 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     return this.config?.disable_artwork_gradient === true;
   }
 
+  get _menuArtworkGradient() {
+    return this.config?.menu_artwork_gradient === true;
+  }
+
   get _artworkObjectFit() {
     const fit = this._baseArtworkObjectFit || "cover";
     if (fit === "scaled-contain-alternate" && this._alwaysCollapsed) {
@@ -908,6 +987,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       type = templateCardType;
     }
     type = type || "default";
+    if (
+      type === "tiny" ||
+      type === "tiny_player" ||
+      type === "tiny-player"
+    ) {
+      return "tiny";
+    }
     if (
       type === "group_players" ||
       type === "group-players" ||
@@ -983,6 +1069,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     }
     if (this._mediaSessionOverride !== null) {
       return this._mediaSessionOverride;
+    }
+    if (isKioskSatellite()) {
+      return false;
     }
     return this._lockScreenControls;
   }
@@ -1077,11 +1166,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     // Accent color, updated in setConfig
     // Outside click handler for source dropdown
     this._sourceDropdownOutsideHandler = null;
-    this._isIdle = false;
-    this._idleTimeout = null;
+    // Idle controller
+    /** @type {IdleController} */
+    this._idleController = new IdleController(this);
     // Overlay state for entity options
     this._showEntityOptions = false;
     this._showMediaTitleOptions = false;
+    this._similarTracksStatus = null;
     this._dismissMenuAfterPlaylistAdd = false;
     // Overlay state for grouping sheet
     this._showGrouping = false;
@@ -1093,6 +1184,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     // Overlay state for transfer queue sheet
     this._showTransferQueue = false;
     this._showRemoteControl = false;
+    this._tinyChipOverlayOpen = false;
+    this._tinyChipOverlayOutsideHandler = null;
+    this._tinyChipOverlayKeyHandler = null;
     this._cardHeightTemplateValue = {};
     this._cardHeightResolveCache = {};
     this._backgroundFadeTemplateValue = {};
@@ -1121,6 +1215,10 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     // Search sheet state variables
     this._searchQuery = "";
     this._searchLoading = false;
+    this._kioskObscured = false;
+    this._kioskInteractionActive = false;
+    this._kioskDeviceName = "";
+    this._kioskListenersAttached = false;
     this._searchResults = [];
     this._searchDisplaySortOverride = null;
     this._searchError = "";
@@ -1180,8 +1278,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._lastRenderedHideControls = false;
     this._baseArtworkObjectFit = "cover";
     this._idleScreen = "default";
-    this._idleScreenApplied = false;
-    this._hasSeenPlayback = false;
     this._adaptiveText = false;
     this._textResizeObserver = null;
     this._currentTextScale = null;
@@ -1241,58 +1337,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
     // Collapse on load if nothing is playing (but respect linger state and idle_timeout_ms)
     // In specialized card modes, skip idle and auto-open dedicated view
-    setTimeout(() => {
-      if (this._cardType === "search") {
-        // Dedicated search mode: auto-open search as the primary view
-        this._showEntityOptions = true;
-        this._setIdleState(false);
-        this._showSearchSheetInOptions();
-        this.requestUpdate();
-        return;
-      }
-      if (this._cardType === "up_next") {
-        // Dedicated up next mode: auto-open search filtered to up next
-        this._showEntityOptions = true;
-        this._setIdleState(false);
-        this._showSearchSheetInOptions("next-up");
-        this.requestUpdate();
-        return;
-      }
-      if (this._cardType === "remote_control") {
-        // Dedicated remote control mode
-        this._showEntityOptions = true;
-        this._showRemoteControl = true;
-        this._setIdleState(false);
-        this.requestUpdate();
-        return;
-      }
-      if (this._cardType === "group_players") {
-        // Dedicated group players mode: auto-open grouping as the primary view
-        this._showEntityOptions = true;
-        this._setIdleState(false);
-        this._showGrouping = true;
-        this.requestUpdate();
-        return;
-      }
-      if (this.hass && this.entityIds && this.entityIds.length > 0) {
-        const stateObj = this.hass.states[this.entityIds[this._selectedIndex]];
-        // Don't go idle if there's an active linger or if idle_timeout_ms is 0
-        const hasActiveLinger = this._playbackLingerByIdx?.[this._selectedIndex] &&
-          this._playbackLingerByIdx[this._selectedIndex].until > Date.now();
-        const isAnyUnrestrictedPlaying = this.entityIds.some((id, idx) => {
-          if (this._isAutoSelectDisabled(idx)) return false;
-          const stateObj = this.hass.states[id];
-          return this._isEntityPlaying(stateObj);
-        });
-        const isCurrentDisabled = this._isAutoSelectDisabled(this._selectedIndex);
-        const isCurrentPlaying = this._isEntityPlaying(stateObj) && (!isCurrentDisabled || this._manualSelect);
-
-        if (stateObj && !isCurrentPlaying && !isAnyUnrestrictedPlaying && !hasActiveLinger && this._idleTimeoutMs > 0) {
-          this._setIdleState(true);
-          this.requestUpdate();
-        }
-      }
-    }, 0);
+    this._idleController.scheduleInitialIdleCheck();
     // Store previous collapsed state
     this._prevCollapsed = null;
     // Search attempted flag for search-in-sheet
@@ -1307,7 +1352,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._searchSwipeAttached = false;
     // Snapshot of entities that were playing when manual‑select started.
     this._manualSelectPlayingSet = null;
-    this._idleTimeoutMs = 60000;
     this._volumeStep = 0.05;
     this._searchInputAutoFocused = false;
     this._disableSearchAutofocus = false;
@@ -1338,6 +1382,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._alwaysCollapsedResolveCache = this._templateController.alwaysCollapsedResolveCache;
     this._hiddenControlsTemplateValues = this._templateController.hiddenControlsTemplateValues;
     this._hiddenControlsResolveCache = this._templateController.hiddenControlsResolveCache;
+    this._disableAutoSelectTemplateValues = this._templateController.disableAutoSelectTemplateValues;
+    this._disableAutoSelectResolveCache = this._templateController.disableAutoSelectResolveCache;
     this._controlLayoutTemplateValue = this._templateController.controlLayoutTemplateValue;
     this._controlLayoutResolveCache = this._templateController.controlLayoutResolveCache;
     this._cardHeightTemplateValue = this._templateController.cardHeightTemplateValue;
@@ -1385,6 +1431,54 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._queueOpsTimeout = null;
   }
 
+  // Idle Controller Delegations & Getters
+  _ensureIdleController() {
+    if (!this._idleController) {
+      this._idleController = new IdleController(this);
+    }
+    return this._idleController;
+  }
+
+  get _isIdle() {
+    return this._ensureIdleController().isIdle;
+  }
+
+  set _isIdle(val) {
+    this._ensureIdleController().isIdle = Boolean(val);
+  }
+
+  get _idleTimeout() {
+    return this._ensureIdleController().idleTimeout;
+  }
+
+  set _idleTimeout(val) {
+    this._ensureIdleController().idleTimeout = val;
+  }
+
+  get _idleTimeoutMs() {
+    return this._ensureIdleController().idleTimeoutMs;
+  }
+
+  set _idleTimeoutMs(val) {
+    this._ensureIdleController().idleTimeoutMs = val;
+  }
+
+  get _idleScreenApplied() {
+    return this._ensureIdleController().idleScreenApplied;
+  }
+
+  set _idleScreenApplied(val) {
+    this._ensureIdleController().idleScreenApplied = Boolean(val);
+  }
+
+  get _hasSeenPlayback() {
+    return this._ensureIdleController().hasSeenPlayback;
+  }
+
+  set _hasSeenPlayback(val) {
+    this._ensureIdleController().hasSeenPlayback = Boolean(val);
+  }
+
   // Template Controller Delegations
   _subscribeToTemplate(idx, type, templateString) {
     return this._templateController.subscribeToTemplate(idx, type, templateString);
@@ -1421,8 +1515,12 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     return this._templateController.ensureResolvedHiddenControlsForIndex(idx);
   }
 
-  _evaluateJsTemplate(templateStr) {
-    return this._templateController.evaluateJsTemplate(templateStr);
+  _ensureResolvedDisableAutoSelectForIndex(idx) {
+    return this._templateController.ensureResolvedDisableAutoSelectForIndex(idx);
+  }
+
+  _evaluateJsTemplate(templateStr, extraContext = null) {
+    return this._templateController.evaluateJsTemplate(templateStr, extraContext);
   }
 
   _syncTemplateSubscriptions(type, currentContext, rawConfigData) {
@@ -1599,6 +1697,11 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       return;
     }
     const target = path.trim();
+
+    if (/^(?:ks|app):\/\//i.test(target)) {
+      window.location.assign(target);
+      return;
+    }
 
     const navEvent = new CustomEvent("hass-navigate", {
       detail: { path: target },
@@ -2689,7 +2792,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   _calculateDetailsScale(width, height) {
     const targetSet = this._adaptiveTextTargets;
-    if (!targetSet?.has("details")) return 1;
+    if (!targetSet?.has("details") && !targetSet?.has("lyrics")) return 1;
 
     // Width is the primary driver of text size because text expands horizontally.
     const widthFactor = width / 360;
@@ -2841,6 +2944,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       is_mobile: this._isMobile,
       is_music_assistant: this._isMusicAssistantEntity(),
       is_music: this._isMusicContentType(),
+      is_kiosk: isKioskSatellite(),
+      kiosk_name: this._kioskDeviceName || cachedKioskDeviceName || "",
       current: this.currentActivePlaybackEntityId || this.currentEntityId || '',
     };
   }
@@ -2851,10 +2956,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
    * template updates.
    */
   _setIdleState(idle) {
-    const targetIdle = this._idleTimeoutMs === 0 ? false : idle;
-    if (this._isIdle === targetIdle) return;
-    this._isIdle = targetIdle;
-    if (this._cardHeightTemplate) this._cardHeightTemplateNeedsResolve = true;
+    this._ensureIdleController().setIdleState(idle);
   }
   _ensureArtworkOverrideIndexMap() {
     this._artworkController.ensureArtworkOverrideIndexMap();
@@ -2930,7 +3032,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     const oldConfig = this.config;
     const templateName = rawConfig.template || "custom";
     const templateBase = getTemplatePresetDefaults(templateName);
-    const config = { ...templateBase, ...rawConfig };
+    const definedRaw = Object.fromEntries(
+      Object.entries(rawConfig).filter(([, v]) => v !== undefined)
+    );
+    const config = /** @type {any} */ ({ ...templateBase, ...definedRaw });
+    if (definedRaw.adaptive_text === false && !Array.isArray(definedRaw.adaptive_text_targets)) {
+      config.adaptive_text_targets = [];
+    }
     if (
       templateBase.card_type &&
       (!rawConfig.card_type ||
@@ -2943,23 +3051,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._mediaSessionOverride = null;
     }
     this.config = config;
-    if (this._cardType === "group_players") {
-      this._showEntityOptions = true;
-      this._setIdleState(false);
-      this._showGrouping = true;
-    } else if (this._cardType === "search") {
-      this._showEntityOptions = true;
-      this._setIdleState(false);
-      this._showSearchSheetInOptions?.();
-    } else if (this._cardType === "up_next") {
-      this._showEntityOptions = true;
-      this._setIdleState(false);
-      this._showSearchSheetInOptions?.("next-up");
-    } else if (this._cardType === "remote_control") {
-      this._showEntityOptions = true;
-      this._setIdleState(false);
-      this._showRemoteControl = true;
-    }
     const configuredSet = new Set(
       (config.entities || [])
         .map((e) => (typeof e === "string" ? e : e?.entity_id || e?.entity))
@@ -3023,6 +3114,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._swapPauseForStop = config.swap_pause_for_stop === true;
     this._holdToPin = !!config.hold_to_pin;
     this._disableSearchAutofocus = config.disable_autofocus === true;
+    if (this._disableSearchAutofocus) {
+      this._searchController?.clearFocusTimers?.();
+    }
     if (this._holdToPin) {
       this._holdHandler = createHoldToPinHandler({
         onPin: (idx) => this._pinChip(idx),
@@ -3047,11 +3141,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._idleScreenApplied = false;
     this._hasSeenPlayback = false;
     this._appearance = config.appearance || "automatic";
-    if (this._isIdle) {
-      this._applyIdleScreen();
-    }
-
-    this._updateHostAttributes();
+    this._ensureIdleController().setConfig(this.config);
     // Volume overlay toggle
     this._showVolumeOverlay = !!config.show_volume_overlay;
     // Hold track title for volume overlay toggle
@@ -3066,6 +3156,31 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._displayTimestamps = !!config.display_timestamps;
     // Keep search filters on submit
     this._keepFiltersOnSearch = !!config.keep_filters_on_search;
+    if (this._cardType === "tiny") {
+      this._clearMenuFlagsForTinyMode();
+      this._tinyChipOverlayOpen = false;
+    } else if (this._cardType === "group_players") {
+      this._showEntityOptions = true;
+      this._setIdleState(false);
+      this._showGrouping = true;
+    } else if (this._cardType === "search") {
+      this._showEntityOptions = true;
+      this._setIdleState(false);
+      this._showSearchSheetInOptions?.();
+    } else if (this._cardType === "up_next") {
+      this._showEntityOptions = true;
+      this._setIdleState(false);
+      this._showSearchSheetInOptions?.("next-up");
+    } else if (this._cardType === "remote_control") {
+      this._showEntityOptions = true;
+      this._setIdleState(false);
+      this._showRemoteControl = true;
+    }
+    if (this._isIdle) {
+      this._applyIdleScreen();
+    }
+
+    this._updateHostAttributes();
     // Allow main controls to grow with available space
     this._adaptiveControls = config.adaptive_controls === true;
     // Allow typography to scale with available space
@@ -3132,24 +3247,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     }
     // Handle card_height templates (similar to idle_image)
     // card_height now uses websocket template subscriptions
-    // Set idle timeout ms
-    let parsedIdle = 60000;
-    if (config.idle_timeout_ms !== undefined && config.idle_timeout_ms !== null && config.idle_timeout_ms !== "") {
-      const parsed = Number(config.idle_timeout_ms);
-      if (!isNaN(parsed)) parsedIdle = Math.max(0, parsed);
-    }
-    this._idleTimeoutMs = parsedIdle;
-    if (this._idleTimeoutMs === 0) {
-      if (this._idleTimeout) {
-        clearTimeout(this._idleTimeout);
-        this._idleTimeout = null;
-      }
-      if (this._isIdle) {
-        this._setIdleState(false);
-        this._resetIdleScreen();
-        this.requestUpdate();
-      }
-    }
     this._volumeStep = typeof config.volume_step === "number" ? config.volume_step : 0.05;
     this._volumeMode = config.volume_mode ?? "slider";
     if (config.always_show_lyrics === true) {
@@ -3162,61 +3259,75 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (this._cachedEntityObjs) {
       return this._cachedEntityObjs;
     }
+    const isReentrant = Boolean(
+      this._buildingEntityObjs || this._evaluatingAutoSelectIndices?.size
+    );
     const entities = this._effectiveEntities;
     const configEntityIds = this.entityIds;
-    this._cachedEntityObjs = entities.map((e, index) => {
-      const entity_id = typeof e === "string" ? e : e.entity_id || e.entity;
-      const name = typeof e === "string" ? "" : (e.name || "");
-      const volume_entity = typeof e === "string" ? undefined : e.volume_entity;
-      const remote_entity = typeof e === "string" ? undefined : e.remote_entity;
-      const music_assistant_entity = typeof e === "string" ? undefined : e.music_assistant_entity;
-      const sync_power = typeof e === "string" ? false : !!e.sync_power;
-      const follow_active_volume = typeof e === "string" ? false : !!e.follow_active_volume;
-      const hidden_controls = typeof e === "string" ? undefined : e.hidden_controls;
-      const transient = typeof e === "string" ? undefined : e.transient;
-      let group_volume;
+    const prevBuilding = this._buildingEntityObjs;
+    this._buildingEntityObjs = true;
+    try {
+      const mapped = entities.map((e, index) => {
+        const entity_id = typeof e === "string" ? e : e.entity_id || e.entity;
+        const name = typeof e === "string" ? "" : (e.name || "");
+        const volume_entity = typeof e === "string" ? undefined : e.volume_entity;
+        const remote_entity = typeof e === "string" ? undefined : e.remote_entity;
+        const music_assistant_entity = typeof e === "string" ? undefined : e.music_assistant_entity;
+        const sync_power = typeof e === "string" ? false : !!e.sync_power;
+        const follow_active_volume = typeof e === "string" ? false : !!e.follow_active_volume;
+        const hidden_controls = typeof e === "string" ? undefined : e.hidden_controls;
+        const transient = typeof e === "string" ? undefined : e.transient;
+        let group_volume;
 
-      if (typeof e === "object" && typeof e.group_volume !== "undefined") {
-        group_volume = e.group_volume;
-      } else {
-        // Determine group_volume default
-        const state = this.hass?.states?.[entity_id];
-        if (state && Array.isArray(state.attributes.group_members) && state.attributes.group_members.length > 0) {
-          // Are any group members in entityIds?
-          const otherMembers = state.attributes.group_members.filter(id => id !== entity_id);
-          const visibleMembers = otherMembers.filter(id => configEntityIds.includes(id));
-          group_volume = visibleMembers.length > 0;
+        if (typeof e === "object" && typeof e.group_volume !== "undefined") {
+          group_volume = e.group_volume;
+        } else {
+          // Determine group_volume default
+          const state = this.hass?.states?.[entity_id];
+          if (state && Array.isArray(state.attributes.group_members) && state.attributes.group_members.length > 0) {
+            // Are any group members in entityIds?
+            const otherMembers = state.attributes.group_members.filter(id => id !== entity_id);
+            const visibleMembers = otherMembers.filter(id => configEntityIds.includes(id));
+            group_volume = visibleMembers.length > 0;
+          }
         }
+
+        const entity_volume_mode = typeof e === "string" ? undefined : e.entity_volume_mode;
+        const entity_volume_step = typeof e === "string" ? undefined : e.entity_volume_step;
+
+        return {
+          entity_id,
+          name,
+          volume_entity,
+          remote_entity,
+          music_assistant_entity,
+          sync_power,
+          follow_active_volume,
+          hidden_controls,
+          hidden_filter_chips: typeof e === "string" ? undefined : e.hidden_filter_chips,
+          hide_remote_buttons: typeof e === "string" ? undefined : e.hide_remote_buttons,
+          remote_platform: typeof e === "string" ? undefined : e.remote_platform,
+          remote_commands: typeof e === "string" ? undefined : e.remote_commands,
+          hidden_menu_options: typeof e === "string" ? undefined : (e.hidden_menu_options ?? e.hide_menu_options),
+          hide_menu_options: typeof e === "string" ? undefined : (e.hidden_menu_options ?? e.hide_menu_options),
+          disable_auto_select: isReentrant ? false : this._isAutoSelectDisabled(index),
+          prefer_ma_metadata: typeof e === "string" ? false : !!e.prefer_ma_metadata,
+          ...(transient ? { transient } : {}),
+          ...(typeof group_volume !== "undefined" ? { group_volume } : {}),
+          ...(entity_volume_mode ? { entity_volume_mode } : {}),
+          ...(typeof entity_volume_step === "number" ? { entity_volume_step } : {}),
+          ...(typeof e === "object" && typeof (e.hold_title_for_volume ?? e.hold_track_title_for_volume) === "boolean"
+            ? { hold_title_for_volume: (e.hold_title_for_volume ?? e.hold_track_title_for_volume) }
+            : {}),
+        };
+      });
+      if (!isReentrant) {
+        this._cachedEntityObjs = mapped;
       }
-
-      const entity_volume_mode = typeof e === "string" ? undefined : e.entity_volume_mode;
-      const entity_volume_step = typeof e === "string" ? undefined : e.entity_volume_step;
-
-      return {
-        entity_id,
-        name,
-        volume_entity,
-        remote_entity,
-        music_assistant_entity,
-        sync_power,
-        follow_active_volume,
-        hidden_controls,
-        hidden_filter_chips: typeof e === "string" ? undefined : e.hidden_filter_chips,
-        hide_remote_buttons: typeof e === "string" ? undefined : e.hide_remote_buttons,
-        hidden_menu_options: typeof e === "string" ? undefined : (e.hidden_menu_options ?? e.hide_menu_options),
-        hide_menu_options: typeof e === "string" ? undefined : (e.hidden_menu_options ?? e.hide_menu_options),
-        disable_auto_select: this._isAutoSelectDisabled(index),
-        prefer_ma_metadata: typeof e === "string" ? false : !!e.prefer_ma_metadata,
-        ...(transient ? { transient } : {}),
-        ...(typeof group_volume !== "undefined" ? { group_volume } : {}),
-        ...(entity_volume_mode ? { entity_volume_mode } : {}),
-        ...(typeof entity_volume_step === "number" ? { entity_volume_step } : {}),
-        ...(typeof e === "object" && typeof (e.hold_title_for_volume ?? e.hold_track_title_for_volume) === "boolean"
-          ? { hold_title_for_volume: (e.hold_title_for_volume ?? e.hold_track_title_for_volume) }
-          : {}),
-      };
-    });
-    return this._cachedEntityObjs;
+      return mapped;
+    } finally {
+      this._buildingEntityObjs = prevBuilding;
+    }
   }
 
 
@@ -3402,11 +3513,11 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   // Whether the press-and-hold volume overlay is available for the active entity
-  _canUseVolumeHold(allowMenuMode = false, isTitle = false) {
+  _canUseVolumeHold(allowMenuMode = false, isTitle = false, isTiny = false) {
     if (isTitle) {
       if (!this._getEffectiveHoldTitleForVolume()) return false;
     } else {
-      if (!allowMenuMode && this._getEffectiveVolumeMode() !== "stepper") return false;
+      if (!allowMenuMode && !isTiny && this._getEffectiveVolumeMode() !== "stepper") return false;
       if (this._getEffectiveVolumeMode() === "hidden") return false;
     }
     const entity = this._getVolumeEntity(this._selectedIndex);
@@ -4051,8 +4162,10 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
     if (oldStates) {
       let anyChanged = false;
-      for (const id in currentStates) {
-        if (id.startsWith("media_player.") && currentStates[id] !== oldStates[id]) {
+      const mediaIds = getMediaPlayerEntityIds(currentStates, this.hass?.entities);
+      for (let i = 0; i < mediaIds.length; i++) {
+        const id = mediaIds[i];
+        if (currentStates[id] !== oldStates[id]) {
           anyChanged = true;
           break;
         }
@@ -4070,7 +4183,12 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
     const covered = this._getCoveredEntityIds();
     const excludePatterns = this.config?.auto_add_exclude || [];
-    const playingNew = findPlayingUnconfiguredPlayers(currentStates, covered, excludePatterns);
+    const playingNew = findPlayingUnconfiguredPlayers(
+      currentStates,
+      covered,
+      excludePatterns,
+      this.hass?.entities
+    );
 
     let changed = false;
     const currentAuto = [...(this._autoEntities || [])];
@@ -4300,6 +4418,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   get isAnyMenuOpen() {
+    if (this._isTinyMode) {
+      return !!this._tinyChipOverlayOpen;
+    }
     return (
       this._showEntityOptions ||
       this._showGrouping ||
@@ -4320,7 +4441,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   /** Whether the mini grid menu layout is active (always_collapsed + no expand_on_search + mini menus enabled). */
   get _isGridMode() {
-    return this._alwaysCollapsed && (!this._expandOnSearch || !this._showSearchInSheet) && !this.config.disable_mini_menu;
+    return this._collapsedMode === "mini" && (!this._expandOnSearch || !this._showSearchInSheet) && !this.config.disable_mini_menu;
   }
 
   _renderMainMenu(sourceList, menuOnlyActions, showChipsInMenu) {
@@ -4888,6 +5009,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   updated(changedProps) {
+    if (changedProps.has("hass")) {
+      this._cachedEntityObjs = null;
+    }
     if (changedProps.has("hass") && this.hass) {
       const currentLang = this.hass.selectedLanguage || this.hass.language || this.hass.locale?.language;
       if (currentLang) {
@@ -4918,6 +5042,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._syncEntityTemplateSubscriptions('vol', currentContext);
     this._syncEntityTemplateSubscriptions('remote', currentContext);
     this._syncEntityTemplateSubscriptions('hidden_controls', currentContext);
+    this._syncEntityTemplateSubscriptions('disable_auto_select', currentContext);
     if (changedProps.has("_selectedIndex")) {
       this._lastMediaTitle = null;
       this._searchResultsByType = {};
@@ -5188,12 +5313,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     }
     const playbackState = this.currentActivePlaybackStateObj || this.currentPlaybackStateObj || this.currentStateObj;
     if (this._isEntityPlaying(playbackState) && playbackState.attributes.media_duration) {
-      if (typeof document === "undefined" || !document.hidden) {
+      if ((typeof document === "undefined" || !document.hidden) && !this._kioskObscured) {
         this._progressTimer = setInterval(() => {
           this.requestUpdate();
         }, 500);
       }
     }
+    this._syncKioskInteractionHold();
 
     // Sync lock screen media controls (Web Media Session API)
     if (this._mediaSessionManager) {
@@ -5257,7 +5383,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
     // Notify HA if collapsed state changes
     // If expand on search is enabled and search is open, force expanded state
-    if (this._alwaysCollapsed && this._expandOnSearch && (this._showSearchInSheet)) {
+    if (this._collapsedMode === "mini" && this._expandOnSearch && (this._showSearchInSheet)) {
       const collapsedNow = false;
       if (this._prevCollapsed !== collapsedNow) {
         this._prevCollapsed = collapsedNow;
@@ -5284,6 +5410,16 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._addGrabScroll('.search-filter-chips');
     this._addVerticalGrabScroll('.floating-source-index');
 
+    if (this._isTinyMode) {
+      this._clearMenuFlagsForTinyMode();
+    }
+    if ((!this._isTinyMode || (this.entityObjs || []).length <= 1) && this._tinyChipOverlayOpen) {
+      this._closeTinyChipOverlay();
+    }
+    if (this._tinyChipOverlayOpen) {
+      this._addGrabScroll('.tiny-chip-overlay .chip-row');
+    }
+
     if (this._lastRenderedCollapsed && !this._lastRenderedHideControls) {
       const contentEl = this.renderRoot?.querySelector('.card-lower-content');
       if (contentEl) {
@@ -5307,31 +5443,11 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
     // Autofocus the in-sheet search box when opening the search in entity options
     if (this._showSearchInSheet) {
+      this._searchController?.scheduleSearchInputFocus({ preservePending: true });
       // Use a longer delay when expand on search is enabled to allow for card expansion
-      const focusDelay = this._alwaysCollapsed && this._expandOnSearch ? 300 : 200;
+      const focusDelay = this._collapsedMode === "mini" && this._expandOnSearch ? 300 : 200;
 
       setTimeout(() => {
-        const focusSearchInput = () => {
-          const inputEl = this.renderRoot.querySelector('#search-input-box');
-          if (inputEl) {
-            inputEl.focus();
-            this._searchInputAutoFocused = true;
-            return true;
-          }
-          return false;
-        };
-
-        if (!this._disableSearchAutofocus && !this._searchInputAutoFocused) {
-          const focusedNow = focusSearchInput();
-          if (!focusedNow) {
-            // If input not found yet, try again with a longer delay
-            setTimeout(() => {
-              if (this._showSearchInSheet && !this._disableSearchAutofocus && !this._searchInputAutoFocused) {
-                focusSearchInput();
-              }
-            }, 200);
-          }
-        }
         // Only scroll filter chip row to start if the set of chips has changed
         const classes = this._getVisibleSearchFilterClasses();
         const classStr = classes.join(",");
@@ -5426,6 +5542,73 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._closeEntityOptions();
   }
 
+  _clearMenuFlagsForTinyMode() {
+    if (this._showEntityOptions) this._showEntityOptions = false;
+    if (this._showGrouping) this._showGrouping = false;
+    if (this._showRemoteControl) this._showRemoteControl = false;
+    if (this._showSearchInSheet) this._showSearchInSheet = false;
+    if (this._showSourceList) this._showSourceList = false;
+    if (this._showTransferQueue) this._showTransferQueue = false;
+    if (this._showResolvedEntities) this._showResolvedEntities = false;
+    if (this._showSourceMenu) this._showSourceMenu = false;
+    if (this._lyricsActive) this._lyricsActive = false;
+    this._removeSourceDropdownOutsideHandler?.();
+    this._searchController?.clearFocusTimers?.();
+    this._removeSearchSwipeHandlers?.();
+  }
+
+  _toggleTinyChipOverlay() {
+    if (this._tinyChipOverlayOpen) {
+      this._closeTinyChipOverlay();
+    } else {
+      this._openTinyChipOverlay();
+    }
+  }
+
+  _openTinyChipOverlay() {
+    if ((this.entityObjs || []).length <= 1) return;
+    this._tinyChipOverlayOpen = true;
+    this._addTinyChipOverlayOutsideHandler();
+    this.requestUpdate();
+  }
+
+  _closeTinyChipOverlay() {
+    this._removeTinyChipOverlayOutsideHandler();
+    this._tinyChipOverlayOpen = false;
+    this.requestUpdate();
+  }
+
+  _addTinyChipOverlayOutsideHandler() {
+    if (this._tinyChipOverlayOutsideHandler) return;
+    this._tinyChipOverlayOutsideHandler = (evt) => {
+      const overlay = this.renderRoot?.querySelector('.tiny-chip-overlay');
+      const btn = this.renderRoot?.querySelector('.tiny-players-btn');
+      const path = evt.composedPath ? evt.composedPath() : [];
+      if ((overlay && path.includes(overlay)) || (btn && path.includes(btn))) {
+        return;
+      }
+      this._closeTinyChipOverlay();
+    };
+    this._tinyChipOverlayKeyHandler = (evt) => {
+      if (evt.key === "Escape") {
+        this._closeTinyChipOverlay();
+      }
+    };
+    window.addEventListener('pointerdown', this._tinyChipOverlayOutsideHandler, true);
+    window.addEventListener('keydown', this._tinyChipOverlayKeyHandler);
+  }
+
+  _removeTinyChipOverlayOutsideHandler() {
+    if (this._tinyChipOverlayOutsideHandler) {
+      window.removeEventListener('pointerdown', this._tinyChipOverlayOutsideHandler, true);
+      this._tinyChipOverlayOutsideHandler = null;
+    }
+    if (this._tinyChipOverlayKeyHandler) {
+      window.removeEventListener('keydown', this._tinyChipOverlayKeyHandler);
+      this._tinyChipOverlayKeyHandler = null;
+    }
+  }
+
   _onPinClick(e) {
     e.stopPropagation();
     this._manualSelect = false;
@@ -5441,9 +5624,16 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       return;
     }
 
+    if (this._tinyChipOverlayOpen) {
+      this._closeTinyChipOverlay();
+    }
+
     // Select the tapped chip immediately
     this._volumeHoldController?.cancel();
     this._selectedIndex = idx;
+    this._showMediaTitleOptions = false;
+    this._searchController?.clearSimilarStatus?.();
+    this._similarTracksStatus = null;
 
     // Wake from idle if the selected entity is actually playing
     if (this._isIdle) {
@@ -6026,6 +6216,73 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         this._mediaSessionManager?.startPlaybackGesture(targetEntity);
         mediaPreviousTrack(this.hass, targetEntity);
         break;
+      case "skip_back":
+      case "skip_forward": {
+        const delta = action === "skip_forward" ? DEFAULT_SKIP_SECONDS : -DEFAULT_SKIP_SECONDS;
+        const metaState = this.metadataStateObj;
+        const useMetaTrackId =
+          metaState &&
+          (metaState.entity_id === targetEntity ||
+            this._areEntitiesPlayingSameMedia(stateObj, metaState));
+        const trackId =
+          (useMetaTrackId &&
+            (metaState.attributes?.media_content_id || metaState.attributes?.media_title)) ||
+          stateObj?.attributes?.media_content_id ||
+          stateObj?.attributes?.media_title;
+        let currentPos;
+        if (this._seekAnchor && this._seekAnchor.trackId === trackId) {
+          currentPos = Number(this._seekAnchor.position) || 0;
+          if (stateObj?.state === "playing") {
+            currentPos += Math.max(0, (Date.now() - this._seekAnchor.timestamp) / 1000);
+          }
+        } else {
+          currentPos = Number(stateObj?.attributes?.media_position) || 0;
+          if (stateObj?.state === "playing" && stateObj?.attributes?.media_position_updated_at) {
+            const updatedAt = Date.parse(stateObj.attributes.media_position_updated_at);
+            if (Number.isFinite(updatedAt)) {
+              currentPos += Math.max(0, (Date.now() - updatedAt) / 1000);
+            }
+          }
+        }
+        const duration = Number(stateObj?.attributes?.media_duration) || 0;
+        const rawTargetPos = Math.round(currentPos + delta);
+        const targetPos =
+          duration > 0 ? Math.min(duration, Math.max(0, rawTargetPos)) : Math.max(0, rawTargetPos);
+
+        this._seekAnchor = {
+          position: targetPos,
+          timestamp: Date.now(),
+          trackId,
+        };
+        this._seekConvergenceLock = Date.now() + 2000;
+        this._seekOffset = null;
+        this.requestUpdate();
+
+        const maState = this._getMusicAssistantState();
+        const maEntityId = maState?.entity_id;
+        const isMaActive = this._isActiveCompanionMaState(stateObj, maState);
+        const useMassQueue =
+          this._massQueueAvailable && isMaActive && this.config?.disable_mass_queue !== true;
+        if (useMassQueue) {
+          try {
+            await this.hass.callService("mass_queue", "skip", {
+              entity: maEntityId,
+              skip_seconds: delta,
+            });
+          } catch (_err) {
+            if (this._supportsFeature(stateObj, SUPPORT_SEEK)) {
+              mediaSeek(this.hass, targetEntity, targetPos);
+            } else {
+              this._seekAnchor = null;
+              this._seekConvergenceLock = 0;
+              this.requestUpdate();
+            }
+          }
+        } else if (this._supportsFeature(stateObj, SUPPORT_SEEK)) {
+          mediaSeek(this.hass, targetEntity, targetPos);
+        }
+        break;
+      }
       case "stop":
         mediaStop(this.hass, targetEntity);
         if (stateObj) {
@@ -6572,7 +6829,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     const collapsedBaselineHeight = this._collapsedBaselineHeight || 220;
 
     const hasSingleEntity = this.entityObjs.length === 1;
-    const isMinHeight = hasSingleEntity && this._alwaysCollapsed && this.config.expand_on_search !== true;
+    const isMinHeight = hasSingleEntity && this._collapsedMode === "mini" && this.config.expand_on_search !== true;
     const effectivePinHeaders = this.config.pin_search_headers === true && !isMinHeight;
     const showSearchHeaders = !(this.config.hide_search_headers_on_idle === true && this._isIdle);
 
@@ -7023,7 +7280,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     // Collapse artwork/details on idle if configured and/or always_collapsed
     // If expand on search is enabled and search is open, force expanded state
     let collapsed;
-    if (this._alwaysCollapsed && this._expandOnSearch && (this._showSearchInSheet)) {
+    if (this._collapsedMode === "mini" && this._expandOnSearch && (this._showSearchInSheet)) {
       collapsed = false;
     } else {
       collapsed = this._alwaysCollapsed
@@ -7151,8 +7408,10 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           : (hasCustomCardHeight ? effectiveCustomLowerHeight : 325))
       : null;
 
-    this._lastRenderedCollapsed = collapsed;
-    this._lastRenderedHideControls = hideControlsNow;
+    if (!this._isTinyMode) {
+      this._lastRenderedCollapsed = collapsed;
+      this._lastRenderedHideControls = hideControlsNow;
+    }
 
     const activeArtworkFit = artworkObjectFit || this._artworkObjectFit;
     const isAlternateFit = activeArtworkFit === "scaled-contain-alternate";
@@ -7213,6 +7472,38 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
 
 
+    const backgroundFade = this._getBackgroundFade();
+    if (this._isTinyMode) {
+      return this._renderTinyCard({
+        customCardHeight,
+        hasCustomCardHeight,
+        backgroundFade,
+        hasFontColor,
+        cardFontColor,
+        activeArtworkFit,
+        hasCardBg,
+        cardBgStyle,
+        isDirectColorOrGradient,
+        artworkUrl,
+        idleImageUrl,
+        sharedBackgroundStyle,
+        shouldDimIdle,
+        playbackStateObj,
+        isPlaying,
+        shouldShowDetails,
+        title,
+        artist,
+        showAlbum,
+        album,
+        activeChipName,
+        currentHiddenControls,
+        progress,
+        duration,
+        hasMultipleEntities,
+        tapAction,
+      });
+    }
+
     const isVolumeHiddenByConfig =
       hideControlsNow ||
       this._getEffectiveVolumeMode() === "hidden" ||
@@ -7240,7 +7531,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       (volumeRowWillCollapse ? 0 : 56)
     );
     const lyricsBottomOffset = lowerControlsH;
-    const backgroundFade = this._getBackgroundFade();
     const lyricsFade = backgroundFade;
     const lyricsBlurPx = lyricsFade === 0 ? 0 : Math.min(5, Number(((lyricsFade / 80) * 5).toFixed(1)));
     const lyricsBackdropFilter = lyricsBlurPx === 0 ? "none" : `blur(${lyricsBlurPx}px)`;
@@ -7453,7 +7743,22 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           }
           return detailStyleParts.join(';');
         })()}">
-                    ${this._showMediaTitleOptions ? html`
+                    ${this._showMediaTitleOptions ? (() => {
+                      const similarStatus = this._similarTracksStatus;
+                      const similarIcon =
+                        similarStatus === "loading"
+                          ? "mdi:loading"
+                          : similarStatus === "success"
+                            ? "mdi:check"
+                            : "mdi:radio";
+                      const similarIconClass = similarStatus === "loading" ? "spin" : "";
+                      const similarLabel =
+                        similarStatus === "loading"
+                          ? localize("search.similar_loading") || "Finding similar songs..."
+                          : similarStatus === "success"
+                            ? localize("search.similar_queued") || "Queued similar songs"
+                            : localize("search.play_similar");
+                      return html`
                       <div class="title track-options-row" style="display: flex; gap: 16px; align-items: center; cursor: pointer;">
                         ${this._massQueueAvailable ? html`
                           <div class="track-options-btn" @click=${(e) => { e.stopPropagation(); this._handleAddCurrentToPlaylist(); }} title="${localize('search.labels.add_to_playlist')}">
@@ -7461,15 +7766,33 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
                             <span>${localize('search.add_to_playlist')}</span>
                           </div>
                         ` : nothing}
-                        <div class="track-options-btn" @click=${(e) => { e.stopPropagation(); this._handlePlaySimilar(); }} title="${localize('search.play_similar')}">
-                          <ha-icon icon="mdi:radio"></ha-icon>
-                          <span>${localize('search.play_similar')}</span>
+                        <div
+                          class="track-options-btn"
+                          @click=${(e) => {
+                            e.stopPropagation();
+                            if (this._similarTracksStatus === "loading") return;
+                            this._handlePlaySimilar();
+                          }}
+                          title="${similarLabel}"
+                        >
+                          <ha-icon icon="${similarIcon}" class="${similarIconClass}"></ha-icon>
+                          <span>${similarLabel}</span>
                         </div>
-                        <div class="track-options-btn track-options-close" @click=${(e) => { e.stopPropagation(); this._showMediaTitleOptions = false; }} title="${localize('common.close')}">
+                        <div
+                          class="track-options-btn track-options-close"
+                          @click=${(e) => {
+                            e.stopPropagation();
+                            this._showMediaTitleOptions = false;
+                            this._searchController?.clearSimilarStatus?.();
+                            this._similarTracksStatus = null;
+                          }}
+                          title="${localize('common.close')}"
+                        >
                           <ha-icon icon="mdi:close"></ha-icon>
                         </div>
                       </div>
-                    ` : (() => {
+                    `;
+                    })() : (() => {
                       const canHoldTitle = shouldShowDetails && !!title && this._canUseVolumeHold(false, true);
                       const titleHoldHandlers = canHoldTitle ? this._volumeHoldController : null;
                       return html`
@@ -7605,6 +7928,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
                     ${renderControlsRow({
         stateObj: playbackStateObj,
         showStop: this._shouldShowStopButton(playbackStateObj),
+        showSkip: this._isPodcastOrAudiobookPlaying(playbackStateObj) && this._canSkipPlayback(playbackStateObj),
         shuffleActive,
         repeatActive,
         onControlClick: (action) => this._onControlClick(action),
@@ -7784,6 +8108,39 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     return { customCardHeight, hasCustomCardHeight };
   }
 
+  _renderTinyCard(params) {
+    return renderTinyCard({
+      ...params,
+      config: this.config,
+      artworkGradientDisabled: this._artworkGradientDisabled,
+      isIdle: this._isIdle,
+      controlLayout: this._controlLayout,
+      swapPauseForStop: this._swapPauseForStop,
+      tinyChipOverlayOpen: this._tinyChipOverlayOpen,
+      supportsFeature: (stateObj, feature) => this._supportsFeature(stateObj, feature),
+      chipRowProps: this._tinyChipOverlayOpen && params.hasMultipleEntities ? this._getChipRowProps() : null,
+      volumeOverlayActive: this._volumeOverlayActive,
+      volumeOverlayIcon: this._volumeOverlayActive ? this._getVolumeOverlayIcon() : "",
+      volumeOverlayValue: this._volumeOverlayValue,
+      dismissVolumeOverlay: () => this._dismissVolumeOverlay(),
+      volumeHoldController: this._volumeHoldController,
+      volumeHoldHandlers: this._canUseVolumeHold(false, false, true)
+        ? this._volumeHoldController
+        : null,
+      currentVolumeStateObj: this.currentVolumeStateObj,
+      gestureHandlers: {
+        onPointerDown: this._onTapAreaPointerDown,
+        onPointerMove: this._onTapAreaPointerMove,
+        onPointerUp: this._onTapAreaPointerUp,
+        onPointerCancel: this._onTapAreaPointerCancel,
+      },
+      gestureStyles: this._getGestureStyles(),
+      onToggleChipOverlay: () => this._toggleTinyChipOverlay(),
+      onCloseChipOverlay: () => this._closeTinyChipOverlay(),
+      onControlClick: (action) => this._onControlClick(action),
+    });
+  }
+
   /**
    * Compute the maximum allowed collapsed artwork width based on the card's
    * rendered width. The 220px clearance reserves horizontal space for the
@@ -7800,6 +8157,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     host.setAttribute("data-match-theme", String(config.match_theme === true));
     host.setAttribute("data-appearance", appearance);
     host.setAttribute("data-always-collapsed", String(this._alwaysCollapsed));
+    host.setAttribute("data-collapsed-mode", this._collapsedMode);
+    host.setAttribute("data-tiny-mode", String(this._isTinyMode));
+    host.setAttribute("data-card-type", this._cardType);
 
     if (this._isFullScreen) {
       host.setAttribute("fullscreen", "");
@@ -7816,12 +8176,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     host.setAttribute("data-hide-menu-player", String(config.hide_menu_player === true || forceHideMenuPlayer));
     host.setAttribute("data-extend-artwork", String(this._extendArtwork));
     host.setAttribute("data-disable-artwork-gradient", String(this._artworkGradientDisabled));
+    host.setAttribute("data-menu-artwork-gradient", String(this._menuArtworkGradient));
     host.setAttribute("data-control-layout", this._controlLayout || "classic");
     host.setAttribute("data-details-alignment", config.details_alignment || "left");
 
     // Calculate if we're in absolute minimum height mode (64px)
     const hasSingleEntity = (this.entityObjs || []).length === 1;
-    const isMinHeight = hasSingleEntity && this._alwaysCollapsed && config.expand_on_search !== true;
+    const isMinHeight = hasSingleEntity && this._collapsedMode === "mini" && config.expand_on_search !== true;
     const effectivePinHeaders = config.pin_search_headers === true && !isMinHeight;
     host.setAttribute("data-pin-search-headers", String(effectivePinHeaders));
     host.setAttribute("data-in-search", String(this._showSearchInSheet));
@@ -8067,211 +8428,30 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   _updateIdleState(changedProps) {
-    if (this._cardType === "group_players") {
-      if (this._idleTimeout) clearTimeout(this._idleTimeout);
-      this._idleTimeout = null;
-      this._setIdleState(false);
-      this._showEntityOptions = true;
-      this._showGrouping = true;
-      return;
-    }
-    // Consider both main and Music Assistant entities so we can wake from idle
-    // even if the active selection is frozen while idle.
-    const isAnyUnrestrictedPlaying = this.entityIds.some((id, idx) => {
-      if (this._isAutoSelectDisabled(idx)) return false;
-
-      const activeId = this._getEntityForPurpose(idx, 'sorting');
-      return this._isEntityPlaying(this.hass?.states?.[activeId]);
-    });
-
-    const isCurrentPlaying = this._isCurrentEntityPlaying();
-    const isCurrentDisabled = this._isAutoSelectDisabled(this._selectedIndex);
-
-    // Condition to wake up or stay active immediately:
-    // Only wake up (from idle or initial load) if an UNRESTRICTED player is active.
-    // If already active, we only stay active immediately if the CURRENT player is playing
-    // AND it's either an unrestricted entity OR the user manually selected it.
-    const isCurrentPlayingValidForActive = isCurrentPlaying && (!isCurrentDisabled || this._manualSelect);
-
-    let shouldBeActiveImmediately;
-    if (this._isIdle || !this._hasSeenPlayback) {
-      shouldBeActiveImmediately = isAnyUnrestrictedPlaying || isCurrentPlaying;
-    } else {
-      shouldBeActiveImmediately = isCurrentPlayingValidForActive;
-    }
-
-    if (shouldBeActiveImmediately) {
-      // Became active, clear timer and set not idle
-      if (this._idleTimeout) clearTimeout(this._idleTimeout);
-      this._idleTimeout = null;
-      this._hasSeenPlayback = true;
-      if (this._isIdle) {
-        this._setIdleState(false);
-        this._resetIdleScreen();
-        this.requestUpdate();
-      }
-      return;
-    }
-
-    // Defer idle state if user is actively browsing menus
-    if (this.isAnyMenuOpen) {
-      if (this._idleTimeout) {
-        clearTimeout(this._idleTimeout);
-        this._idleTimeout = null;
-      }
-      return;
-    }
-
-    // Current is not playing, or nothing is playing.
-    if (!this._hasSeenPlayback) {
-        // Initial load with nothing playing - go idle immediately
-        if (this._idleTimeoutMs > 0) {
-          if (!this._isIdle) {
-            this._setIdleState(true);
-            this._idleScreenApplied = false;
-            this._applyIdleScreen();
-            this.requestUpdate();
-          }
-        } else if (this._isIdle) {
-          this._setIdleState(false);
-          this._resetIdleScreen();
-          this.requestUpdate();
-        }
-        return;
-      }
-
-      // Check for grace period: something is playing somewhere, but not the current choice.
-      // Or nothing is playing at all. In both cases, we wait for the timeout.
-      if (!this._isIdle && this._idleTimeoutMs > 0) {
-        const isTabChange = changedProps && changedProps.has("_selectedIndex");
-
-        if (isTabChange) {
-          // If we manually change tabs/chips, clear any existing idle timeout to start fresh
-          if (this._idleTimeout) {
-            clearTimeout(this._idleTimeout);
-            this._idleTimeout = null;
-          }
-
-          if (!isAnyUnrestrictedPlaying && this._idleTimeoutMs > 0) {
-            // Bypass grace period if we just switched away from the only thing keeping the card awake (a playing disabled entity)
-            this._setIdleState(true);
-            this._idleScreenApplied = false;
-
-            if (this._pinnedIndex === null) {
-              this._manualSelect = false;
-              this._manualSelectPlayingSet = null;
-            }
-
-            this._applyIdleScreen();
-            this.requestUpdate();
-          } else {
-            // Something is playing, start a fresh timeout for the new selection
-            this._idleTimeout = setTimeout(() => {
-              this._handleIdleTimeoutCallback();
-            }, this._idleTimeoutMs);
-            if (typeof this._idleTimeout?.unref === "function") this._idleTimeout.unref();
-          }
-        } else if (!this._idleTimeout) {
-          this._idleTimeout = setTimeout(() => {
-            this._handleIdleTimeoutCallback();
-          }, this._idleTimeoutMs);
-          if (typeof this._idleTimeout?.unref === "function") this._idleTimeout.unref();
-        }
-      }
-
-      // If idle_timeout_ms is 0, ensure we're never idle
-      if (this._idleTimeoutMs === 0 && this._isIdle) {
-        this._setIdleState(false);
-        this._resetIdleScreen();
-        this.requestUpdate();
-      }
+    this._ensureIdleController().updateIdleState(changedProps);
   }
 
   _handleIdleTimeoutCallback() {
-    if (this._cardType === "group_players") {
-      this._idleTimeout = null;
-      this._setIdleState(false);
-      this._showEntityOptions = true;
-      this._showGrouping = true;
-      this.requestUpdate();
-      return;
-    }
-    // In search card mode: reset drill-down instead of going idle
-    if (this._cardType === "search" || this._cardType === "up_next") {
-      this._idleTimeout = null;
-      if (this._searchHierarchy.length > 0) {
-        this._searchHierarchy = [];
-        this._searchBreadcrumb = "";
-        this._searchResultsByType = {};
-        const defaultFilter = this.config?.default_search_filter === 'all' ? null : this.config?.default_search_filter;
-        this._doSearch(defaultFilter).catch(() => { });
-        this.requestUpdate();
-      }
-      return;
-    }
-
-    // Check if there is any playing entity before going idle
-    const isAnyPlaying = this.entityIds.some((id, idx) => {
-      if (this._isAutoSelectDisabled(idx)) return false;
-      const activeId = this._getEntityForPurpose(idx, 'sorting');
-      const stateObj = this.hass?.states?.[activeId];
-      return stateObj && this._isEntityPlaying(stateObj);
-    });
-
-    this._idleTimeout = null;
-
-    // If not explicitly pinned, clear manual select on idle timeout
-    // so we can switch to other playing entities if needed
-    if (this._pinnedIndex === null) {
-      this._manualSelect = false;
-      this._manualSelectPlayingSet = null;
-    }
-
-    if (isAnyPlaying) {
-      // Something is playing, so don't enter idle state. Switch to the playing entity instead.
-      const sortedIds = this.sortedEntityIds;
-      if (sortedIds.length > 0) {
-        let mostRecentId = sortedIds[0];
-        const candidateGroup = mostRecentId
-          ? (this.groupedSortedEntityIds || []).find(g => g.includes(mostRecentId))
-          : null;
-        if (candidateGroup && candidateGroup.length > 1) {
-          const groupMaster = this._getActualGroupMaster(candidateGroup);
-          if (groupMaster) {
-            mostRecentId = groupMaster;
-          }
-        }
-        const mostRecentIdx = this.entityIds.indexOf(mostRecentId);
-        if (mostRecentIdx >= 0 && mostRecentIdx !== this._selectedIndex) {
-          this._selectedIndex = mostRecentIdx;
-        }
-      }
-      this.requestUpdate();
-      return;
-    }
-
-    if (this._autoEntities?.length) {
-      this._setTransientEntities({ auto: [] });
-    }
-    this._setIdleState(true);
-    this._idleScreenApplied = false;
-    this._applyIdleScreen();
-    this.requestUpdate();
+    this._ensureIdleController().handleIdleTimeoutCallback();
   }
 
   // Home assistant layout options
   getGridOptions() {
+    if (this._isTinyMode) {
+      return {
+        min_rows: 1,
+        columns: 12,
+      };
+    }
     // Use the same logic as in render() to know if the card is collapsed.
     let collapsed;
-    if (this._alwaysCollapsed && this._expandOnSearch && (this._showSearchInSheet)) {
+    if (this._collapsedMode === "mini" && this._expandOnSearch && (this._showSearchInSheet)) {
       collapsed = false;
     } else {
       collapsed = this._alwaysCollapsed
         ? true
         : (this._collapseOnIdle ? this._isIdle : false);
     }
-
-
 
     const minRows = collapsed ? 2 : 4;
 
@@ -8373,7 +8553,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       {
         name: "always_collapsed",
         selector: {
-          boolean: {}
+          select: {
+            options: [
+              { value: "standard", label: "Standard" },
+              { value: "mini", label: "Mini" },
+              { value: "tiny", label: "Tiny" }
+            ]
+          }
         },
         required: false
       },
@@ -8618,11 +8804,16 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   disconnectedCallback() {
+    this._removeTinyChipOverlayOutsideHandler();
+    this._tinyChipOverlayOpen = false;
+    this._cleanupKioskSatellite();
     this._isEditorPreviewCached = undefined;
     if (this._activeDragCleanup) {
       this._activeDragCleanup();
     }
-    if (this._idleTimeout) {
+    if (this._idleController) {
+      this._idleController.hostDisconnected();
+    } else if (this._idleTimeout) {
       clearTimeout(this._idleTimeout);
       this._idleTimeout = null;
     }
@@ -8741,6 +8932,129 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     // Clear tracking properties
     this._lastPlayingEntityId = null;
     this._controlFocusEntityId = null;
+  }
+
+  _initKioskSatellite() {
+    this._kioskObscured = false;
+    this._kioskInteractionActive = false;
+
+    if (!isKioskSatellite()) return;
+
+    if (cachedKioskDeviceName) {
+      this._kioskDeviceName = cachedKioskDeviceName;
+    } else {
+      const ks = /** @type {any} */ (window).kioskSatellite;
+      if (!kioskDeviceInfoPromise && typeof ks?.getDeviceInfo === "function") {
+        kioskDeviceInfoPromise = Promise.resolve()
+          .then(() => ks.getDeviceInfo())
+          .catch((err) => {
+            kioskDeviceInfoPromise = null;
+            throw err;
+          });
+      }
+      if (kioskDeviceInfoPromise) {
+        kioskDeviceInfoPromise
+          .then((info) => {
+            if (info?.name) {
+              cachedKioskDeviceName = String(info.name).trim();
+              if (this.isConnected === false) return;
+              this._kioskDeviceName = cachedKioskDeviceName;
+              this.requestUpdate();
+            }
+          })
+          .catch(() => {});
+      }
+    }
+
+    const ks = /** @type {any} */ (window).kioskSatellite;
+    if (typeof ks?.getKioskState === "function") {
+      try {
+        const state = ks.getKioskState();
+        if (state && typeof state.then === "function") {
+          state
+            .then((s) => {
+              if (this.isConnected === false) return;
+              this._applyKioskState(s);
+            })
+            .catch(() => {});
+        } else {
+          this._applyKioskState(state);
+        }
+      } catch {
+        // Ignore errors during initial state probe
+      }
+    }
+
+    if (!this._kioskListenersAttached && typeof window !== "undefined") {
+      this._handleKioskScreensaverStart = () => this._setKioskObscured(true);
+      this._handleKioskScreensaverStop = () => this._setKioskObscured(false);
+      this._handleKioskScreenOff = () => this._setKioskObscured(true);
+      this._handleKioskScreenOn = () => this._setKioskObscured(false);
+      this._handleKioskState = (e) => this._applyKioskState(/** @type {CustomEvent} */ (e)?.detail);
+
+      window.addEventListener("kiosksatellite:screensaverstart", this._handleKioskScreensaverStart);
+      window.addEventListener("kiosksatellite:screensaverstop", this._handleKioskScreensaverStop);
+      window.addEventListener("kiosksatellite:screenoff", this._handleKioskScreenOff);
+      window.addEventListener("kiosksatellite:screenon", this._handleKioskScreenOn);
+      window.addEventListener("kiosksatellite:kiosk-state", this._handleKioskState);
+      this._kioskListenersAttached = true;
+    }
+  }
+
+  _applyKioskState(state) {
+    if (!state || typeof state !== "object") return;
+    const isScreenOff = state.screenOn === false;
+    const isOpaqueScreensaver = Boolean(state.screensaver?.active && state.screensaver?.view !== "dim");
+    const isCameraOrNowPlaying = Boolean(state.cameraView || state.mediaPlayer?.nowPlayingShown);
+    this._setKioskObscured(isScreenOff || isOpaqueScreensaver || isCameraOrNowPlaying);
+  }
+
+  _setKioskObscured(obscured) {
+    const next = Boolean(obscured);
+    if (this._kioskObscured === next) return;
+    this._kioskObscured = next;
+    if (next) {
+      if (this._progressTimer) {
+        clearInterval(this._progressTimer);
+        this._progressTimer = null;
+      }
+    } else {
+      this.requestUpdate();
+    }
+  }
+
+  _syncKioskInteractionHold() {
+    if (!isKioskSatellite() || this._isEditorPreview) return;
+    const shouldHold = Boolean(this.isAnyMenuOpen || this._isFullScreen);
+    if (Boolean(this._kioskInteractionActive) === shouldHold) return;
+    this._kioskInteractionActive = shouldHold;
+    const ks = /** @type {any} */ (window).kioskSatellite;
+    if (typeof ks?.setInteractionActive === "function") {
+      ks.setInteractionActive(shouldHold, "yamp");
+    } else if (typeof ks?.pauseScreensaver === "function") {
+      ks.pauseScreensaver(shouldHold);
+    }
+  }
+
+  _cleanupKioskSatellite() {
+    if (this._kioskListenersAttached && typeof window !== "undefined") {
+      window.removeEventListener("kiosksatellite:screensaverstart", this._handleKioskScreensaverStart);
+      window.removeEventListener("kiosksatellite:screensaverstop", this._handleKioskScreensaverStop);
+      window.removeEventListener("kiosksatellite:screenoff", this._handleKioskScreenOff);
+      window.removeEventListener("kiosksatellite:screenon", this._handleKioskScreenOn);
+      window.removeEventListener("kiosksatellite:kiosk-state", this._handleKioskState);
+      this._kioskListenersAttached = false;
+    }
+
+    if (this._kioskInteractionActive) {
+      this._kioskInteractionActive = false;
+      const ks = typeof window !== "undefined" ? /** @type {any} */ (window).kioskSatellite : null;
+      if (typeof ks?.setInteractionActive === "function") {
+        ks.setInteractionActive(false, "yamp");
+      } else if (typeof ks?.pauseScreensaver === "function") {
+        ks.pauseScreensaver(false);
+      }
+    }
   }
 
   // Helper method to apply closing animations
@@ -8894,6 +9208,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   async _openEntityOptions() {
+    if (this._isTinyMode) {
+      if (this.entityObjs.length > 1) {
+        this._toggleTinyChipOverlay();
+      }
+      return;
+    }
+
     // Resolve all templates before opening the menu so feature checking works correctly
     for (let i = 0; i < this.entityObjs.length; i++) {
       await this._ensureResolvedMaForIndex(i);
@@ -8977,11 +9298,94 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     return strict ? null : currentId;
   }
 
+  _resolveRemoteValueSync(raw, context, allowObject = false) {
+    if (typeof raw !== "string") return { value: raw, needsAsync: false };
+    const trimmed = raw.trim();
+    if (trimmed.startsWith("[[[") && trimmed.endsWith("]]]")) {
+      const evaluated = evaluateJsTemplate(
+        raw,
+        this.hass,
+        context,
+        this._templateController?.compiledJsTemplates
+      );
+      if (allowObject && evaluated && typeof evaluated === "object" && !Array.isArray(evaluated)) {
+        return { value: evaluated, needsAsync: false };
+      }
+      return {
+        value: evaluated !== undefined && evaluated !== null ? String(evaluated).trim() : "",
+        needsAsync: false,
+      };
+    }
+    if (raw.includes("{{") || raw.includes("{%")) {
+      const syncVal = resolveStringTemplateSync(this.hass, raw, context);
+      if (syncVal !== null) return { value: syncVal, needsAsync: false };
+      return { value: raw, needsAsync: true };
+    }
+    return { value: raw, needsAsync: false };
+  }
+
+  async _resolveRemoteValueAsync(raw, context, allowObject = false) {
+    const syncRes = this._resolveRemoteValueSync(raw, context, allowObject);
+    if (!syncRes.needsAsync) return syncRes.value;
+    return await resolveStringTemplate(this.hass, raw, context);
+  }
+
   _sendRemoteCommand(command) {
     const targetEntity = this._getRemoteControlEntity();
     if (!targetEntity) return;
 
-    sendRemoteCommand(this.hass, targetEntity, command);
+    const obj = this.entityObjs?.[this._selectedIndex];
+    const rawCustom = obj?.remote_commands ?? this.config?.remote_commands;
+    const rawPlatform = obj?.remote_platform ?? this.config?.remote_platform;
+    const context = this._getTemplateContext();
+
+    const customRes = this._resolveRemoteValueSync(rawCustom, context, true);
+    const platformRes = this._resolveRemoteValueSync(rawPlatform, context, false);
+
+    let customMap = !customRes.needsAsync ? parseRemoteCommandsMap(customRes.value) : null;
+    let perKeyRes = { value: undefined, needsAsync: false };
+    if (customMap && typeof customMap[command] === "string") {
+      perKeyRes = this._resolveRemoteValueSync(customMap[command], context, false);
+      if (!perKeyRes.needsAsync) {
+        customMap = { ...customMap, [command]: perKeyRes.value };
+      }
+    }
+
+    if (customRes.needsAsync || platformRes.needsAsync || perKeyRes.needsAsync) {
+      this._sendRemoteCommandAsync(command, targetEntity, rawCustom, rawPlatform, context);
+      return;
+    }
+
+    const resolvedCommand = resolveRemoteCommand(command, targetEntity, this.hass, {
+      customCommands: customMap ?? customRes.value,
+      platform: platformRes.value,
+      currentEntityId: this.currentEntityId,
+    });
+    sendRemoteCommand(this.hass, targetEntity, resolvedCommand);
+  }
+
+  async _sendRemoteCommandAsync(command, targetEntity, rawCustom, rawPlatform, context) {
+    try {
+      const [resolvedCustom, resolvedPlatform] = await Promise.all([
+        this._resolveRemoteValueAsync(rawCustom, context, true),
+        this._resolveRemoteValueAsync(rawPlatform, context, false),
+      ]);
+
+      let customMap = parseRemoteCommandsMap(resolvedCustom);
+      if (customMap && typeof customMap[command] === "string") {
+        const resolvedKey = await this._resolveRemoteValueAsync(customMap[command], context, false);
+        customMap = { ...customMap, [command]: resolvedKey };
+      }
+
+      const resolvedCommand = resolveRemoteCommand(command, targetEntity, this.hass, {
+        customCommands: customMap ?? resolvedCustom,
+        platform: resolvedPlatform,
+        currentEntityId: this.currentEntityId,
+      });
+      await sendRemoteCommand(this.hass, targetEntity, resolvedCommand);
+    } catch (err) {
+      console.error(`YAMP: Error resolving remote command '${command}' for ${targetEntity}:`, err);
+    }
   }
 
   _openRemoteControl() {

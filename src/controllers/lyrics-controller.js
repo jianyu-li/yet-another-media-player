@@ -10,6 +10,7 @@
 import { parseLrc } from "../lyrics-parser.js";
 import { localize } from "../localize/localize.js";
 import { getMassQueueConfigEntryId } from "../search-sheet.js";
+import { isInsecureHttpUrlOnHttps } from "../yamp-utils.js";
 
 /**
  * @typedef {import("../types.d.ts").HassEntity} HassEntity
@@ -18,6 +19,43 @@ import { getMassQueueConfigEntryId } from "../search-sheet.js";
  */
 
 export const MAX_LYRICS_CACHE_SIZE = 30;
+
+/** @type {Map<string, LyricsLine[]>} */
+export const sharedLyricsCache = new Map();
+
+/**
+ * Clears shared lyrics cache map (primarily for unit test isolation).
+ * @returns {void}
+ */
+export function clearSharedLyricsCacheForTests() {
+  sharedLyricsCache.clear();
+}
+
+/** @type {Map<string, Promise<LyricsLine[] | null>>} */
+export const inFlightLrclibRequests = new Map();
+
+/**
+ * Clears in-flight LRCLIB requests map (primarily for unit test isolation).
+ * @returns {void}
+ */
+export function clearInFlightLrclibRequestsForTests() {
+  inFlightLrclibRequests.clear();
+}
+
+/**
+ * Normalizes custom or default LRCLIB base API URL.
+ * @param {string | null | undefined} [configUrl]
+ * @returns {string}
+ */
+export function getLrclibBaseUrl(configUrl) {
+  let url = (configUrl || "").trim().replace(/\/+$/, "");
+  if (!url) return "https://lrclib.net/api";
+  url = url.replace(/\/(get|search)$/, "");
+  if (!url.endsWith("/api")) {
+    url = `${url}/api`;
+  }
+  return url;
+}
 
 /**
  * Cleans metadata string (removes (feat. ...), [Single], - 2024 Remaster, etc.)
@@ -75,8 +113,9 @@ export function getActiveLyricIndex(lyrics, position, preRoll = 0, mode = "defau
 export class LyricsController {
   /**
    * @param {YetAnotherMediaPlayerCard} host
+   * @param {Map<string, LyricsLine[]>} [cache]
    */
-  constructor(host) {
+  constructor(host, cache = sharedLyricsCache) {
     /** @type {YetAnotherMediaPlayerCard} */
     this.host = host;
 
@@ -94,7 +133,7 @@ export class LyricsController {
     this.active = false;
 
     /** @type {Map<string, LyricsLine[]>} */
-    this.cache = new Map();
+    this.cache = cache;
 
     /** @type {string | null} */
     this.lastTrackId = null;
@@ -228,6 +267,36 @@ export class LyricsController {
   }
 
   /**
+   * Checks if active state represents radio or streaming broadcast playback.
+   * @param {HassEntity | null | undefined} [activeState]
+   * @returns {boolean}
+   */
+  isCurrentlyPlayingRadio(activeState) {
+    if (
+      typeof this.host?._isCurrentlyPlayingRadio === "function" &&
+      this.host._isCurrentlyPlayingRadio()
+    ) {
+      return true;
+    }
+    if (this.host?._searchController?.isCurrentlyPlayingRadio?.()) {
+      return true;
+    }
+    if (!activeState?.attributes) return false;
+    const attrs = activeState.attributes;
+    const ct = (attrs.media_content_type || "").toLowerCase();
+    const cid = (attrs.media_content_id || "").toLowerCase();
+    return (
+      ct === "radio" ||
+      ct === "channel" ||
+      cid.startsWith("library://radio/") ||
+      cid.startsWith("radiobrowser://") ||
+      cid.startsWith("tunein:") ||
+      cid.startsWith("radioparadise:") ||
+      attrs.mass_item_type === "radio"
+    );
+  }
+
+  /**
    * Universal lyrics fetcher supporting Music Assistant and LRCLIB sources.
    */
   async fetchLyrics() {
@@ -294,14 +363,20 @@ export class LyricsController {
     const duration = activeState.attributes?.media_duration;
     const trackId = activeState.attributes?.media_content_id;
 
+    const isRadio = this.isCurrentlyPlayingRadio(activeState);
+    const effectiveAlbum = isRadio ? "" : album;
+    const effectiveDuration = isRadio ? null : duration;
+
     // 1. Check Internal Cache
-    const cacheKey = trackId ? `${trackId}:${artist}:${title}` : `${artist}:${title}`;
+    const cacheKey = trackId
+      ? `${trackId}:${artist}:${title}`
+      : `${artist}:${title}${effectiveAlbum ? `:${effectiveAlbum}` : ""}`;
 
     if (this.loading && this.fetchingCacheKey === cacheKey) return;
 
     if (this.cache.has(cacheKey)) {
       const cachedLyrics = this.cache.get(cacheKey);
-      if (cachedLyrics) {
+      if (cachedLyrics !== undefined) {
         this.cache.delete(cacheKey);
         this.cache.set(cacheKey, cachedLyrics);
 
@@ -336,10 +411,22 @@ export class LyricsController {
       if (configSource === "mass") {
         lyrics = await this.getMassLyrics(activeState, fetchToken);
       } else if (configSource === "lrclib") {
-        lyrics = await this.getLrclibLyrics(artist, title, album, duration, fetchToken);
+        lyrics = await this.getLrclibLyrics(
+          artist,
+          title,
+          effectiveAlbum,
+          effectiveDuration,
+          fetchToken
+        );
       } else {
         const massPromise = this.getMassLyrics(activeState, fetchToken);
-        const lrclibPromise = this.getLrclibLyrics(artist, title, album, duration, fetchToken);
+        const lrclibPromise = this.getLrclibLyrics(
+          artist,
+          title,
+          effectiveAlbum,
+          effectiveDuration,
+          fetchToken
+        );
 
         const isMassPreferred = configSource === "mass_lrclib";
 
@@ -374,11 +461,14 @@ export class LyricsController {
         } else {
           lyrics = lrclibResults && lrclibResults.length > 0 ? lrclibResults : massResults;
         }
+        if ((!lyrics || lyrics.length === 0) && (massResults === null || lrclibResults === null)) {
+          lyrics = null;
+        }
       }
 
       if (this.currentFetchToken === fetchToken) {
         this.lyrics = lyrics || [];
-        if (lyrics && lyrics.length > 0) {
+        if (Array.isArray(lyrics)) {
           if (this.cache.size >= MAX_LYRICS_CACHE_SIZE) {
             const oldestKey = this.cache.keys().next().value;
             if (oldestKey !== undefined) {
@@ -419,7 +509,7 @@ export class LyricsController {
    * Internal helper to fetch lyrics from Music Assistant.
    * @param {HassEntity} activeState
    * @param {symbol} fetchToken
-   * @returns {Promise<LyricsLine[]>}
+   * @returns {Promise<LyricsLine[] | null>}
    */
   async getMassLyrics(activeState, fetchToken) {
     const host = this.host;
@@ -510,6 +600,7 @@ export class LyricsController {
       }
     } catch (e) {
       console.warn("YAMP: MA Lyrics fetch failed:", e);
+      return null;
     }
     return [];
   }
@@ -521,7 +612,7 @@ export class LyricsController {
    * @param {string | null | undefined} [album]
    * @param {number | null | undefined} [duration]
    * @param {symbol} [fetchToken]
-   * @returns {Promise<LyricsLine[]>}
+   * @returns {Promise<LyricsLine[] | null>}
    */
   async getLrclibLyrics(artist, title, album, duration, fetchToken) {
     if (!artist || !title) return [];
@@ -533,53 +624,159 @@ export class LyricsController {
     const version = typeof __VERSION__ !== "undefined" ? __VERSION__ : "dev";
 
     try {
-      const headers = {
-        "Lrclib-Client": `yet-another-media-player/${version} (https://github.com/jianyu-li/yet-another-media-player)`,
-      };
-
-      let url = `https://lrclib.net/api/get?artist_name=${encodeURIComponent(cleanArtist)}&track_name=${encodeURIComponent(cleanTitle)}`;
-      if (cleanAlbum) url += `&album_name=${encodeURIComponent(cleanAlbum)}`;
-      if (duration) url += `&duration=${Math.round(duration)}`;
-
-      const response = await fetch(url, { headers });
-      if (fetchToken && this.currentFetchToken !== fetchToken) return [];
-
-      if (!response.ok && response.status !== 404) {
-        throw new Error(`LRCLIB error: ${response.status}`);
+      let rawUrl = this.host?.config?.lrclib_url;
+      if (
+        typeof this.host?._resolveTemplateAtActionTime === "function" &&
+        rawUrl &&
+        (rawUrl.includes("{{") || rawUrl.includes("{%") || rawUrl.includes("[[["))
+      ) {
+        rawUrl = await this.host._resolveTemplateAtActionTime(rawUrl, this.host.currentEntityId);
+        if (fetchToken && this.currentFetchToken !== fetchToken) return [];
       }
 
-      let data = null;
-      if (response.ok) {
-        data = await response.json();
-      } else {
-        const searchUrl = `https://lrclib.net/api/search?artist_name=${encodeURIComponent(cleanArtist)}&track_name=${encodeURIComponent(cleanTitle)}`;
-        const searchRes = await fetch(searchUrl, { headers });
-        if (fetchToken && this.currentFetchToken !== fetchToken) return [];
+      const baseUrl = getLrclibBaseUrl(rawUrl);
+      if (isInsecureHttpUrlOnHttps(baseUrl)) {
+        console.warn(
+          "YAMP: Insecure HTTP LRCLIB URL in HTTPS dashboard context may be blocked by browser mixed-content policy:",
+          baseUrl
+        );
+      }
 
-        if (searchRes.ok) {
-          const results = await searchRes.json();
-          if (results && results.length > 0) {
-            data = results[0];
+      const dedupKey = `${baseUrl}:${cleanArtist}:${cleanTitle}:${cleanAlbum}:${duration ? Math.round(duration) : ""}`;
+
+      const waiter = { controller: this, fetchToken };
+
+      if (inFlightLrclibRequests.has(dedupKey)) {
+        const existingPromise = inFlightLrclibRequests.get(dedupKey);
+        if (existingPromise && /** @type {any} */ (existingPromise)._fetchFn === globalThis.fetch) {
+          /** @type {Set<{ controller: LyricsController, fetchToken: symbol | undefined }> | undefined} */
+          const existingWaiters = /** @type {any} */ (existingPromise)._waiters;
+          if (existingWaiters) {
+            existingWaiters.add(waiter);
+          }
+          const results = await existingPromise;
+          if (fetchToken && this.currentFetchToken !== fetchToken) return [];
+          return results;
+        } else {
+          inFlightLrclibRequests.delete(dedupKey);
+        }
+      }
+
+      const waiters = new Set([waiter]);
+      const hasActiveWaiter = () =>
+        Array.from(waiters).some(
+          (w) => !w.fetchToken || w.controller.currentFetchToken === w.fetchToken
+        );
+
+      /** @type {Promise<LyricsLine[] | null>} */
+      const requestPromise = (async () => {
+        const headers = {
+          "Lrclib-Client": `yet-another-media-player/${version} (https://github.com/jianyu-li/yet-another-media-player)`,
+        };
+
+        /**
+         * Fetches URL with retry for transient 503 and 429 status codes.
+         * @param {string} targetUrl
+         * @returns {Promise<Response | null>}
+         */
+        const fetchWithRetry = async (targetUrl) => {
+          let response = await fetch(targetUrl, { headers });
+          if (!hasActiveWaiter()) return null;
+
+          if (response.status === 503 || response.status === 429) {
+            let delayMs = 1000;
+            /** @type {string | null | undefined} */
+            let retryHeader = null;
+            if (typeof response.headers?.get === "function") {
+              retryHeader = response.headers.get("Retry-After");
+            } else if (response.headers && typeof response.headers === "object") {
+              retryHeader =
+                /** @type {any} */ (response.headers)["Retry-After"] ||
+                /** @type {any} */ (response.headers)["retry-after"];
+            }
+
+            if (retryHeader) {
+              const parsedSec = parseInt(retryHeader, 10);
+              if (!Number.isNaN(parsedSec) && parsedSec >= 0) {
+                delayMs = parsedSec * 1000;
+              }
+            }
+            delayMs = Math.min(3000, Math.max(500, delayMs));
+            delayMs += Math.floor(Math.random() * 250);
+
+            if (!hasActiveWaiter()) return null;
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
+            if (!hasActiveWaiter()) return null;
+
+            response = await fetch(targetUrl, { headers });
+            if (!hasActiveWaiter()) return null;
+          }
+
+          if (!response.ok && response.status !== 404) {
+            throw new Error(`LRCLIB error: ${response.status}`);
+          }
+
+          return response;
+        };
+
+        let url = `${baseUrl}/get?artist_name=${encodeURIComponent(cleanArtist)}&track_name=${encodeURIComponent(cleanTitle)}`;
+        if (cleanAlbum) url += `&album_name=${encodeURIComponent(cleanAlbum)}`;
+        if (duration) url += `&duration=${Math.round(duration)}`;
+
+        const response = await fetchWithRetry(url);
+        if (!hasActiveWaiter()) return null;
+        if (!response) return null;
+
+        /** @type {any} */
+        let data = null;
+        if (response.ok) {
+          data = await response.json();
+        } else {
+          const searchUrl = `${baseUrl}/search?artist_name=${encodeURIComponent(cleanArtist)}&track_name=${encodeURIComponent(cleanTitle)}`;
+          const searchRes = await fetchWithRetry(searchUrl);
+          if (!hasActiveWaiter()) return null;
+          if (!searchRes) return null;
+
+          if (searchRes.ok) {
+            const results = await searchRes.json();
+            if (results && results.length > 0) {
+              data = results[0];
+            }
           }
         }
-      }
 
-      if (data) {
-        if (data.instrumental) {
-          return [
-            {
-              time: 0,
-              text: localize("lyrics.instrumental") || "Instrumental Track",
-              isInstrumental: true,
-            },
-          ];
+        if (data) {
+          if (data.instrumental) {
+            return [
+              {
+                time: 0,
+                text: localize("lyrics.instrumental") || "Instrumental Track",
+                isInstrumental: true,
+              },
+            ];
+          }
+          const lrcString = data.syncedLyrics || data.plainLyrics || "";
+          return lrcString ? parseLrc(lrcString) : [];
         }
-        const lrcString = data.syncedLyrics || data.plainLyrics || "";
-        return lrcString ? parseLrc(lrcString) : [];
+
+        return [];
+      })();
+
+      /** @type {any} */ (requestPromise)._fetchFn = globalThis.fetch;
+      /** @type {any} */ (requestPromise)._waiters = waiters;
+      inFlightLrclibRequests.set(dedupKey, requestPromise);
+      try {
+        const results = await requestPromise;
+        if (fetchToken && this.currentFetchToken !== fetchToken) return [];
+        return results;
+      } finally {
+        if (inFlightLrclibRequests.get(dedupKey) === requestPromise) {
+          inFlightLrclibRequests.delete(dedupKey);
+        }
       }
     } catch (e) {
       console.warn("YAMP: LRCLIB Lyrics fetch failed:", e);
+      return null;
     }
-    return [];
   }
 }

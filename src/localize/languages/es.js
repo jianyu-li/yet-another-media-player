@@ -36,6 +36,14 @@ export default {
     },
     search_placeholder: "Buscar opciones de configuración...",
     template_label: "Plantilla de tarjeta",
+    template_adjusted: "Ajustado por la plantilla de tarjeta: {template}",
+    template_overridden:
+      "Predeterminado de plantilla ({template}) anulado — pulse para restablecer",
+    template_filter_banner: "Mostrando opciones afectadas por {template}",
+    template_filter_tooltip_off: "Filtrar por opciones afectadas por {template}",
+    template_filter_tooltip_on:
+      "Filtro de plantilla activo — pulse para mostrar todas las opciones",
+    show_all_options: "Mostrar todas las opciones",
     templates: {
       custom: {
         label: "Personalizado (Configuración original)",
@@ -85,6 +93,11 @@ export default {
         label: "¡Vaya pedazo de YAMP!",
         description:
           "Controles maximizados, texto grande y una barra de progreso enorme para ver desde lejos.",
+      },
+      tiny: {
+        label: "Reproductor Tiny",
+        description:
+          "Barra de reproductor ultracompacta de una sola fila con portada, título, artista y controles rápidos.",
       },
     },
     placeholders: {
@@ -187,6 +200,8 @@ export default {
       adaptive_text: "Elegir qué textos se adaptan al espacio.",
       collapse_expand:
         "Siempre contraído activa el modo mini. Expandir al buscar expande temporalmente.",
+      always_collapsed:
+        "Elija cómo se muestra la tarjeta: Estándar (tarjeta completa), Mini (tarjeta compacta contraída) o Tiny (barra de una sola fila).",
       disable_mini_menu:
         "Vuelve a las listas estándar en lugar de usar los nuevos menús de cuadrícula mini en el modo 'Siempre contraído'.",
       idle_screen: "Elegir pantalla a mostrar en reposo.",
@@ -218,6 +233,10 @@ export default {
         "Plantilla Jinja que resuelve un entity_id remoto (p.ej. remote.salon_tv):",
       not_available_alt_collapsed: "No disponible en modo contraído.",
       not_available_collapsed: "No disponible si está contraído.",
+      not_available_single_collapsed:
+        "No disponible con una sola entidad en el modo 'Siempre contraído' a menos que 'Expandir al buscar' esté activado",
+      not_available_tiny: "No disponible en modo Tiny",
+      forced_by_card_type_tiny: "Controlado por Tipo de tarjeta: Tiny",
       only_available_collapsed: "Solo disponible si está contraído.",
       only_available_mini_menu:
         "Solo disponible cuando 'Siempre contraído' es verdadero y 'Expandir en la búsqueda' es falso",
@@ -242,6 +261,8 @@ export default {
         "Music Assistant requiere la integración de mass_queue para obtener las letras de su motor de metadatos interno.",
       lyrics_pre_roll:
         "Ajusta el tiempo de resaltado de la letra. Los valores positivos lo aceleran, los negativos lo retrasan (por defecto: 0).",
+      lrclib_url:
+        "URL base personalizada de la API de letras de LRCLIB (por defecto https://lrclib.net). Útil para instancias autohospedadas.",
       lyrics_background_fade:
         "Ajustar el desvanecimiento de fondo y la opacidad de atenuación de la superposición de letras (0% para arte transparente, 100% para fondo sólido).",
       background_fade:
@@ -250,6 +271,8 @@ export default {
       hide_collapsed_artwork:
         "Ocultar la imagen pequeña a la derecha cuando la tarjeta esté contraída",
       disable_artwork_gradient: "Desactivar el degradado inferior superpuesto en la portada",
+      menu_artwork_gradient:
+        "Mantener visible el degradado inferior de la portada cuando la superposición del menú esté abierta",
       show_idle_artwork_when_not_playing:
         "Cuando está habilitado, al seleccionar una ficha que no se está reproduciendo actualmente, se mostrará la imagen de inactividad configurada en lugar de la carátula de reproducción activa.",
       prefer_ma_metadata:
@@ -313,11 +336,13 @@ export default {
       lyrics_mode: "Modo de letras",
       lyrics_source: "Fuente de letras",
       lyrics_pre_roll: "Anticipo de letra (segundos)",
+      lrclib_url: "URL de la API de LRCLIB",
       lyrics_background_fade: "Desvanecimiento de fondo de letras",
       background_fade: "Desvanecimiento de fondo",
       blurred_artwork: "Imagen difuminada",
       hide_collapsed_artwork: "Ocultar imagen reducida",
       disable_artwork_gradient: "Desactivar degradado de portada",
+      menu_artwork_gradient: "Degradado de portada en el menú",
       show_idle_artwork_when_not_playing: "Mostrar imagen de inactividad cuando no se reproduce",
       prefer_ma_metadata: "Preferir metadatos de Music Assistant",
       show_volume_overlay: "Mostrar superposición de volumen",
@@ -444,6 +469,12 @@ export default {
       players: "Reproductores",
       up_next: "A continuación",
       remote_control: "Control remoto",
+      tiny: "Tiny",
+    },
+    always_collapsed_options: {
+      standard: "Estándar",
+      mini: "Mini",
+      tiny: "Tiny",
     },
     appearance_options: {
       automatic: "Automático",
@@ -501,6 +532,8 @@ export default {
       repeat: "Repetir",
       lock_screen_ready: "Controles de pantalla de bloqueo activos",
       lock_screen_connecting: "Conectando controles de pantalla de bloqueo...",
+      skip_back: "Retroceder 15s",
+      skip_forward: "Avanzar 15s",
     },
     menu: {
       more_info: "Más info",
@@ -581,6 +614,8 @@ export default {
     radio_mode: "Modo Radio",
     show_track_options: "Mostrar opciones de canción",
     play_similar: "Reproducir canciones similares",
+    similar_loading: "Buscando canciones similares...",
+    similar_queued: "Canciones similares añadidas a la cola",
     close: "Cerrar",
     no_results: "Sin resultados.",
     play_next: "Reprod. siguiente",

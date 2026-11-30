@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import { localize } from "../../localize/localize.js";
 import { getEntityName } from "../../yamp-utils.js";
+import { normalizeCollapsedMode } from "../../constants.js";
 
 /**
  * Render the Artwork tab in the YAMP card editor.
@@ -31,36 +32,40 @@ export function renderArtworkTab() {
 
           <div class="form-row form-row-multi-column">
             <div class="grow-children">
-              <ha-selector
-                .hass=${this.hass}
-                label="${localize("editor.fields.artwork_fit")}"
-                .selector=${{
-                  select: {
-                    mode: "dropdown",
-                    options: [
-                      { value: "cover", label: localize("editor.artwork_fit.cover") },
-                      { value: "contain", label: localize("editor.artwork_fit.contain") },
-                      { value: "fill", label: localize("editor.artwork_fit.fill") },
-                      { value: "scale-down", label: localize("editor.artwork_fit.scale-down") },
-                      {
-                        value: "scaled-contain",
-                        label: localize("editor.artwork_fit.scaled-contain"),
-                      },
-                      {
-                        value: "scaled-contain-alternate",
-                        label: localize("editor.artwork_fit.scaled-contain-alternate"),
-                      },
-                      { value: "none", label: localize("editor.artwork_fit.none") },
-                      { value: "no_artwork", label: localize("editor.fields.no_artwork_option") },
-                    ],
-                  },
-                }}
-                .value=${this._config.artwork_object_fit ?? "cover"}
-                @value-changed=${(e) => {
-                  const value = e.detail.value;
-                  this._updateConfig("artwork_object_fit", value === "cover" ? undefined : value);
-                }}
-              ></ha-selector>
+              <div style="display: flex; align-items: center; gap: 8px; width: 100%;">
+                <ha-selector
+                  style="flex: 1;"
+                  .hass=${this.hass}
+                  label="${localize("editor.fields.artwork_fit")}"
+                  .selector=${{
+                    select: {
+                      mode: "dropdown",
+                      options: [
+                        { value: "cover", label: localize("editor.artwork_fit.cover") },
+                        { value: "contain", label: localize("editor.artwork_fit.contain") },
+                        { value: "fill", label: localize("editor.artwork_fit.fill") },
+                        { value: "scale-down", label: localize("editor.artwork_fit.scale-down") },
+                        {
+                          value: "scaled-contain",
+                          label: localize("editor.artwork_fit.scaled-contain"),
+                        },
+                        {
+                          value: "scaled-contain-alternate",
+                          label: localize("editor.artwork_fit.scaled-contain-alternate"),
+                        },
+                        { value: "none", label: localize("editor.artwork_fit.none") },
+                        { value: "no_artwork", label: localize("editor.fields.no_artwork_option") },
+                      ],
+                    },
+                  }}
+                  .value=${this._config.artwork_object_fit ?? "cover"}
+                  @value-changed=${(e) => {
+                    const value = e.detail.value;
+                    this._updateConfig("artwork_object_fit", value);
+                  }}
+                ></ha-selector>
+                ${this._renderTemplateIndicator("artwork_object_fit")}
+              </div>
             </div>
             <div class="grow-children">
               <ha-selector
@@ -88,10 +93,7 @@ export function renderArtworkTab() {
                 .value=${this._config.artwork_position ?? "top center"}
                 @value-changed=${(e) => {
                   const value = e.detail.value;
-                  this._updateConfig(
-                    "artwork_position",
-                    value === "top center" ? undefined : value
-                  );
+                  this._updateConfig("artwork_position", value);
                 }}
               ></ha-selector>
             </div>
@@ -107,19 +109,21 @@ export function renderArtworkTab() {
                 <label for="extend-artwork-toggle" style="font-weight: 500;">${localize("editor.subtitles.artwork_extend_label")}</label>
                 <div style="font-size: 0.85em; opacity: 0.7;">${localize("editor.subtitles.artwork_extend")}</div>
               </div>
+              ${this._renderTemplateIndicator("extend_artwork")}
             </div>
           </div>
           <div class="form-row form-row-multi-column">
             <div style="display: flex; align-items: center; gap: 8px; flex: 1;">
               <ha-switch
                 id="blurred-artwork-toggle"
-                .checked=${this._config.blurred_artwork === true || (this._config.blurred_artwork !== false && (this._config.always_collapsed === true || this._config.artwork_object_fit === "scaled-contain"))}
+                .checked=${this._config.blurred_artwork === true || (this._config.blurred_artwork !== false && (normalizeCollapsedMode(this._config.always_collapsed) !== "standard" || this._config.card_type === "tiny" || this._config.artwork_object_fit === "scaled-contain"))}
                 @change=${(e) => this._updateConfig("blurred_artwork", e.target.checked)}
               ></ha-switch>
               <div style="display: flex; flex-direction: column;">
                 <label for="blurred-artwork-toggle" style="font-weight: 500;">${localize("editor.labels.blurred_artwork")}</label>
                 <div style="font-size: 0.85em; opacity: 0.7;">${localize("editor.subtitles.blurred_artwork")}</div>
               </div>
+              ${this._renderTemplateIndicator("blurred_artwork")}
             </div>
           </div>
           <div class="form-row form-row-multi-column">
@@ -133,6 +137,7 @@ export function renderArtworkTab() {
                 <label for="hide-collapsed-artwork-toggle" style="font-weight: 500;">${localize("editor.labels.hide_collapsed_artwork")}</label>
                 <div style="font-size: 0.85em; opacity: 0.7;">${localize("editor.subtitles.hide_collapsed_artwork")}</div>
               </div>
+              ${this._renderTemplateIndicator("hide_collapsed_artwork")}
             </div>
           </div>
           <div class="form-row form-row-multi-column">
@@ -499,13 +504,13 @@ export function renderArtworkTab() {
                               rule.match_type === "missing_art"
                                 ? html`
                                     <div class="config-subtitle small">
-                                      ${localize("editor.descriptions.missing_art_match")}
+                                      ${localize("editor.subtitles.missing_art_match")}
                                     </div>
                                   `
                                 : rule.match_type === "idle_image"
                                   ? html`
                                       <div class="config-subtitle small">
-                                        ${localize("editor.descriptions.idle_image_match")}
+                                        ${localize("editor.subtitles.idle_image_match")}
                                       </div>
                                     `
                                   : rule.match_type === "entity_id"

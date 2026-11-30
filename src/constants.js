@@ -16,6 +16,8 @@ export const SUPPORT_REPEAT_SET = 262144;
 
 export const GROUP_SELECTION_FEEDBACK_DURATION_MS = 1200;
 
+export const DEFAULT_SKIP_SECONDS = 15;
+
 export const SESSION_STORAGE_PREFIX = "yamp_session_players_";
 export const SESSION_STORAGE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
@@ -54,12 +56,24 @@ export const CANONICAL_MENU_OPTION_MAP = Object.freeze({
   fullscreen: "full_screen",
 });
 
+export const ANDROIDTV_REMOTE_COMMAND_MAP = Object.freeze({
+  up: "DPAD_UP",
+  down: "DPAD_DOWN",
+  left: "DPAD_LEFT",
+  right: "DPAD_RIGHT",
+  select: "DPAD_CENTER",
+  back: "BACK",
+  home: "HOME",
+  menu: "MENU",
+});
+
 export {
   DEFAULT_PROGRESS_BAR_HEIGHT,
   DEFAULT_IDLE_TIMEOUT_MS,
   DEFAULT_VOLUME_STEP,
   DEFAULT_BACKGROUND_FADE,
   DEFAULT_LYRICS_BACKGROUND_FADE,
+  DEFAULT_ADAPTIVE_TEXT_TARGETS,
   TEMPLATE_CONFIGS,
   CARD_CONFIG_DEFAULTS,
   ENTITY_CONFIG_DEFAULTS,
@@ -68,4 +82,5 @@ export {
   getTemplatePresetDefaults,
   normalizeCardConfig,
   normalizeEntityConfig,
+  normalizeCollapsedMode,
 } from "./config-schema.js";

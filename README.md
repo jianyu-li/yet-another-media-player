@@ -32,6 +32,7 @@ YAMP is a full-featured Home Assistant media card for controlling multiple entit
 ![Scaled Contain Preview](preview/scale-contain-artwork-preview.png)
 ![Chips in menu mode](preview/in-menu-mode.png)
 ![Search view card](preview/search_card_view.png)
+![Tiny mode preview](preview/tiny.png)
 
 ---
 
@@ -43,10 +44,12 @@ Below you will find a list of all configuration options.
 |----------------------------|--------------|--------------|-------------|-------------------------------------------------------------------------------------------------|
 | **Entities**               |              |              |             |                                                                                                 |
 | `type`                     | string       | Yes          | —           | `custom:yet-another-media-player`                                                               |
-| `card_type`               | choice       | No           | `default`   | Card interface mode: `default` for standard player, `search` for search card, `players` (or `group_players`) for players management, `up_next` for upcoming queue, or `remote_control` for remote pad |
+| `card_type`               | choice       | No           | `default`   | Card interface mode: `default` (or `standard`) for standard player, `tiny` (or `tiny_player`) for ultra-compact single-row player bar, `search` for search card, `players` (or `group_players`) for players management, `up_next` for upcoming queue, or `remote_control` for remote pad |
 | `entities`                 | string/array | Yes          | —           | List of your media player entities                                                              |
 | `volume_entity`            | string       | No           | —           | Separate entity for volume control ([Supports Templates](#template-support)) |
 | `remote_entity`            | string       | No           | —           | Explicit remote entity for remote controls overlay ([Supports Templates](#template-support)) |
+| `remote_platform`          | string       | No           | —           | Explicit platform for the remote entity (e.g. `androidtv_remote`). Overrides registry auto-detection ([Supports Templates](#template-support)) |
+| `remote_commands`          | object/string| No           | —           | Custom command mappings or JSON string for remote buttons (e.g. `{"up": "DPAD_UP"}`) ([Supports Templates](#template-support)) |
 | `follow_active_volume`     | boolean      | No           | `false`     | Make volume entity follow the active playback entity                                            |
 | `music_assistant_entity`   | string       | No           | —           | Music Assistant entity for search/grouping ([Supports Templates](#template-support)) |
 | `prefer_ma_metadata`       | boolean      | No           | `false`     | Prioritize the Music Assistant entity for artwork and metadata resolution regardless of which device is playing |
@@ -56,7 +59,7 @@ Below you will find a list of all configuration options.
 | `hidden_remote_buttons`    | array/template| No           | `[]`        | Array of remote button names to hide for this specific entity's remote overlay (Supports Templates) |
 | `hidden_menu_options`      | array        | No           | `[]`        | Array of options sheet menu items to hide (can be set at card level or per-entity) |
 | `hidden_filter_chips`      | array        | No           | `[]`        | Hide specific search filter chips for this entity (UI only; does not change search results) |
-| `disable_auto_select`      | boolean      | No           | `false`     | Prevents the card from automatically switching to this entity when playback starts, even if it is a group master |
+| `disable_auto_select`      | boolean/template | No       | `false`     | Prevents the card from automatically switching to this entity when playback starts, even if it is a group master ([Supports Templates](#template-support)) |
 | `show_player_search`       | boolean      | No           | `true`      | Allow searching and adding unconfigured media players to the card for the session in the Players menu (see [Dynamic & Session Players](#dynamic--session-players)) |
 | `auto_add_playing_entities`| boolean      | No           | `false`     | Automatically display unconfigured media players while they are actively playing, and remove them once playback goes idle |
 | `auto_add_exclude`         | array/string | No           | `[]`        | Comma-separated list or array of entity IDs, friendly names, or wildcard glob patterns (e.g. `media_player.*frame`, `*tv*`) to exclude from search and auto-discovery |
@@ -65,10 +68,10 @@ Below you will find a list of all configuration options.
 |                                                                                                 |
 | **Behavior**               |              |              |             |                                                                                                 |
 | `collapse_on_idle`         | boolean      | No           | `false`     | Collapse the card when nothing is playing                                                       |
-| `always_collapsed`         | boolean      | No           | `false`     | Keep the card collapsed even when something is playing ([Supports Templates](#template-support))                                          |
-| `disable_mini_menu`        | boolean      | No           | `false`     | Fallback to standard full-width menus instead of the mini grid menu layout when in `always_collapsed` mode |
-| `expand_on_search`         | boolean      | No           | `false`     | Temporarily expand the card when search is open (only available when `always_collapsed` is `true`) |
-| `hide_menu_player`         | boolean      | No           | `false`     | Hide the persistent media controls in the bottom sheet menu to reclaim space (only available when `always_collapsed` is `false`) |
+| `always_collapsed`         | choice       | No           | `standard`  | Collapsed display mode: `standard` (full card), `mini` (compact collapsed card), or `tiny` (ultra-compact single-row bar). Backwards compatible with legacy booleans (`false` &rarr; `standard`, `true` &rarr; `mini`) and dynamic templates ([Supports Templates](#template-support)) |
+| `disable_mini_menu`        | boolean      | No           | `false`     | Fallback to standard full-width lists instead of mini grid menus when in `mini` mode (does not apply to `tiny` or `standard`) |
+| `expand_on_search`         | boolean      | No           | `false`     | Temporarily expand the card when search is open (only available in `mini` mode; `tiny` mode uses a single-row layout with no menu sheets) |
+| `hide_menu_player`         | boolean      | No           | `false`     | Hide persistent media controls in bottom sheet menus to reclaim space (only available in `standard` mode; disabled when collapsed in `mini` or `tiny` mode) |
 | `hide_reorder_progress`   | boolean      | No           | `false`     | Hide the floating queue re-ordering progress indicator at the bottom (also hidden if `hide_menu_player` is `true`) |
 | `lock_screen_controls` *(Experimental)* | boolean / string | No       | `false`     | Enable lock screen and system media controls (Media Session API) *(Experimental)* for active playback on mobile and desktop devices ([Supports Templates](#template-support), see [Lock Screen Controls](#lock-screen--media-session-controls)) |
 | `full_screen`              | boolean / string | No           | `false`     | Display the card as an in-window full-screen dashboard overlay ([Supports Templates](#template-support), see [Full Screen Overlay](#full-screen-overlay)) |
@@ -80,6 +83,7 @@ Below you will find a list of all configuration options.
 | `lyrics_mode`             | choice       | No           | `default`   | Choose the lyrics display mode: `default` (sync + highlight), `scroll` (sync + no highlight), or `text` (plain text) |
 | `lyrics_source`           | choice       | No           | `mass_lrclib` | Choose where to fetch lyrics: `mass_lrclib` (MA with LRCLIB fallback), `mass` (MA only), `lrclib` (LRCLIB only), or `lrclib_mass` (LRCLIB with MA fallback). Note: MA sources require [mass_queue](#native-synced-lyrics-mass_queue) |
 | `lyrics_pre_roll`         | number       | No           | `0`       | Adjust the timing of lyric highlighting in seconds (positive to advance, negative to delay) |
+| `lrclib_url`              | string       | No           | `""`      | Custom LRCLIB API base URL for self-hosted instances (defaults to `https://lrclib.net`) ([Supports Templates](#template-support)) |
 |                                                                                                 |
 | **Search**                 |              |              |             |                                                                                                 |
 | `search_results_limit`     | number       | No           | `20`        | Maximum number of results to request per media category (artist/album/track/etc.) across favorites, recently played, and standard searches; set to `0` to fall back to Music Assistant’s own limits |
@@ -110,6 +114,7 @@ Below you will find a list of all configuration options.
 | `font_color`               | color/string | No           | —           | Custom color for text and icons (hex, rgba, named, or template) ([Supports Templates](#template-support)) |
 | `card_height`              | number/string| No           | —           | Override the card height (in px) ([Supports Templates](#template-support)) |
 | `background_fade`          | number/string| No           | `75`        | Opacity percentage (0–100%) for overlay backgrounds (lyrics and menu sheets) ([Supports Templates](#template-support)). Also accepts legacy `lyrics_background_fade`. |
+| `menu_artwork_gradient`    | boolean      | No           | `false`     | When `true`, keeps the bottom artwork fade gradient overlay visible behind the menu overlay |
 | `search_view`              | choice       | No           | `list`      | Choose the default layout for search results: `list`, `card`, or `card_minimal` |
 | `search_card_columns`      | number       | No           | `4`         | Number of columns for search results when `search_view` is set to `card` or `card_minimal` |
 | `queue_controls_style`     | choice       | No           | `drag_handle` | Style of queue controls: `drag_handle` replaces movement buttons with a single drag handle, `icons` shows classic up/down/next buttons |
@@ -123,7 +128,7 @@ Below you will find a list of all configuration options.
 | `artwork_position`         | choice       | No           | `top center`| Control artwork alignment: `top center`, `center center`, or `bottom center`                     |
 | `extend_artwork`           | boolean      | No           | `false`     | When `true`, extends the artwork background up behind the chip and action rows for a full-bleed look |
 | `disable_artwork_gradient` | boolean      | No           | `false`     | When `true`, disables the bottom fade/gradient overlay on the artwork                          |
-| `media_artwork_overrides`  | array        | No           | —           | Ordered artwork override rules. Provide an `image_url` and a single match key (title, artist, album, content id, channel, app name, content type, aspect ratio, entity, or idle image) or supply `missing_art_url`; optional `size_percentage`, `object_fit`, and `object_position` can be used to style the replacement. `image_url`/`missing_art_url` can be literal URLs or templates that resolve to one |
+| `media_artwork_overrides`  | array        | No           | —           | Ordered artwork override rules. Provide an `image_url` and a single match key (title, artist, album, content id, channel, app name, content type, aspect ratio, entity, or idle image) or supply `missing_art: true` / `missing_art_url`; optional `size_percentage`, `object_fit`, and `object_position` can be used to style the replacement. `image_url`/`missing_art_url` can be literal URLs or templates that resolve to one |
 | `idle_image`               | image/camera/url/string | No           | —           | Background image when player is idle ([Supports Templates](#template-support)) |
 | `idle_timeout_ms`          | number       | No           | `60000`         | Timeout in milliseconds before showing idle image (0 = never go idle)                           |
 | `show_idle_artwork_when_not_playing` | boolean | No        | `false`     | When `true`, displays the configured idle image on any selected entity that is not actively playing, even if another player in the card is active |
@@ -135,7 +140,7 @@ Below you will find a list of all configuration options.
 | `service`                  | string       | No           | —           | Home Assistant service to call (e.g., `media_player.play_media`)                                |
 | `service_data`             | object       | No           | —           | Data to send with the service call                                                              |
 | `action`                   | string       | No           | —           | Set to `navigate` for navigation shortcuts, `sync_selected_entity` to sync the active entity to a helper, `select_entity` to read a helper and activate the matching chip, `prev_entity`/`next_entity` to navigate chips, `toggle_lock_screen_controls` to toggle lock screen controls *(Experimental)*, or `full_screen` / `toggle_full_screen` to toggle full-screen overlay mode |
-| `navigation_path`          | string       | No           | —           | Destination for navigation shortcuts (supports anchors like `#pop-up-menu`, relative paths, or full URLs) |
+| `navigation_path`          | string       | No           | —           | Destination for navigation shortcuts (supports anchors like `#pop-up-menu`, relative paths, full URLs, or Kiosk Satellite schemes `ks://` and `app://`) |
 | `navigation_new_tab`       | boolean      | No           | `false`     | When `true`, external URLs open in a new browser tab instead of replacing the current view      |
 | `menu_item`                | string       | No           | —           | Opens a card menu by type: `search`, `search-recently-played`, `search-next-up`, `source`, `more-info`, `group-players`, `transfer-queue`, `main-menu`, `full-screen` |
 | `placement`                | choice       | No           | `chip`      | Placement of the action: `chip` (Action Chip), `menu` (In Menu), `hidden` (Hidden - only triggerable via gestures), `replace_search`, `replace_power`, `replace_mute`, or `replace_favorite` ([Supports Templates](#template-support)) |
@@ -240,13 +245,34 @@ entities:
 
 ### Disable Auto-Select (Per-Entity)
 
-Use `disable_auto_select: true` to prevent the card from automatically jumping to a specific entity when it starts playing. 
+Use `disable_auto_select: true` to prevent the card from automatically jumping to a specific entity when it starts playing. `disable_auto_select` also supports **Jinja2** (`{{ ... }}`) and **JavaScript** (`[[[ ... ]]]`) templates (see [Template Support](#template-support)), allowing you to disable auto-select conditionally based on source, time, or other entity states.
 
 **When enabled for an entity:**
 - The card will **not** auto-switch to this chip when it starts playing.
 - The card will **not** auto-switch to this chip if it becomes the master of a group (unless you manually select it first).
 - The chip will **not** re-order to the front of the chip row when it begins playing.
 - The card will **not** wake from idle mode if this is the only active player.
+
+For example, to prevent a soundbar or AV receiver from auto-selecting when it is on the `"Television"` source (while still auto-selecting when playing music):
+
+**Jinja2 (Server-Side)**
+```yaml
+type: custom:yet-another-media-player
+entities:
+  - entity_id: media_player.living_room_soundbar
+    name: Soundbar
+    disable_auto_select: "{{ state_attr('media_player.living_room_soundbar', 'source') == 'Television' }}"
+```
+
+**JavaScript (Client-Side)**
+```yaml
+type: custom:yet-another-media-player
+entities:
+  - entity_id: media_player.living_room_soundbar
+    name: Soundbar
+    disable_auto_select: "[[[ return state_attr('media_player.living_room_soundbar', 'source') === 'Television'; ]]]"
+```
+
 ### Group Volume Override (Per-Entity)
 
 Use `group_volume: false` on an entity to isolate its volume control from the group:
@@ -407,6 +433,8 @@ You can hide specific media player controls on a per-entity basis using the `hid
 - `play_pause` - Play/Pause button  
 - `stop` - Stop button
 - `next` - Next Track button
+- `skip_back` - Skip back 15s button (shown when playing podcasts or audiobooks)
+- `skip_forward` - Skip forward 15s button (shown when playing podcasts or audiobooks)
 - `shuffle` - Shuffle button
 - `repeat` - Repeat button
 - `favorite` - Favorite button (requires Music Assistant entity)
@@ -475,6 +503,31 @@ entities:
       - power
       - menu
 ```
+
+### Remote Platform & Command Mapping
+
+YAMP provides built-in integration with Home Assistant `remote` entities for directional navigation (D-pad), selection, menu, home, and back controls.
+
+#### Automatic Android TV Remote Mapping
+When controlling an Android TV device (e.g. `androidtv_remote` platform), YAMP automatically translates standard directional commands into the appropriate DPAD keycodes (`DPAD_UP`, `DPAD_DOWN`, `DPAD_LEFT`, `DPAD_RIGHT`, `DPAD_CENTER`, `BACK`, `HOME`, `MENU`) without requiring manual command mapping.
+
+#### Custom Platform & Command Overrides
+If your remote device requires custom keycodes or integration-specific command names, you can specify `remote_platform` or define `remote_commands` mappings (per-entity or at card level):
+
+```yaml
+type: custom:yet-another-media-player
+entities:
+  - entity_id: media_player.living_room_tv
+    remote_entity: remote.living_room_tv
+    remote_platform: androidtv_remote
+    remote_commands:
+      up: DPAD_UP
+      down: DPAD_DOWN
+      select: DPAD_CENTER
+      menu: KEY_MENU
+```
+
+Both `remote_platform` and `remote_commands` [support templates](#template-support) (Jinja2 and JavaScript).
 
 ### Hidden Menu Options Configuration
 
@@ -641,7 +694,7 @@ Initiate a search using the hamburger menu and selecting `search`. Press Enter o
 
 You can click or tap the **current media title** in the card to reveal quick actions for the playing track:
 - **Add to Playlist**: Quick-add the current song to any editable Music Assistant playlist. (Requires [mass_queue](#optional-music-assistant-queue-actions-mass_queue))
-- **Play Similar Songs**: Instantly starts a Radio Mode/Similar Songs stream based on the current track. NOTE: This will restart the currently playing song with a new radio queue. 
+- **Play Similar Songs**: Populates a full dynamic queue of similar songs based on the current track. On Music Assistant, it replaces the upcoming queue in the background (`replace_next` + `radio_mode`) without restarting or interrupting the currently playing song. When Music Assistant is not the active playback entity, it falls back to standard Radio Mode playback.
 
 - **Bonus Tip**: You can also click or tap the **artist name** on a currently playing track to initiate a search for that artist!
 ![preview Image Search](preview/search.png)
@@ -707,6 +760,7 @@ Once installed and configured, YAMP will automatically detect the integration an
 - Browsing playlist tracks
 - Queue item reordering: move up, move down, move next
 - Queue item removal
+- **Podcast & Audiobook Skip Controls (`mass_queue.skip`)**: When listening to a podcast or audiobook, YAMP automatically shows 15-second skip back and skip forward buttons in the playback controls row (using `mass_queue.skip` on Music Assistant entities, with relative `media_seek` fallback when supported).
 
 These features are optional. Without the integration, YAMP will fall back to Home Assistant's built-in `browse_media` or search-based navigation, though album tracklists may be less comprehensive or ordered differently.
 
@@ -737,9 +791,11 @@ Experience synchronized, real-time lyrics directly within the card. YAMP support
     - `scroll`: Synchronized auto-scrolling without line highlighting.
     - `text`: Displays the full lyrics as plain text. No auto-scrolling or highlighting.
   - `lyrics_pre_roll`: Fine-tune the highlighting sync. A value of `1.5` will highlight the line 1.5 seconds before the vocal starts, while `-0.5` will delay it.
+  - `lrclib_url`: Custom LRCLIB API base URL for self-hosted instances (e.g. `http://10.0.0.50:3300` or `http://10.0.0.50:3300/api`). Defaults to `https://lrclib.net`. Note: The server must be reachable by your browser; dashboards served over HTTPS require HTTPS API endpoints or secure reverse proxies to satisfy browser mixed-content policies.
+  - **Radio Playback**: During internet radio playback, station names populated in the album metadata and stream durations are automatically omitted from LRCLIB lookups, allowing accurate lyrics matching.
   - `background_fade`: Adjust the overlay background fade opacity percentage (`0` to `100`, default `75`). Controls lyrics and menu overlays. Supports templates for dynamic transparency based on player state or theme (legacy alias: `lyrics_background_fade`).
 - **Toggle Action**: You can assign the `toggle_lyrics` action to a chip or gesture to quickly show/hide the lyrics without opening the menu.
-- **Constraints**: The lyrics viewer is automatically disabled when the card is in `always_collapsed: true` mode to maintain layout performance.
+- **Constraints**: The lyrics viewer is automatically disabled when the card is in `always_collapsed` mode (`mini` or `tiny`) to maintain layout performance.
 
 ### Add to Playlist (mass_queue)
 
@@ -780,6 +836,33 @@ Set `card_type: up_next` to turn YAMP into a permanent upcoming tracks queue car
 
 Set `card_type: remote_control` to lock YAMP to the remote control pad.
 
+### Tiny Mode (card_type: tiny)
+
+Set `card_type: tiny` (or `always_collapsed: tiny`, or `template: tiny`) to transform YAMP into an ultra-compact single-row player bar. Perfect for dense dashboards, top/bottom navigation bars, header rows, or secondary companion cards.
+
+```yaml
+type: custom:yet-another-media-player
+card_type: tiny
+entities:
+  - media_player.living_room_speaker
+  - media_player.kitchen_speaker
+```
+
+**Single-Row Layout & Features:**
+- **Compact Horizontal Bar**: Features rounded-square album artwork (or music note placeholder), track title, and **artist name** (or album) subtitle in an ultra-compact single row.
+- **Quick Controls**: Circular play/pause (respects `swap_pause_for_stop` when modern layout is configured) and next track buttons (`mdi:skip-next`), honoring your `hidden_controls` configuration.
+- **Press-and-Hold Horizontal Volume Slider**: Press and hold anywhere on the card to reveal a sleek horizontal volume overlay. Slide left or right across the card to adjust volume smoothly, releasing when done.
+- **Integrated Progress Bar**: A sleek progress bar rendered along the bottom edge during active playback when track duration is available.
+- **Theme & Artwork Fade**: Fully inherits your card styling, including Home Assistant themes (`match_theme`), card background, custom font colors (`font_color`), and blurred artwork fade (`--yamp-background-fade`).
+- **Minimal No-Menu Design**: Intentionally omits sheet menus, hamburger icons, and full-screen menu overlays to keep the interface fast and distraction-free.
+
+**Multi-Entity Player Switching & Auto-Dismiss Chip Overlay:**
+- When multiple entities are configured (`entities > 1`), a dedicated player switch button (`mdi:speaker-multiple`) appears alongside playback controls. Tapping either the album artwork or the track title/artist details also toggles the player chip overlay.
+- **Horizontal Chip Row Overlay**: Opens a floating horizontal chip row across the card displaying all configured media player entities.
+- **Auto-Dismiss on Selection**: Tapping any player chip immediately switches active playback to that player and **automatically dismisses the overlay**.
+- **Quick Dismiss**: The overlay can also be dismissed at any time by tapping the close button (`mdi:close`), pressing the **Escape** key (`Esc`), or clicking anywhere outside the card.
+- When only a single entity is configured (or if custom tap gestures are defined via `tap_action`), tapping the artwork or track details triggers standard tap actions instead.
+
 # Look and Feel
 
 ## Card Templates
@@ -801,6 +884,7 @@ entities:
 - **`crisp_clean`**: A clean, minimalist layout with scaled-contain artwork, modern player controls, center-aligned track details, and stepper volume controls.
 - **`minimal_mini`**: A compact mini card with no visible artwork, stepper volume control, and clean text alignment.
 - **`normal_mini`**: The standard compact mini player card with a blurred background artwork effect.
+- **`tiny`** (or **`tiny_player`**): An ultra-compact single-row player bar featuring artwork, track title, artist name subtitle, circular controls, bottom progress bar, and an auto-dismissing multi-entity chip overlay (sets `card_type: tiny`, `always_collapsed: tiny`, `blurred_artwork: true`, `progress_bar_height: 2`).
 - **`dedicated_search`**: A standalone search and library browsing card without the main media player interface (forces `card_type: search`).
 - **`dedicated_grouping`** (or **`players`**, **`group_players`**): A standalone player grouping card (forces `card_type: group_players`).
 - **`quick_and_easy`**: Designed for high accessibility and fast control, featuring a persistent entity chip row, volume overlays, and always-active quick grouping mode.
@@ -842,12 +926,17 @@ The following configuration keys support templates:
 - **`navigation_path`**: Create dynamic navigation URLs (e.g., search IMDb or Genius).
 - **`volume_entity`**: Dynamically select which entity controls volume for a specific player.
 - **`music_assistant_entity`**: Dynamically select the companion Music Assistant entity.
-- **`always_collapsed`**: Dynamically determine if the card should be fully collapsed.
+- **`disable_auto_select`**: Conditionally prevent an entity from auto-selecting or waking from idle when playback starts (e.g., based on active source or device state).
+- **`remote_entity`**: Dynamically select which remote entity to use for remote controls.
+- **`remote_platform`**: Dynamically determine or override the remote platform (e.g. `"androidtv_remote"`).
+- **`remote_commands`**: Dynamically provide custom command mappings or JSON string for remote actions.
+- **`always_collapsed`**: Dynamically determine card collapsed display mode: `"standard"`, `"mini"`, or `"tiny"`. Backwards compatible with legacy booleans (`false` &rarr; `"standard"`, `true` &rarr; `"mini"`).
 - **`lock_screen_controls`**: Dynamically enable or disable lock screen controls.
 - **`full_screen`**: Dynamically toggle full-screen dashboard overlay mode.
 - **`control_layout`**: Dynamically select the control layout style (`classic` or `modern`).
 - **`show_chip_row`**: Dynamically control chip row visibility mode (`auto`, `always`, `in_menu`, or `in_menu_on_idle`).
 - **`in_menu`**: Dynamically determine where an action is placed (`true`, `false`, or `hidden`).
+- **`lrclib_url`**: Dynamically resolve the LRCLIB lyrics API base URL.
 - **`image_url` / `missing_art_url`**: (Inside `media_artwork_overrides`) Dynamically determine artwork.
 
 ## Available Variables
@@ -873,6 +962,8 @@ All templates have access to standard Home Assistant template functions (`states
 | `is_mobile` | `boolean` | `true` if the user is on a mobile device or mobile viewport (width &le; 768px). |
 | `is_music_assistant` | `boolean` | `true` if the active player is a Music Assistant entity. |
 | `is_music` | `boolean` | `true` if `media_content_type` is `music`. |
+| `is_kiosk` | `boolean` | `true` when the dashboard is running inside the [Kiosk Satellite](https://kiosksatellite.com/) Android app (`window.kioskSatellite`). |
+| `kiosk_name` | `string` | The device name configured in Kiosk Satellite (e.g., `"Kitchen"`, `"Office"`), or `""` outside Kiosk Satellite. |
 
 ## Examples
 
@@ -1004,6 +1095,40 @@ full_screen: "{{ is_state('input_boolean.theater_mode', 'on') }}"
 full_screen: "[[[ return is_state('input_boolean.theater_mode', 'on'); ]]]"
 ```
 
+### Dynamic Collapsed Mode (Standard, Mini, Tiny)
+Switch between standard full player, compact mini mode, and ultra-compact tiny player dynamically based on room presence, theater mode, or playback state.
+
+**Jinja2 (Server-Side)**
+```yaml
+always_collapsed: |
+  {% if is_state('input_boolean.theater_mode', 'on') %}
+    tiny
+  {% elif is_idle %}
+    mini
+  {% else %}
+    standard
+  {% endif %}
+```
+
+**JavaScript (Client-Side)**
+```yaml
+always_collapsed: |
+  [[[
+    if (is_state('input_boolean.theater_mode', 'on')) return 'tiny';
+    if (is_idle) return 'mini';
+    return 'standard';
+  ]]]
+```
+
+### Kiosk Satellite Optimizations
+
+When running inside the [Kiosk Satellite](https://kiosksatellite.com/) Android app on wall tablets and smart displays, YAMP automatically provides `is_kiosk` and `kiosk_name` in its template context, alongside native runtime integration enhancements:
+
+- **Filter Dashboard Updates Compliance**: YAMP preserves Kiosk Satellite's *Filter dashboard updates* optimization by avoiding whole-state enumerations (`hass.states`), instead leveraging `hass.entities` registry to track and discover media players without generating unnecessary WebSocket bandwidth or render churn.
+- **Interaction Hold (`setInteractionActive`)**: Opening any YAMP sheet, menu, or overlay (search, grouping, transfer queue, source selector, or options) signals Kiosk Satellite to pause the screensaver and prevent view rotation so your browsing flow is never interrupted.
+- **Display Power & Screensaver Pausing**: When the kiosk screen turns off or enters an opaque screensaver, YAMP automatically pauses playback progress timers and background scrubbers to conserve tablet CPU and battery.
+- **Mobile Audio Loop Suppression**: YAMP automatically suppresses the silent background audio loop used by `lock_screen_controls` on mobile phones, preventing audio channel contention with Kiosk Satellite's native Sendspin or chime players.
+
 ## Controls & Typography
 > Tune button sizing, entity labels, and adaptive text.
 
@@ -1062,11 +1187,18 @@ card_mod:
 > Control when the card collapses and which views show while idle.
 
 - **Collapse on Idle**: Collapse the card when nothing is playing.
-- **Always Collapsed**: Keep the card collapsed even when something is playing.
-- **Hide Menu Player**: Hide the persistent media controls in the bottom sheet menu to reclaim space.
+- **Always Collapsed**: Choose how the card displays when collapsed:
+  - `standard`: Default full-featured media card with full controls, artwork, and menu sheets.
+  - `mini`: Compact collapsed card with mini grid menus, progress bar, and optional artwork.
+  - `tiny`: Ultra-compact single-row player bar with artwork, title, artist, circular buttons, and auto-dismissing multi-entity chip overlay.
+  - *Backwards Compatibility*: Legacy boolean YAML values (`false` &rarr; `standard`, `true` &rarr; `mini`) and dynamic templates are fully supported.
+- **Mini Menu & Sheet Behavior**:
+  - `disable_mini_menu`: Applies in `mini` mode to revert the mini grid menu back to full-width lists (does not apply to `tiny` or `standard`).
+  - `expand_on_search`: Applies in `mini` mode to temporarily expand the card when searching (`tiny` mode uses a dedicated single-row bar with no menu sheets).
+  - `hide_menu_player`: Reclaims space by hiding persistent media controls inside bottom sheet menus in `standard` mode (disabled in `mini` or `tiny` mode).
 
 ### Expand on Search Example
-When using `always_collapsed: true`, you can enable `expand_on_search: true` to temporarily expand the card to its normal size when the search interface is open:
+When using `always_collapsed: mini` (or legacy `always_collapsed: true`), you can enable `expand_on_search: true` to temporarily expand the card to its normal size when the search interface is open:
 
 ```yaml
 type: custom:yet-another-media-player
@@ -1076,7 +1208,7 @@ entities:
 actions:
   - icon: mdi:magnify
     menu_item: search
-always_collapsed: true
+always_collapsed: mini
 expand_on_search: true
 ```
 
@@ -1116,7 +1248,7 @@ Set `artwork_hostname` to your full HA URL (e.g., `http://192.168.1.50:8123`) so
 ## Artwork Overrides
 > Overrides are evaluated from top to bottom. Drag to reorder.
 
-Use `media_artwork_overrides` to replace missing or low-resolution art with higher quality images. Rules are evaluated from top to bottom; the first match wins. Supply an `image_url` along with a single match key (`aspect_ratio`, `media_title`, `media_artist`, `media_album_name`, `media_content_id`, `media_channel`, `app_name`, `media_content_type`, `entity_id`, or `idle_image`). Matches support wildcards (e.g., `media_title: "*"` matches any title). To cover any track that ships without art, use `missing_art_url` instead of a match value. You can also specify `object_position` to align the image.
+Use `media_artwork_overrides` to replace missing or low-resolution art with higher quality images. Rules are evaluated from top to bottom; the first match wins. Supply an `image_url` along with a single match key (`aspect_ratio`, `media_title`, `media_artist`, `media_album_name`, `media_content_id`, `media_channel`, `app_name`, `media_content_type`, `entity_id`, or `idle_image`). Matches support wildcards (e.g., `media_title: "*"` matches any title). To cover any track that ships without art, use `missing_art: true` or `missing_art_url` instead of a match value. You can also specify `object_position` to align the image.
 
 The following optional parameters can be used to style individual overrides:
 - **`size_percentage`**: Scale the artwork relative to its container (e.g. `50`).
@@ -1201,6 +1333,38 @@ actions:
     navigation_path: "https://example.com/docs"
     navigation_new_tab: true
 ```
+
+#### Kiosk Satellite Shortcuts & App Launches
+
+When running inside [Kiosk Satellite](https://kiosksatellite.com/), `navigation_path` supports native `ks://` navigation schemes and external Android `app://` package intents:
+
+```yaml
+actions:
+  - name: Music Assistant
+    icon: mdi:music-box-multiple
+    action: navigate
+    navigation_path: ks://music-assistant
+  - name: Spotify App
+    icon: mdi:spotify
+    action: navigate
+    navigation_path: app://com.spotify.music
+```
+
+Supported Kiosk Satellite schemes include:
+
+- `ks://screensaver` — Start the screensaver immediately (`ks://screensaver/stop` to wake).
+- `ks://now-playing` — Open the full-screen Now Playing display.
+- `ks://player` — Open the floating media player card.
+- `ks://music-assistant` — Open the native Music Assistant overlay.
+- `ks://music-library` — Jump directly to Kiosk Satellite's native music library.
+- `ks://voice` — Activate the voice satellite assistant (`ks://voice/mute` to toggle mute, `ks://voice/stop` to dismiss).
+- `ks://alarms` — Open clock, timer, and alarm management.
+- `ks://calendar` — Open the family calendar view.
+- `ks://camera` — Open the camera stream overlay (`ks://camera/close` to dismiss).
+- `ks://apps` — Open the Kiosk Satellite app launcher overlay.
+- `app://<package.name>` — Launch any installed Android application by package identifier (e.g., `app://com.spotify.music`).
+
+For the complete list and behavior details, see the official [Kiosk Satellite Dashboard Links](https://github.com/jxlarrea/kiosk-satellite/blob/main/docs/dashboard-links.md) specification. Note that `ks://settings`, restart, and exit commands are deliberately not exposed to dashboard links for security.
 
 ### Dynamic Navigation
 
@@ -1597,7 +1761,7 @@ media_artwork_overrides:
 idle_image: camera.family_slideshow
 idle_timeout_ms: 30000
 collapse_on_idle: true
-always_collapsed: true
+always_collapsed: mini # standard, mini, or tiny (booleans true/false also supported)
 expand_on_search: true
 hide_menu_player: false  
 hide_reorder_progress: false  

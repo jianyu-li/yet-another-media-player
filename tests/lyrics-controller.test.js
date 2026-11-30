@@ -1,10 +1,15 @@
-import { describe, it, beforeEach, mock } from "node:test";
+import { describe, it, beforeEach, afterEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import {
   LyricsController,
   cleanTrackMetadata,
   getActiveLyricIndex,
+  getLrclibBaseUrl,
   MAX_LYRICS_CACHE_SIZE,
+  sharedLyricsCache,
+  clearSharedLyricsCacheForTests,
+  inFlightLrclibRequests,
+  clearInFlightLrclibRequestsForTests,
 } from "../src/controllers/lyrics-controller.js";
 
 describe("LyricsController & Lyric Helpers", () => {
@@ -97,10 +102,71 @@ describe("LyricsController & Lyric Helpers", () => {
     });
   });
 
+  describe("getLrclibBaseUrl", () => {
+    it("returns 'https://lrclib.net/api' for null, undefined, or empty string", () => {
+      assert.strictEqual(getLrclibBaseUrl(null), "https://lrclib.net/api");
+      assert.strictEqual(getLrclibBaseUrl(undefined), "https://lrclib.net/api");
+      assert.strictEqual(getLrclibBaseUrl(""), "https://lrclib.net/api");
+      assert.strictEqual(getLrclibBaseUrl("   "), "https://lrclib.net/api");
+    });
+
+    it("normalizes domain without /api", () => {
+      assert.strictEqual(getLrclibBaseUrl("https://lrclib.net"), "https://lrclib.net/api");
+    });
+
+    it("normalizes domain with trailing slash", () => {
+      assert.strictEqual(getLrclibBaseUrl("https://lrclib.net/"), "https://lrclib.net/api");
+      assert.strictEqual(getLrclibBaseUrl("https://lrclib.net///"), "https://lrclib.net/api");
+    });
+
+    it("preserves /api", () => {
+      assert.strictEqual(getLrclibBaseUrl("https://lrclib.net/api"), "https://lrclib.net/api");
+    });
+
+    it("preserves /api/", () => {
+      assert.strictEqual(getLrclibBaseUrl("https://lrclib.net/api/"), "https://lrclib.net/api");
+    });
+
+    it("handles custom host and port", () => {
+      assert.strictEqual(
+        getLrclibBaseUrl("http://10.200.204.1:3300"),
+        "http://10.200.204.1:3300/api"
+      );
+    });
+
+    it("handles custom host with /api", () => {
+      assert.strictEqual(
+        getLrclibBaseUrl("http://10.200.204.1:3300/api"),
+        "http://10.200.204.1:3300/api"
+      );
+    });
+
+    it("strips trailing /get or /search", () => {
+      assert.strictEqual(
+        getLrclibBaseUrl("http://10.200.204.1:3300/api/get"),
+        "http://10.200.204.1:3300/api"
+      );
+      assert.strictEqual(
+        getLrclibBaseUrl("http://10.200.204.1:3300/api/search"),
+        "http://10.200.204.1:3300/api"
+      );
+      assert.strictEqual(
+        getLrclibBaseUrl("http://10.200.204.1:3300/get"),
+        "http://10.200.204.1:3300/api"
+      );
+      assert.strictEqual(
+        getLrclibBaseUrl("http://10.200.204.1:3300/search"),
+        "http://10.200.204.1:3300/api"
+      );
+    });
+  });
+
   describe("LyricsController (Lit Reactive Controller)", () => {
     let mockHost;
 
     beforeEach(() => {
+      clearSharedLyricsCacheForTests();
+      clearInFlightLrclibRequestsForTests();
       mockHost = {
         addController: mock.fn(),
         requestUpdate: mock.fn(),
@@ -126,6 +192,11 @@ describe("LyricsController & Lyric Helpers", () => {
           },
         },
       };
+    });
+
+    afterEach(() => {
+      clearSharedLyricsCacheForTests();
+      clearInFlightLrclibRequestsForTests();
     });
 
     it("registers with host element and initializes default state", () => {
@@ -354,6 +425,743 @@ describe("LyricsController & Lyric Helpers", () => {
       } finally {
         globalThis.fetch = originalFetch;
       }
+    });
+
+    it("honors custom host.config.lrclib_url in getLrclibLyrics and falls back to search", async () => {
+      mockHost.config = { lyrics_source: "lrclib", lrclib_url: "http://my-lrclib:3300" };
+      const controller = new LyricsController(mockHost);
+      const originalFetch = globalThis.fetch;
+      /** @type {string[]} */
+      const requestedUrls = [];
+
+      globalThis.fetch = /** @type {any} */ (
+        async (url) => {
+          requestedUrls.push(url.toString());
+          if (url.toString().includes("/api/get")) {
+            return { ok: false, status: 404 };
+          }
+          if (url.toString().includes("/api/search")) {
+            return {
+              ok: true,
+              status: 200,
+              json: async () => [
+                {
+                  id: 88,
+                  trackName: "Bohemian Rhapsody",
+                  artistName: "Queen",
+                  syncedLyrics: "[00:01.00] Is this the real life?",
+                },
+              ],
+            };
+          }
+          return { ok: false, status: 500 };
+        }
+      );
+
+      try {
+        const lyrics = await controller.getLrclibLyrics("Queen", "Bohemian Rhapsody");
+        assert.strictEqual(requestedUrls.length, 2);
+        assert.ok(
+          requestedUrls[0].startsWith(
+            "http://my-lrclib:3300/api/get?artist_name=Queen&track_name=Bohemian%20Rhapsody"
+          ),
+          `Expected get URL with custom lrclib_url, got: ${requestedUrls[0]}`
+        );
+        assert.ok(
+          requestedUrls[1].startsWith(
+            "http://my-lrclib:3300/api/search?artist_name=Queen&track_name=Bohemian%20Rhapsody"
+          ),
+          `Expected search URL with custom lrclib_url, got: ${requestedUrls[1]}`
+        );
+        assert.strictEqual(lyrics.length, 1);
+        assert.strictEqual(lyrics[0].text, "Is this the real life?");
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it("resolves template in lrclib_url dynamically before fetching", async () => {
+      mockHost.config = {
+        lyrics_source: "lrclib",
+        lrclib_url: "{{ 'http://dynamic-lrclib:3300' }}",
+      };
+      mockHost.currentEntityId = "media_player.kitchen";
+      mockHost._resolveTemplateAtActionTime = mock.fn(async (template) =>
+        template.replace(/[{ }']/g, "")
+      );
+      const controller = new LyricsController(mockHost);
+      const originalFetch = globalThis.fetch;
+      /** @type {string[]} */
+      const requestedUrls = [];
+
+      globalThis.fetch = /** @type {any} */ (
+        async (url) => {
+          requestedUrls.push(url.toString());
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              id: 77,
+              trackName: "Song",
+              artistName: "Artist",
+              plainLyrics: "Sample text",
+            }),
+          };
+        }
+      );
+
+      try {
+        await controller.getLrclibLyrics("Artist", "Song");
+        assert.strictEqual(mockHost._resolveTemplateAtActionTime.mock.callCount(), 1);
+        assert.ok(requestedUrls[0].startsWith("http://dynamic-lrclib:3300/api/get"));
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it("omits album name and duration for radio streams in fetchLyrics()", async () => {
+      mockHost.metadataStateObj = {
+        attributes: {
+          media_artist: "Queen",
+          media_title: "Bohemian Rhapsody",
+          media_album_name: "Antenne Bayern", // station name in album attribute
+          media_duration: 7200, // stream duration
+          media_content_type: "radio",
+        },
+      };
+
+      const controller = new LyricsController(mockHost);
+      controller.active = true;
+      mockHost._lyricsActive = true;
+
+      const getLrclibSpy = mock.fn(
+        async (
+          /** @type {any} */ _artist,
+          /** @type {any} */ _title,
+          /** @type {any} */ _album,
+          /** @type {any} */ _duration
+        ) => []
+      );
+      controller.getLrclibLyrics = /** @type {any} */ (getLrclibSpy);
+
+      await controller.fetchLyrics();
+
+      assert.strictEqual(getLrclibSpy.mock.callCount(), 1);
+      const args = /** @type {any[]} */ (getLrclibSpy.mock.calls[0].arguments);
+      assert.strictEqual(args[0], "Queen");
+      assert.strictEqual(args[1], "Bohemian Rhapsody");
+      assert.strictEqual(args[2], ""); // Album omitted for radio
+      assert.strictEqual(args[3], null); // Duration omitted for radio
+    });
+
+    it("includes album name and duration for non-radio music tracks in fetchLyrics()", async () => {
+      mockHost.metadataStateObj = {
+        attributes: {
+          media_artist: "Queen",
+          media_title: "Bohemian Rhapsody",
+          media_album_name: "A Night at the Opera",
+          media_duration: 354,
+          media_content_type: "music",
+        },
+      };
+
+      const controller = new LyricsController(mockHost);
+      controller.active = true;
+      mockHost._lyricsActive = true;
+
+      const getLrclibSpy = mock.fn(
+        async (
+          /** @type {any} */ _artist,
+          /** @type {any} */ _title,
+          /** @type {any} */ _album,
+          /** @type {any} */ _duration
+        ) => []
+      );
+      controller.getLrclibLyrics = /** @type {any} */ (getLrclibSpy);
+
+      await controller.fetchLyrics();
+
+      assert.strictEqual(getLrclibSpy.mock.callCount(), 1);
+      const args = /** @type {any[]} */ (getLrclibSpy.mock.calls[0].arguments);
+      assert.strictEqual(args[0], "Queen");
+      assert.strictEqual(args[1], "Bohemian Rhapsody");
+      assert.strictEqual(args[2], "A Night at the Opera");
+      assert.strictEqual(args[3], 354);
+    });
+
+    it("recognizes various radio stream formats in isCurrentlyPlayingRadio", () => {
+      const controller = new LyricsController(mockHost);
+
+      assert.strictEqual(
+        controller.isCurrentlyPlayingRadio(
+          /** @type {any} */ ({
+            entity_id: "media_player.test",
+            state: "playing",
+            attributes: { media_content_type: "radio" },
+          })
+        ),
+        true
+      );
+      assert.strictEqual(
+        controller.isCurrentlyPlayingRadio(
+          /** @type {any} */ ({
+            entity_id: "media_player.test",
+            state: "playing",
+            attributes: { media_content_type: "channel" },
+          })
+        ),
+        true
+      );
+      assert.strictEqual(
+        controller.isCurrentlyPlayingRadio(
+          /** @type {any} */ ({
+            entity_id: "media_player.test",
+            state: "playing",
+            attributes: { media_content_id: "library://radio/123" },
+          })
+        ),
+        true
+      );
+      assert.strictEqual(
+        controller.isCurrentlyPlayingRadio(
+          /** @type {any} */ ({
+            entity_id: "media_player.test",
+            state: "playing",
+            attributes: { media_content_id: "radiobrowser://station-id" },
+          })
+        ),
+        true
+      );
+      assert.strictEqual(
+        controller.isCurrentlyPlayingRadio(
+          /** @type {any} */ ({
+            entity_id: "media_player.test",
+            state: "playing",
+            attributes: { media_content_id: "tunein:station:123" },
+          })
+        ),
+        true
+      );
+      assert.strictEqual(
+        controller.isCurrentlyPlayingRadio(
+          /** @type {any} */ ({
+            entity_id: "media_player.test",
+            state: "playing",
+            attributes: { media_content_id: "radioparadise:main" },
+          })
+        ),
+        true
+      );
+      assert.strictEqual(
+        controller.isCurrentlyPlayingRadio(
+          /** @type {any} */ ({
+            entity_id: "media_player.test",
+            state: "playing",
+            attributes: { mass_item_type: "radio" },
+          })
+        ),
+        true
+      );
+      assert.strictEqual(
+        controller.isCurrentlyPlayingRadio(
+          /** @type {any} */ ({
+            entity_id: "media_player.test",
+            state: "playing",
+            attributes: {
+              media_content_type: "music",
+              media_content_id: "spotify://track/123",
+            },
+          })
+        ),
+        false
+      );
+      assert.strictEqual(controller.isCurrentlyPlayingRadio(null), false);
+    });
+
+    describe("LRCLIB deduplication & retry with backoff", () => {
+      beforeEach(() => {
+        clearSharedLyricsCacheForTests();
+        clearInFlightLrclibRequestsForTests();
+      });
+
+      afterEach(() => {
+        clearSharedLyricsCacheForTests();
+        clearInFlightLrclibRequestsForTests();
+      });
+
+      it("deduplicates concurrent in-flight LRCLIB requests for identical tracks and supports clearing", async () => {
+        const controller = new LyricsController(mockHost);
+        const originalFetch = globalThis.fetch;
+        let fetchCallCount = 0;
+
+        globalThis.fetch = /** @type {any} */ (
+          async () => {
+            fetchCallCount++;
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                syncedLyrics: "[00:01.00] Shared lyrics",
+              }),
+            };
+          }
+        );
+
+        try {
+          clearInFlightLrclibRequestsForTests();
+          assert.strictEqual(inFlightLrclibRequests.size, 0);
+
+          const promise1 = controller.getLrclibLyrics("Artist A", "Track 1");
+          const promise2 = controller.getLrclibLyrics("Artist A", "Track 1");
+
+          const [lyrics1, lyrics2] = await Promise.all([promise1, promise2]);
+
+          assert.strictEqual(fetchCallCount, 1);
+          assert.deepStrictEqual(lyrics1, lyrics2);
+          assert.strictEqual(lyrics1.length, 1);
+          assert.strictEqual(lyrics1[0].text, "Shared lyrics");
+          assert.strictEqual(inFlightLrclibRequests.size, 0);
+
+          // Verify clearInFlightLrclibRequestsForTests clears active map
+          inFlightLrclibRequests.set("manual_key", /** @type {any} */ (Promise.resolve([])));
+          assert.strictEqual(inFlightLrclibRequests.size, 1);
+          clearInFlightLrclibRequestsForTests();
+          assert.strictEqual(inFlightLrclibRequests.size, 0);
+        } finally {
+          globalThis.fetch = originalFetch;
+        }
+      });
+
+      it("retries on HTTP 503 with backoff and returns lyrics when retry succeeds", async (context) => {
+        const clock = context.mock.timers;
+        clock.enable({ apis: ["setTimeout"] });
+        const controller = new LyricsController(mockHost);
+        const originalFetch = globalThis.fetch;
+        let fetchCallCount = 0;
+
+        globalThis.fetch = /** @type {any} */ (
+          async () => {
+            fetchCallCount++;
+            if (fetchCallCount === 1) {
+              return {
+                ok: false,
+                status: 503,
+                headers: new Headers({ "Retry-After": "1" }),
+              };
+            }
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                syncedLyrics: "[00:02.00] 503 retry success",
+              }),
+            };
+          }
+        );
+
+        try {
+          const fetchPromise = controller.getLrclibLyrics("Artist 503", "Track 503");
+          await new Promise((resolve) => setImmediate(resolve));
+          clock.tick(3500);
+
+          const lyrics = await fetchPromise;
+          assert.strictEqual(fetchCallCount, 2);
+          assert.strictEqual(lyrics.length, 1);
+          assert.strictEqual(lyrics[0].time, 2);
+          assert.strictEqual(lyrics[0].text, "503 retry success");
+        } finally {
+          globalThis.fetch = originalFetch;
+        }
+      });
+
+      it("catches error and returns null when HTTP 503 persists after retry", async (context) => {
+        const clock = context.mock.timers;
+        clock.enable({ apis: ["setTimeout"] });
+        const controller = new LyricsController(mockHost);
+        const originalFetch = globalThis.fetch;
+        const originalWarn = console.warn;
+        console.warn = () => {};
+        let fetchCallCount = 0;
+
+        globalThis.fetch = /** @type {any} */ (
+          async () => {
+            fetchCallCount++;
+            return {
+              ok: false,
+              status: 503,
+              headers: new Headers({ "Retry-After": "1" }),
+            };
+          }
+        );
+
+        try {
+          const fetchPromise = controller.getLrclibLyrics(
+            "Artist 503 Persist",
+            "Track 503 Persist"
+          );
+          await new Promise((resolve) => setImmediate(resolve));
+          clock.tick(3500);
+
+          const lyrics = await fetchPromise;
+          assert.strictEqual(fetchCallCount, 2);
+          assert.strictEqual(lyrics, null);
+        } finally {
+          console.warn = originalWarn;
+          globalThis.fetch = originalFetch;
+        }
+      });
+
+      it("retries on HTTP 429 rate limit with backoff and succeeds on subsequent 200 response", async (context) => {
+        const clock = context.mock.timers;
+        clock.enable({ apis: ["setTimeout"] });
+        const controller = new LyricsController(mockHost);
+        const originalFetch = globalThis.fetch;
+        let fetchCallCount = 0;
+
+        globalThis.fetch = /** @type {any} */ (
+          async () => {
+            fetchCallCount++;
+            if (fetchCallCount === 1) {
+              return {
+                ok: false,
+                status: 429,
+                headers: { "Retry-After": "2" },
+              };
+            }
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                plainLyrics: "Plain text after 429 rate limit",
+              }),
+            };
+          }
+        );
+
+        try {
+          const fetchPromise = controller.getLrclibLyrics("Artist 429", "Track 429");
+          await new Promise((resolve) => setImmediate(resolve));
+          clock.tick(3500);
+
+          const lyrics = await fetchPromise;
+          assert.strictEqual(fetchCallCount, 2);
+          assert.strictEqual(lyrics.length, 1);
+          assert.strictEqual(lyrics[0].text, "Plain text after 429 rate limit");
+        } finally {
+          globalThis.fetch = originalFetch;
+        }
+      });
+
+      it("aborts retry and returns empty array when fetchToken changes during backoff delay", async (context) => {
+        const clock = context.mock.timers;
+        clock.enable({ apis: ["setTimeout"] });
+        const controller = new LyricsController(mockHost);
+        const originalFetch = globalThis.fetch;
+        let fetchCallCount = 0;
+
+        globalThis.fetch = /** @type {any} */ (
+          async () => {
+            fetchCallCount++;
+            return {
+              ok: false,
+              status: 503,
+              headers: { "Retry-After": "1" },
+            };
+          }
+        );
+
+        try {
+          const token1 = Symbol("initialToken");
+          controller.currentFetchToken = token1;
+
+          const fetchPromise = controller.getLrclibLyrics(
+            "Artist Abort",
+            "Track Abort",
+            "",
+            null,
+            token1
+          );
+
+          await new Promise((resolve) => setImmediate(resolve));
+
+          // Invalidate token while waiting in backoff setTimeout
+          controller.currentFetchToken = Symbol("newToken");
+
+          clock.tick(3500);
+
+          const lyrics = await fetchPromise;
+          assert.strictEqual(fetchCallCount, 1);
+          assert.deepStrictEqual(lyrics, []);
+        } finally {
+          globalThis.fetch = originalFetch;
+        }
+      });
+    });
+
+    describe("Shared lyrics cache & negative caching", () => {
+      beforeEach(() => {
+        clearSharedLyricsCacheForTests();
+        clearInFlightLrclibRequestsForTests();
+      });
+
+      afterEach(() => {
+        clearSharedLyricsCacheForTests();
+        clearInFlightLrclibRequestsForTests();
+      });
+
+      it("shares completed lyrics cache between multiple controller instances", async () => {
+        const originalFetch = globalThis.fetch;
+        let fetchCallCount = 0;
+
+        const mockLrcResponse = {
+          id: 999,
+          trackName: "Bohemian Rhapsody",
+          artistName: "Queen",
+          syncedLyrics: "[00:02.00] Mama, just killed a man\n[00:05.00] Put a gun against his head",
+        };
+
+        globalThis.fetch = /** @type {any} */ (
+          async () => {
+            fetchCallCount++;
+            return {
+              ok: true,
+              status: 200,
+              json: async () => mockLrcResponse,
+            };
+          }
+        );
+
+        try {
+          const c1 = new LyricsController(/** @type {any} */ (mockHost));
+          c1.active = true;
+          mockHost._lyricsActive = true;
+
+          const mockHost2 = /** @type {any} */ ({
+            ...mockHost,
+            _massLyrics: [],
+            _lyricsActive: true,
+            requestUpdate: mock.fn(),
+          });
+          const c2 = new LyricsController(/** @type {any} */ (mockHost2));
+          c2.active = true;
+
+          await c1.fetchLyrics();
+
+          assert.strictEqual(fetchCallCount, 1);
+          assert.strictEqual(c1.lyrics.length, 2);
+          assert.strictEqual(c1.lyrics[0].text, "Mama, just killed a man");
+
+          await c2.fetchLyrics();
+
+          assert.strictEqual(
+            fetchCallCount,
+            1,
+            "fetch must not be called again when lyrics are cached in shared cache"
+          );
+          assert.deepStrictEqual(c2.lyrics, c1.lyrics);
+          assert.deepStrictEqual(mockHost2._massLyrics, c1.lyrics);
+          assert.strictEqual(mockHost2.requestUpdate.mock.callCount(), 1);
+        } finally {
+          globalThis.fetch = originalFetch;
+        }
+      });
+
+      it("negatively caches when no lyrics are found and skips subsequent fetches", async () => {
+        const originalFetch = globalThis.fetch;
+        let fetchCallCount = 0;
+
+        globalThis.fetch = /** @type {any} */ (
+          async () => {
+            fetchCallCount++;
+            return {
+              ok: false,
+              status: 404,
+            };
+          }
+        );
+
+        try {
+          const c1 = new LyricsController(/** @type {any} */ (mockHost));
+          c1.active = true;
+          mockHost._lyricsActive = true;
+
+          const mockHost2 = /** @type {any} */ ({
+            ...mockHost,
+            _massLyrics: [],
+            _lyricsActive: true,
+            requestUpdate: mock.fn(),
+          });
+          const c2 = new LyricsController(/** @type {any} */ (mockHost2));
+          c2.active = true;
+
+          await c1.fetchLyrics();
+
+          const callsAfterFirstFetch = fetchCallCount;
+          assert.ok(callsAfterFirstFetch > 0, "Network fetch was performed initially");
+          assert.deepStrictEqual(c1.lyrics, []);
+          assert.deepStrictEqual(mockHost._massLyrics, []);
+          assert.strictEqual(c1.error, false);
+
+          // Second fetch from distinct instance c2 for the same track metadata
+          await c2.fetchLyrics();
+
+          assert.strictEqual(
+            fetchCallCount,
+            callsAfterFirstFetch,
+            "Subsequent fetch for missing lyrics should hit negative cache and not trigger network requests"
+          );
+          assert.deepStrictEqual(c2.lyrics, []);
+          assert.deepStrictEqual(mockHost2._massLyrics, []);
+        } finally {
+          globalThis.fetch = originalFetch;
+        }
+      });
+
+      it("clears shared lyrics cache using clearSharedLyricsCacheForTests()", () => {
+        const controller = new LyricsController(/** @type {any} */ (mockHost));
+        assert.strictEqual(sharedLyricsCache.size, 0);
+
+        sharedLyricsCache.set("key_1", [{ time: 0, text: "Line 1" }]);
+        sharedLyricsCache.set("key_2", []);
+        assert.strictEqual(sharedLyricsCache.size, 2);
+        assert.strictEqual(controller.cache.size, 2);
+
+        clearSharedLyricsCacheForTests();
+
+        assert.strictEqual(sharedLyricsCache.size, 0);
+        assert.strictEqual(controller.cache.size, 0);
+      });
+
+      it("supports custom cache instance injection isolated from sharedLyricsCache", () => {
+        const customCache = new Map();
+        const customController = new LyricsController(/** @type {any} */ (mockHost), customCache);
+
+        assert.strictEqual(customController.cache, customCache);
+        assert.notStrictEqual(customController.cache, sharedLyricsCache);
+
+        customController.cache.set("custom_key", [{ time: 10, text: "Custom Line" }]);
+        assert.strictEqual(customCache.size, 1);
+        assert.strictEqual(sharedLyricsCache.size, 0);
+      });
+
+      it("does not abort or poison shared cache for a second waiter when the first waiter cancels mid-flight", async (context) => {
+        const clock = context.mock.timers;
+        clock.enable({ apis: ["setTimeout"] });
+        const originalFetch = globalThis.fetch;
+        let fetchCallCount = 0;
+
+        globalThis.fetch = /** @type {any} */ (
+          async () => {
+            fetchCallCount++;
+            if (fetchCallCount === 1) {
+              return {
+                ok: false,
+                status: 503,
+                headers: new Headers({ "Retry-After": "1" }),
+              };
+            }
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                syncedLyrics: "[00:01.00] Shared survivor line",
+              }),
+            };
+          }
+        );
+
+        try {
+          const c1 = new LyricsController(/** @type {any} */ (mockHost));
+          c1.active = true;
+          mockHost._lyricsActive = true;
+
+          const mockHost2 = /** @type {any} */ ({
+            ...mockHost,
+            _massLyrics: [],
+            _lyricsActive: true,
+            requestUpdate: mock.fn(),
+          });
+          const c2 = new LyricsController(/** @type {any} */ (mockHost2));
+          c2.active = true;
+
+          const p1 = c1.fetchLyrics();
+          const p2 = c2.fetchLyrics();
+
+          await new Promise((resolve) => setImmediate(resolve));
+
+          // First controller switches tracks / disconnects while backoff is pending
+          c1.currentFetchToken = Symbol("cancelledToken");
+
+          clock.tick(3500);
+          await Promise.all([p1, p2]);
+
+          assert.strictEqual(fetchCallCount, 2);
+          assert.strictEqual(c2.lyrics.length, 1);
+          assert.strictEqual(c2.lyrics[0].text, "Shared survivor line");
+          const cacheKey = "spotify://track/123:Queen:Bohemian Rhapsody";
+          assert.strictEqual(sharedLyricsCache.get(cacheKey)?.[0]?.text, "Shared survivor line");
+        } finally {
+          globalThis.fetch = originalFetch;
+        }
+      });
+
+      it("sets error=true and does not cache [] on persistent 503 so subsequent fetchLyrics() retries and succeeds", async (context) => {
+        const clock = context.mock.timers;
+        clock.enable({ apis: ["setTimeout"] });
+        const originalFetch = globalThis.fetch;
+        const originalWarn = console.warn;
+        console.warn = () => {};
+        let fetchCallCount = 0;
+
+        globalThis.fetch = /** @type {any} */ (
+          async () => {
+            fetchCallCount++;
+            if (fetchCallCount <= 2) {
+              return {
+                ok: false,
+                status: 503,
+                headers: new Headers({ "Retry-After": "1" }),
+              };
+            }
+            return {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                syncedLyrics: "[00:03.00] Recovered after outage",
+              }),
+            };
+          }
+        );
+
+        try {
+          const controller = new LyricsController(/** @type {any} */ (mockHost));
+          controller.active = true;
+          mockHost._lyricsActive = true;
+
+          const p1 = controller.fetchLyrics();
+          await new Promise((resolve) => setImmediate(resolve));
+          clock.tick(3500);
+          await p1;
+
+          assert.strictEqual(fetchCallCount, 2);
+          assert.strictEqual(controller.error, true);
+          assert.strictEqual(mockHost._lyricsError, true);
+          assert.strictEqual(sharedLyricsCache.size, 0);
+
+          const p2 = controller.fetchLyrics();
+          await new Promise((resolve) => setImmediate(resolve));
+          await p2;
+
+          assert.strictEqual(fetchCallCount, 3);
+          assert.strictEqual(controller.error, false);
+          assert.strictEqual(mockHost._lyricsError, false);
+          assert.strictEqual(controller.lyrics.length, 1);
+          assert.strictEqual(controller.lyrics[0].text, "Recovered after outage");
+        } finally {
+          console.warn = originalWarn;
+          globalThis.fetch = originalFetch;
+        }
+      });
     });
   });
 });
