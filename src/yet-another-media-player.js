@@ -71,6 +71,7 @@ import {
   findAssociatedButtonEntities,
   getMusicAssistantState,
   isMusicAssistantEntity,
+  isMusicAssistantMediaUri,
   isValidArtworkUrl,
   getEntityName,
   areEntitiesPlayingSameMedia,
@@ -308,10 +309,25 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     // Get the Music Assistant state (either main entity or configured MA entity)
     const maState = this._getMusicAssistantState();
     if (!maState) return false;
+    if (!isMusicAssistantEntity(maState)) return false;
+
+    const isExternalSource =
+      !maState.attributes?.active_queue &&
+      Boolean(maState.attributes?.app_id) &&
+      maState.attributes.app_id !== "music_assistant";
+    if (isExternalSource) return false;
 
     // Check favorite status
     const mediaContentId = maState.attributes?.media_content_id;
     if (!mediaContentId) return false;
+
+    if (
+      typeof mediaContentId === "string" &&
+      mediaContentId.includes("://") &&
+      !isMusicAssistantMediaUri(mediaContentId)
+    ) {
+      return false;
+    }
 
     // Check if Music Assistant provides favorite status in entity attributes
     if (typeof maState.attributes?.is_favorite === 'boolean') {
@@ -347,14 +363,26 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     try {
       // Get the current Music Assistant entity ID
       const maState = this._getMusicAssistantState();
-      const entityId = maState?.entity_id;
+      if (!maState) {
+        this._checkingFavorites = null;
+        return;
+      }
+      const entityId = maState.entity_id;
 
       const trackName = maState.attributes?.media_title;
       const artistName = maState.attributes?.media_artist;
 
 
       const limitToUse = Math.min(this._getSearchResultsLimit(), 10);
-      const isFavorited = await isTrackFavorited(this.hass, mediaContentId, entityId, trackName, artistName, limitToUse);
+      const isFavorited = await isTrackFavorited(
+        this.hass,
+        mediaContentId,
+        entityId,
+        trackName,
+        artistName,
+        limitToUse,
+        { disableMassQueue: this.config?.disable_mass_queue === true }
+      );
 
       // Initialize cache if needed
       if (!this._favoriteStatusCache) {
@@ -6915,7 +6943,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
     const currentHiddenControls = this._getHiddenControlsForCurrentEntity();
     const showFavoriteButton = !currentHiddenControls.favorite && !!this._getFavoriteButtonEntity();
-    const favoriteActive = this._isCurrentTrackFavorited();
+    const favoriteActive = showFavoriteButton ? this._isCurrentTrackFavorited() : false;
     const powerSupported = !currentHiddenControls.power && (this._supportsFeature(stateObj, SUPPORT_TURN_OFF) || this._supportsFeature(stateObj, SUPPORT_TURN_ON));
     const showModernPowerButton = this._controlLayout === "modern" && powerSupported;
     const showModernFavoriteButton = this._controlLayout === "modern" && showFavoriteButton;

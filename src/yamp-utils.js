@@ -650,6 +650,58 @@ export function isMusicAssistantEntity(state) {
   );
 }
 
+const NON_MA_URI_SCHEMES = new Set([
+  "http",
+  "https",
+  "media-source",
+  "apple-device",
+  "file",
+  "ftp",
+  "rtsp",
+  "rtmp",
+  "data",
+  "blob",
+]);
+
+const MA_MEDIA_TYPES = new Set([
+  "track",
+  "album",
+  "artist",
+  "playlist",
+  "radio",
+  "audiobook",
+  "podcast",
+  "podcast_episode",
+  "genre",
+]);
+
+/**
+ * Validate whether a string matches Music Assistant's `<provider>://<media_type>/<item_id>` URI format.
+ * Rejects external/synthetic URIs (such as AirPlay `apple-device://...`, `http(s)://...`, or `media-source://...`)
+ * that cause `music/item_by_uri` to throw `No media controller available for media type: unknown`.
+ * @param {unknown} uri
+ * @returns {boolean}
+ */
+export function isMusicAssistantMediaUri(uri) {
+  if (typeof uri !== "string") return false;
+  const trimmed = uri.trim();
+  const sepIdx = trimmed.indexOf("://");
+  if (sepIdx <= 0) return false;
+
+  const scheme = trimmed.slice(0, sepIdx).toLowerCase();
+  if (!/^[a-z0-9_-]+$/.test(scheme) || NON_MA_URI_SCHEMES.has(scheme)) {
+    return false;
+  }
+
+  const rest = trimmed.slice(sepIdx + 3);
+  const slashIdx = rest.indexOf("/");
+  if (slashIdx <= 0) return false;
+
+  const mediaType = rest.slice(0, slashIdx).toLowerCase();
+  const itemId = rest.slice(slashIdx + 1);
+  return Boolean(itemId) && MA_MEDIA_TYPES.has(mediaType);
+}
+
 /**
  * Get search result click title for an item
  * @param {Object} item - Search result item

@@ -23,6 +23,7 @@ import { mediaNextTrack } from "../services/ha-media-services.js";
 import {
   getSearchResultClickTitle,
   isInsecureHttpUrlOnHttps,
+  isMusicAssistantMediaUri,
   getCachedSecureThumbnail,
   resolveSecureThumbnailUrl,
 } from "../yamp-utils.js";
@@ -518,11 +519,7 @@ export class SearchController {
       this.host?.currentPlaybackStateObj ||
       this.host?.currentStateObj;
 
-    const isValidTrackUri = (val) =>
-      typeof val === "string" &&
-      val.includes("://") &&
-      !val.toLowerCase().startsWith("http://") &&
-      !val.toLowerCase().startsWith("https://");
+    const isValidTrackUri = (val) => isMusicAssistantMediaUri(val);
 
     const maContentId = maState?.attributes?.media_content_id;
     const playbackContentId = playbackState?.attributes?.media_content_id;

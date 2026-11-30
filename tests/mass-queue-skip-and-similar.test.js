@@ -61,7 +61,8 @@ const { YetAnotherMediaPlayerCard, _resetKioskSatelliteCacheForTests } =
 const { isPodcastOrAudiobook } = await import("../src/yamp-utils.js");
 const { renderControlsRow, countMainControls } = await import("../src/controls-row.js");
 const { SearchController } = await import("../src/controllers/search-controller.js");
-const { getMassQueueConfigEntryId } = await import("../src/search-sheet.js");
+const { getMassQueueConfigEntryId, getMusicAssistantConfigEntryId, isTrackFavorited } =
+  await import("../src/search-sheet.js");
 const {
   SUPPORT_SEEK,
   SUPPORT_PREVIOUS_TRACK,
@@ -158,11 +159,13 @@ describe("mass_queue v0.11.0 Skip & Similar Songs + Non-Admin get_info Fallback"
     fakeNow += 60_000;
     dateNowMock = mock.method(Date, "now", () => fakeNow);
     await getMassQueueConfigEntryId({ services: {} });
+    await getMusicAssistantConfigEntryId({ services: {} });
   });
 
   afterEach(async () => {
     fakeNow += 60_000;
     await getMassQueueConfigEntryId({ services: {} });
+    await getMusicAssistantConfigEntryId({ services: {} });
     dateNowMock?.mock.restore();
     delete g.window.kioskSatellite;
     _resetKioskSatelliteCacheForTests();
@@ -1587,6 +1590,271 @@ describe("mass_queue v0.11.0 Skip & Similar Songs + Non-Admin get_info Fallback"
       const entryId = await getMassQueueConfigEntryId(hass, null);
       assert.equal(entryId, "auto");
       assert.equal(sent.length, 0);
+    });
+  });
+
+  // =========================================================================
+  // 6. URI & Active Source Guards for music/item_by_uri and Favorite Checks
+  // =========================================================================
+  describe("isTrackFavorited & _isCurrentTrackFavorited URI / source guards", () => {
+    it("skips mass_queue.send_command (music/item_by_uri) for apple-device://, https://, and disableMassQueue: true, but calls it for library://track/28560", async () => {
+      const wsCalls = /** @type {any[]} */ ([]);
+      const hass = {
+        user: { is_admin: true },
+        services: { music_assistant: {}, mass_queue: {} },
+        entities: {
+          "media_player.ma_bedroom": {
+            entity_id: "media_player.ma_bedroom",
+            platform: "music_assistant",
+            config_entry_id: "ma_entry_1",
+          },
+        },
+        states: {
+          "media_player.ma_bedroom": {
+            entity_id: "media_player.ma_bedroom",
+            state: "playing",
+            attributes: { app_id: "music_assistant", active_queue: "q1" },
+          },
+        },
+        connection: {
+          sendMessagePromise: async (/** @type {any} */ msg) => {
+            wsCalls.push(msg);
+            if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+              return [{ entry_id: "mq_entry_1" }];
+            }
+            if (
+              msg.type === "call_service" &&
+              msg.domain === "mass_queue" &&
+              msg.service === "send_command" &&
+              msg.service_data?.command === "music/item_by_uri"
+            ) {
+              return { response: { favorite: true } };
+            }
+            if (
+              msg.type === "call_service" &&
+              msg.domain === "music_assistant" &&
+              msg.service === "get_library"
+            ) {
+              return { response: { items: [] } };
+            }
+            return {};
+          },
+        },
+      };
+
+      assert.equal(
+        await isTrackFavorited(
+          hass,
+          "apple-device://ap4a6d5fd3ac22/KLdaMIAXo:200:32fMnPyoJ",
+          "media_player.ma_bedroom",
+          "New Worlds (Ocean)",
+          "The Deep Sleep Scientists",
+          10
+        ),
+        false
+      );
+      assert.equal(
+        await isTrackFavorited(
+          hass,
+          "https://stream.example.com/track.mp3",
+          "media_player.ma_bedroom",
+          "Stream Song",
+          "Stream Artist",
+          10
+        ),
+        false
+      );
+      assert.equal(
+        await isTrackFavorited(
+          hass,
+          "library://track/28560",
+          "media_player.ma_bedroom",
+          "Alexander Hamilton",
+          "Lin-Manuel Miranda",
+          10,
+          { disableMassQueue: true }
+        ),
+        false
+      );
+      assert.equal(
+        wsCalls.some(
+          (c) => c.domain === "mass_queue" && c.service_data?.command === "music/item_by_uri"
+        ),
+        false
+      );
+      assert.equal(
+        wsCalls.filter((c) => c.domain === "music_assistant" && c.service === "get_library").length,
+        1
+      );
+
+      assert.equal(
+        await isTrackFavorited(
+          hass,
+          "library://track/28560",
+          "media_player.ma_bedroom",
+          "Alexander Hamilton",
+          "Lin-Manuel Miranda",
+          10
+        ),
+        true
+      );
+      assert.equal(
+        wsCalls.filter(
+          (c) => c.domain === "mass_queue" && c.service_data?.command === "music/item_by_uri"
+        ).length,
+        1
+      );
+    });
+
+    it("SearchController.handlePlaySimilar treats apple-device://... as invalid MA track URI and falls back to artist param", async () => {
+      const maAirplayState = {
+        entity_id: "media_player.ma_bedroom",
+        state: "playing",
+        attributes: {
+          media_content_id: "apple-device://ap4a6d5fd3ac22/KLdaMIAXo:200:32fMnPyoJ",
+          media_content_type: "music",
+          media_title: "New Worlds (Ocean)",
+          media_artist: "The Deep Sleep Scientists",
+          app_id: "music_assistant",
+        },
+      };
+      const serviceCalls = /** @type {any[]} */ ([]);
+      const host = {
+        addController() {},
+        requestUpdate() {},
+        config: {},
+        currentEntityId: "media_player.ma_bedroom",
+        currentActivePlaybackStateObj: maAirplayState,
+        currentPlaybackStateObj: maAirplayState,
+        currentStateObj: maAirplayState,
+        _selectedIndex: 0,
+        _similarTracksStatus: null,
+        _showMediaTitleOptions: true,
+        _radioModeActive: false,
+        _upcomingFilterActive: false,
+        _searchMediaClassFilter: "all",
+        _searchResultsByType: {},
+        _getMusicAssistantState: () => maAirplayState,
+        _getSearchEntityId: () => "media_player.ma_bedroom",
+        _resolveTemplateAtActionTime: async (/** @type {any} */ id) => id,
+        _getSearchDismissBehavior: () => ({ shouldDismiss: false, shouldReset: false }),
+        _closeEntityOptions() {},
+        _queueController: { refreshQueue() {} },
+        hass: {
+          states: { "media_player.ma_bedroom": maAirplayState },
+          callService: async (
+            /** @type {string} */ domain,
+            /** @type {string} */ service,
+            /** @type {any} */ data
+          ) => {
+            serviceCalls.push({ domain, service, data });
+          },
+        },
+      };
+
+      const sc = new SearchController(/** @type {any} */ (host));
+      await sc.handlePlaySimilar();
+      sc.clearSimilarStatus();
+      sc.hostDisconnected();
+
+      assert.equal(serviceCalls.length, 1);
+      assert.equal(serviceCalls[0].domain, "music_assistant");
+      assert.equal(serviceCalls[0].service, "play_media");
+      assert.equal(
+        serviceCalls[0].data.media_id,
+        "apple-device://ap4a6d5fd3ac22/KLdaMIAXo:200:32fMnPyoJ"
+      );
+      assert.equal(serviceCalls[0].data.artist, "The Deep Sleep Scientists");
+    });
+
+    it("_isCurrentTrackFavorited skips async check for external AirPlay playback and non-MA entities, but runs it for active MA playback", () => {
+      const checkCalls = /** @type {string[]} */ ([]);
+      const makeCtx = (/** @type {any} */ maState) => ({
+        entityObjs: [{ entity_id: maState?.entity_id || "media_player.test" }],
+        _selectedIndex: 0,
+        _favoriteStatusCache: {},
+        _checkingFavorites: null,
+        _getMusicAssistantState: () => maState,
+        _checkFavoriteStatusAsync: (/** @type {string} */ id) => {
+          checkCalls.push(id);
+        },
+      });
+
+      const externalAirplayState = {
+        entity_id: "media_player.bedroom_homepod_left",
+        state: "playing",
+        attributes: {
+          media_content_id: "apple-device://ap4a6d5fd3ac22/KLdaMIAXo:200:32fMnPyoJ",
+          media_content_type: "music",
+          media_title: "New Worlds (Ocean)",
+          media_artist: "The Deep Sleep Scientists",
+          app_id: "com.apple.tvairplayd",
+          mass_player_type: "player",
+          active_queue: null,
+        },
+      };
+      assert.equal(
+        YetAnotherMediaPlayerCard.prototype._isCurrentTrackFavorited.call(
+          makeCtx(externalAirplayState)
+        ),
+        false
+      );
+      assert.equal(checkCalls.length, 0);
+
+      const omittedQueueExternalState = {
+        entity_id: "media_player.living_room_homepod_left",
+        state: "playing",
+        attributes: {
+          media_content_id: "95e7b2ce-5f45-4923-976d-b7e9968a7357",
+          media_content_type: "music",
+          media_title: "Toy Story 3",
+          app_id: "com.apple.tvairplayd",
+          mass_player_type: "player",
+        },
+      };
+      assert.equal(
+        YetAnotherMediaPlayerCard.prototype._isCurrentTrackFavorited.call(
+          makeCtx(omittedQueueExternalState)
+        ),
+        false
+      );
+      assert.equal(checkCalls.length, 0);
+
+      const nonMaEntityState = {
+        entity_id: "media_player.living_room_apple_tv",
+        state: "playing",
+        attributes: {
+          media_content_id: "95e7b2ce-5f45-4923-976d-b7e9968a7357",
+          media_title: "Toy Story 3",
+          app_id: "com.disney.disneyplus",
+        },
+      };
+      assert.equal(
+        YetAnotherMediaPlayerCard.prototype._isCurrentTrackFavorited.call(
+          makeCtx(nonMaEntityState)
+        ),
+        false
+      );
+      assert.equal(checkCalls.length, 0);
+
+      const activeMaState = {
+        entity_id: "media_player.living_room_airplay",
+        state: "playing",
+        attributes: {
+          media_content_id: "apple_music://track/300983131",
+          media_content_type: "music",
+          media_title: "Far Behind",
+          media_artist: "Candlebox",
+          app_id: "music_assistant",
+          mass_player_type: "player",
+          active_queue: "ap7aa640a9ea5d",
+        },
+      };
+      assert.equal(
+        YetAnotherMediaPlayerCard.prototype._isCurrentTrackFavorited.call(makeCtx(activeMaState)),
+        false
+      );
+      assert.deepEqual(checkCalls, ["apple_music://track/300983131"]);
     });
   });
 });
