@@ -1051,6 +1051,7 @@ export function resolveRemoteCommand(
 export const DEFAULT_SKIP_SECONDS: number;
 export const ANDROIDTV_REMOTE_COMMAND_MAP: Readonly<Record<string, string>>;
 export function isPodcastOrAudiobook(stateObj?: any): boolean;
+export function isMusicAssistantMediaUri(uri: unknown): boolean;
 export function renderControlsRow(params: {
   stateObj?: any;
   showStop?: boolean;

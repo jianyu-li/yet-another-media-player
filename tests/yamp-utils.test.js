@@ -16,6 +16,7 @@ import {
   isPlaceholderMediaTitle,
   areEntitiesPlayingSameMedia,
   isMusicAssistantEntity,
+  isMusicAssistantMediaUri,
   getMusicAssistantState,
   getActionPlacement,
   findAssociatedButtonEntities,
@@ -970,6 +971,48 @@ describe("yamp-utils & progress-bar helpers", () => {
         "[[[ return `${hass.states['media_player.' + context.room].attributes.friendly_name} is ${hass.states['media_player.' + context.room].state}`; ]]]";
       const result = resolveStringTemplateSync(hass, template, context);
       assert.equal(result, "Kitchen Speaker is paused");
+    });
+  });
+
+  describe("isMusicAssistantMediaUri", () => {
+    it("accepts valid Music Assistant provider://media_type/item_id URIs", () => {
+      const validUris = [
+        "library://track/28560",
+        "apple_music://track/300983131",
+        "spotify--aB12cD34://track/abc",
+        "filesystem_local--abc://track/Artist/Album/01 Song.flac",
+        "radiobrowser://radio/123",
+        "library://podcast_episode/42",
+        "library://audiobook/9",
+        "  library://album/55  ",
+      ];
+      for (const uri of validUris) {
+        assert.equal(isMusicAssistantMediaUri(uri), true, `Expected valid MA URI: ${uri}`);
+      }
+    });
+
+    it("rejects AirPlay apple-device://, HTTP(S), media-source://, and malformed URIs", () => {
+      const invalidUris = [
+        "apple-device://ap4a6d5fd3ac22/KLdaMIAXo:200:32fMnPyoJ",
+        "https://stream.example.com/track.mp3",
+        "https://track/123",
+        "http://192.168.1.5:8123/api/tts_proxy/a.mp3",
+        "media-source://tts/cloud",
+        "media-source://track/123",
+        "ai_radio://station/abc",
+        "95e7b2ce-5f45-4923-976d-b7e9968a7357",
+        "spotify://track/",
+        "spotify://unknown/123",
+        "library://folder/123",
+        "",
+        "   ",
+        null,
+        undefined,
+        123,
+      ];
+      for (const uri of invalidUris) {
+        assert.equal(isMusicAssistantMediaUri(uri), false, `Expected rejected URI: ${String(uri)}`);
+      }
     });
   });
 });

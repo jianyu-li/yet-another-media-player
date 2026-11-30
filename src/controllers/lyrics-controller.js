@@ -10,7 +10,7 @@
 import { parseLrc } from "../lyrics-parser.js";
 import { localize } from "../localize/localize.js";
 import { getMassQueueConfigEntryId } from "../search-sheet.js";
-import { isInsecureHttpUrlOnHttps } from "../yamp-utils.js";
+import { isInsecureHttpUrlOnHttps, isMusicAssistantMediaUri } from "../yamp-utils.js";
 
 /**
  * @typedef {import("../types.d.ts").HassEntity} HassEntity
@@ -514,6 +514,11 @@ export class LyricsController {
   async getMassLyrics(activeState, fetchToken) {
     const host = this.host;
     if (!host || !host.hass) return [];
+    if (host.config?.disable_mass_queue === true) return [];
+
+    const rawTrackUri = activeState?.attributes?.media_content_id;
+    if (!isMusicAssistantMediaUri(rawTrackUri)) return [];
+    const trackUri = rawTrackUri.trim();
 
     if (host._hasMassQueueIntegration === false) return [];
 
@@ -538,9 +543,6 @@ export class LyricsController {
 
       const mqConfigEntryId = await getMassQueueConfigEntryId(host.hass, searchEntityId);
       if (!mqConfigEntryId) return [];
-
-      const trackUri = activeState?.attributes?.media_content_id;
-      if (!trackUri || !trackUri.includes("://")) return [];
 
       const trackMsg = {
         type: "call_service",
