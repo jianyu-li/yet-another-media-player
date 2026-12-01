@@ -215,6 +215,11 @@ export default {
         "Vyberte spôsob zobrazenia karty: Štandard (úplná karta), Mini (kompaktná zbalená karta) alebo Tiny (jednoriadkový panel).",
       disable_mini_menu:
         "Návrat k štandardným zoznamom namiesto použitia nových mini mriežkových ponúk v režime 'Vždy zbalené'.",
+      menu_style: "Vyberte spôsob usporiadania hlavnej ponuky možností.",
+      menu_quick_bar:
+        "Vyberte, ktoré možnosti ponuky alebo vlastné akcie sa zobrazia v hornom rýchlom paneli. Ponechajte prázdne, aby sa všetky možnosti zobrazili ako dlaždice.",
+      only_available_hybrid_menu:
+        "Dostupné len keď je Štýl ponuky nastavený na 'Rýchly panel + Dlaždice'.",
       idle_screen: "Vyberte obrazovku, ktorá sa má automaticky zobraziť v režime nečinnosti.",
       hide_controls:
         "Vyberte ovládacie prvky, ktoré chcete pre túto entitu skryť (štandardne sú zobrazené všetky).",
@@ -343,6 +348,8 @@ export default {
       hide_reorder_progress_toggle: "Skryť priebeh preusporiadania",
       always_collapsed: "Vždy zbalené",
       disable_mini_menu: "Vypnúť mini mriežkové ponuky",
+      menu_style: "Štýl ponuky",
+      menu_quick_bar: "Obľúbené rýchleho panela",
       expand_on_search: "Rozbaliť pri hľadaní",
       script_var: "Premenná skriptu (yamp_entity)",
       use_ma_template: "Použiť šablónu pre Music Assistant",
@@ -537,6 +544,12 @@ export default {
       "bottom left": "Vľavo dole",
       "bottom right": "Vpravo dole",
     },
+    menu_styles: {
+      hybrid: "Rýchly panel + Dlaždice",
+      grid: "Dlaždice s ikonami",
+      grouped: "Kategorizovaný zoznam",
+      list: "Klasický zoznam",
+    },
   },
   card: {
     sections: {
@@ -580,6 +593,10 @@ export default {
       active: "(Aktívne)",
       set_active_entity: "Nastaviť ako aktívnu entitu",
       active_entity: "Aktívna entita",
+      section_media: "Médiá",
+      section_device: "Zariadenie",
+      section_display: "Zobrazenie",
+      section_actions: "Akcie",
     },
     remote: {
       title: "Diaľkové ovládanie",

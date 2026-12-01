@@ -209,6 +209,11 @@ export default {
         "Izberite način prikaza kartice: Standardno (polna kartica), Mini (kompaktna strnjena kartica) ali Tiny (enovrstična vrstica).",
       disable_mini_menu:
         "Vrnite se na standardne sezname namesto uporabe novih mini mrežnih menijev v načinu 'Vedno strnjeno'.",
+      menu_style: "Izberite, kako je organiziran glavni meni z možnostmi.",
+      menu_quick_bar:
+        "Izberite, katere možnosti menija ali dejanja po meri se prikažejo v zgornji hitri vrstici. Pustite prazno, da se vse možnosti prikažejo kot ploščice.",
+      only_available_hybrid_menu:
+        "Na voljo le, ko je Slog menija nastavljen na 'Hitra vrstica + Ploščice'.",
       idle_screen: "Izberi zaslon, prikazan v mirovanju.",
       hide_controls: "Izberi kontrolnike za skrivanje.",
       hide_remote_buttons: "Izberite gumbe za skrivanje na daljinskem upravljalniku.",
@@ -326,6 +331,8 @@ export default {
       hide_reorder_progress_toggle: "Skrij napredek prerazvrščanja",
       always_collapsed: "Vedno skrčeno",
       disable_mini_menu: "Onemogoči mini mrežne menije",
+      menu_style: "Slog menija",
+      menu_quick_bar: "Priljubljeni hitre vrstice",
       expand_on_search: "Razširi ob iskanju",
       script_var: "Skriptna spremenljivka",
       use_ma_template: "Uporabi predlogo za entiteto Music Assistant",
@@ -520,6 +527,12 @@ export default {
       "bottom left": "Spodaj levo",
       "bottom right": "Spodaj desno",
     },
+    menu_styles: {
+      hybrid: "Hitra vrstica + Ploščice",
+      grid: "Ploščice z ikonami",
+      grouped: "Kategoriziran seznam",
+      list: "Klasični seznam",
+    },
   },
   card: {
     sections: {
@@ -563,6 +576,10 @@ export default {
       active: "(Aktivno)",
       set_active_entity: "Nastavi kot aktivno entiteto",
       active_entity: "Aktivna entiteta",
+      section_media: "Predstavnost",
+      section_device: "Naprava",
+      section_display: "Prikaz",
+      section_actions: "Dejanja",
     },
     remote: {
       title: "Daljinski upravljalnik",

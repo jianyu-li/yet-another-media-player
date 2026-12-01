@@ -210,6 +210,11 @@ export default {
         "Elija cómo se muestra la tarjeta: Estándar (tarjeta completa), Mini (tarjeta compacta contraída) o Tiny (barra de una sola fila).",
       disable_mini_menu:
         "Vuelve a las listas estándar en lugar de usar los nuevos menús de cuadrícula mini en el modo 'Siempre contraído'.",
+      menu_style: "Elija cómo se organiza el menú principal de opciones.",
+      menu_quick_bar:
+        "Elija qué opciones de menú o acciones personalizadas aparecen en la barra rápida superior. Déjelo vacío para mostrar todas las opciones como mosaicos.",
+      only_available_hybrid_menu:
+        "Solo disponible cuando el estilo del menú está configurado en 'Barra rápida + Mosaicos'.",
       idle_screen: "Elegir pantalla a mostrar en reposo.",
       hide_controls: "Seleccionar controles a ocultar.",
       hide_remote_buttons:
@@ -334,6 +339,8 @@ export default {
       hide_reorder_progress_toggle: "Ocultar progreso de reordenación",
       always_collapsed: "Siempre contraído",
       disable_mini_menu: "Desactivar menús de cuadrícula mini",
+      menu_style: "Estilo del menú",
+      menu_quick_bar: "Favoritos de la barra rápida",
       expand_on_search: "Expandir al buscar",
       script_var: "Variable script (yamp_entity)",
       use_ma_template: "Usar plantilla MA",
@@ -528,6 +535,12 @@ export default {
       "bottom left": "Abajo izquierda",
       "bottom right": "Abajo derecha",
     },
+    menu_styles: {
+      hybrid: "Barra rápida + Mosaicos",
+      grid: "Mosaicos de iconos",
+      grouped: "Lista categorizada",
+      list: "Lista clásica",
+    },
   },
   card: {
     sections: {
@@ -571,6 +584,10 @@ export default {
       active: "(Activo)",
       set_active_entity: "Establecer como entidad activa",
       active_entity: "Entidad activa",
+      section_media: "Multimedia",
+      section_device: "Dispositivo",
+      section_display: "Visualización",
+      section_actions: "Acciones",
     },
     remote: {
       title: "Mando a distancia",

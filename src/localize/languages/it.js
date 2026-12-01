@@ -208,6 +208,11 @@ export default {
         "Scegli come visualizzare la scheda: Standard (scheda completa), Mini (scheda compatta contratta) o Tiny (barra a riga singola).",
       disable_mini_menu:
         "Torna agli elenchi standard invece di usare i nuovi mini menu a griglia in modalità 'Sempre compresso'.",
+      menu_style: "Scegli come è organizzato il menu principale delle opzioni.",
+      menu_quick_bar:
+        "Scegli quali opzioni del menu o azioni personalizzate appaiono nella barra rapida superiore. Lascia vuoto per mostrare tutte le opzioni come riquadri.",
+      only_available_hybrid_menu:
+        "Solo disponibile quando lo stile del menu è impostato su 'Barra rapida + Riquadri'.",
       idle_screen: "Scegli schermata da mostrare in riposo.",
       hide_controls: "Seleziona controlli da nascondere.",
       hide_remote_buttons: "Seleziona i pulsanti da nascondere dal telecomando.",
@@ -330,6 +335,8 @@ export default {
       hide_reorder_progress_toggle: "Nascondi avanzamento riordinamento",
       always_collapsed: "Sempre contratto",
       disable_mini_menu: "Disabilita i mini menu a griglia",
+      menu_style: "Stile del menu",
+      menu_quick_bar: "Preferiti della barra rapida",
       expand_on_search: "Espandi alla ricerca",
       script_var: "Variabile script (yamp_entity)",
       use_ma_template: "Usa modello MA",
@@ -524,6 +531,12 @@ export default {
       "bottom left": "In basso a sinistra",
       "bottom right": "In basso a destra",
     },
+    menu_styles: {
+      hybrid: "Barra rapida + Riquadri",
+      grid: "Riquadri icone",
+      grouped: "Elenco per categorie",
+      list: "Elenco classico",
+    },
   },
   card: {
     sections: {
@@ -567,6 +580,10 @@ export default {
       active: "(Attivo)",
       set_active_entity: "Imposta come entità attiva",
       active_entity: "Entità attiva",
+      section_media: "Media",
+      section_device: "Dispositivo",
+      section_display: "Visualizzazione",
+      section_actions: "Azioni",
     },
     remote: {
       title: "Telecomando",

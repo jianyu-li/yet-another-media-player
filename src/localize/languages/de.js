@@ -218,6 +218,11 @@ export default {
         "Wählen Sie, wie die Karte angezeigt wird: Standard (vollständige Karte), Mini (kompakte eingeklappte Karte) oder Tiny (einzeilige Leiste).",
       disable_mini_menu:
         "Kehrt zu Standardlisten zurück, anstatt die neuen Mini-Grid-Menüs im Modus 'Immer eingeklappt' zu verwenden.",
+      menu_style: "Wählen Sie, wie das Hauptoptionsmenü organisiert ist.",
+      menu_quick_bar:
+        "Wählen Sie, welche Menüoptionen oder benutzerdefinierten Aktionen in der oberen Schnellleiste erscheinen. Leer lassen, um alle Optionen als Kacheln anzuzeigen.",
+      only_available_hybrid_menu:
+        "Nur verfügbar, wenn der Menüstil auf 'Schnellleiste + Kacheln' eingestellt ist.",
       idle_screen: "Wählen Sie, welcher Bildschirm im Leerlauf automatisch angezeigt wird.",
       hide_controls:
         "Wählen Sie Steuerelemente aus, die für diese Entität ausgeblendet werden sollen.",
@@ -345,6 +350,8 @@ export default {
       hide_reorder_progress_toggle: "Neusortierungs-Fortschritt ausblenden",
       always_collapsed: "Immer eingeklappt",
       disable_mini_menu: "Mini-Grid-Menüs deaktivieren",
+      menu_style: "Menüstil",
+      menu_quick_bar: "Favoriten der Schnellleiste",
       expand_on_search: "Bei Suche ausklappen",
       script_var: "Skript-Variable (yamp_entity)",
       use_ma_template: "Template für Music Assistant Entität verwenden",
@@ -538,6 +545,12 @@ export default {
       "bottom left": "Unten links",
       "bottom right": "Unten rechts",
     },
+    menu_styles: {
+      hybrid: "Schnellleiste + Kacheln",
+      grid: "Symbol-Kacheln",
+      grouped: "Kategorisierte Liste",
+      list: "Klassische Liste",
+    },
   },
   card: {
     sections: {
@@ -581,6 +594,10 @@ export default {
       active: "(Aktiv)",
       set_active_entity: "Als aktive Entität festlegen",
       active_entity: "Aktive Entität",
+      section_media: "Medien",
+      section_device: "Gerät",
+      section_display: "Anzeige",
+      section_actions: "Aktionen",
     },
     remote: {
       title: "Fernbedienung",

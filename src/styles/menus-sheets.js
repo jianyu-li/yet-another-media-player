@@ -1720,4 +1720,408 @@ export const menusSheetsStyles = css`
     padding: 20px 8px;
     font-size: 0.95em;
   }
+
+  /* Configurable Main Menu Styles (hybrid, grid, grouped) */
+  .entity-options-menu.menu-style-hybrid,
+  .entity-options-menu.menu-style-grid,
+  .entity-options-menu.menu-style-grouped {
+    gap: 12px;
+    padding: 6px 6px 12px 6px;
+    box-sizing: border-box;
+  }
+
+  .entity-options-menu.menu-style-hybrid.menu-compact,
+  .entity-options-menu.menu-style-grid.menu-compact,
+  .entity-options-menu.menu-style-grouped.menu-compact {
+    gap: 8px;
+    padding: 4px 4px 8px 4px;
+  }
+
+  .menu-style-hybrid .menu-quick-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .menu-style-hybrid .menu-quick-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 6px 12px;
+    border-radius: var(--chip-border-radius);
+    border: 1px solid var(--yamp-chip-border, transparent);
+    background: var(--yamp-chip-bg);
+    color: var(--yamp-chip-text);
+    box-shadow: var(
+      --chip-box-shadow,
+      var(--ha-assistant-chip-box-shadow, var(--ha-card-box-shadow, none))
+    );
+    font: inherit;
+    font-size: 0.9em;
+    font-weight: 500;
+    line-height: 1.2;
+    opacity: 1;
+    outline: none;
+    cursor: pointer;
+    transition:
+      background var(--transition-normal),
+      color var(--transition-normal),
+      opacity var(--transition-normal),
+      box-shadow var(--transition-normal);
+  }
+
+  .menu-style-hybrid.menu-compact .menu-quick-pill {
+    padding: 5px 10px;
+    font-size: 0.84em;
+  }
+
+  .menu-style-hybrid .menu-quick-pill-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    flex-shrink: 0;
+    --mdc-icon-size: 16px;
+    --ha-icon-size: 16px;
+    width: 16px;
+    height: 16px;
+    color: inherit;
+  }
+
+  .menu-style-hybrid .menu-quick-pill-label {
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .menu-style-hybrid .menu-quick-pill.is-active {
+    background: var(--yamp-chip-selected-bg);
+    color: var(--yamp-chip-selected-text);
+    border-color: transparent;
+    font-weight: bold;
+    opacity: 1;
+  }
+
+  .menu-style-hybrid .menu-tile-btn.is-active {
+    color: var(--custom-accent, var(--primary-color, #ff9800));
+    border-color: var(--custom-accent, var(--primary-color, #ff9800));
+    background: color-mix(
+      in srgb,
+      var(--custom-accent, var(--primary-color, #ff9800)) 16%,
+      transparent
+    );
+  }
+
+  .menu-style-hybrid .menu-tile-grid,
+  .menu-style-hybrid .menu-custom-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .menu-style-hybrid.menu-compact .menu-tile-grid,
+  .menu-style-hybrid.menu-compact .menu-custom-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .menu-style-hybrid .menu-tile-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 11px 12px;
+    border-radius: var(--button-border-radius, 10px);
+    border: 1px solid var(--yamp-grouped-card-border, var(--yamp-overlay-divider));
+    background: var(--yamp-grouped-card-bg, rgba(255, 255, 255, 0.06));
+    color: var(--yamp-overlay-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background var(--transition-fast, 0.13s),
+      border-color var(--transition-fast, 0.13s),
+      color var(--transition-fast, 0.13s);
+  }
+
+  .menu-style-hybrid.menu-compact .menu-tile-btn {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 4px;
+    padding: 9px 6px;
+  }
+
+  .menu-style-hybrid .menu-tile-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    flex-shrink: 0;
+    --mdc-icon-size: 20px;
+    --ha-icon-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: inherit;
+  }
+
+  .menu-style-hybrid .menu-tile-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+    gap: 2px;
+  }
+
+  .menu-style-hybrid.menu-compact .menu-tile-text {
+    width: 100%;
+    align-items: center;
+  }
+
+  .menu-style-hybrid .menu-tile-label,
+  .menu-style-grid .menu-tile-label {
+    font-size: 0.92em;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .menu-style-hybrid .menu-tile-detail,
+  .menu-style-grid .menu-tile-detail {
+    font-size: 0.76em;
+    color: var(--yamp-overlay-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .menu-style-grid .menu-icon-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .menu-style-grid.menu-compact .menu-icon-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .menu-style-grid .menu-icon-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 74px;
+    padding: 12px 6px;
+    border-radius: var(--button-border-radius, 12px);
+    border: 1px solid var(--yamp-grouped-card-border, var(--yamp-overlay-divider));
+    background: var(--yamp-grouped-card-bg, rgba(255, 255, 255, 0.06));
+    color: var(--yamp-overlay-text);
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    transition:
+      background var(--transition-fast, 0.13s),
+      border-color var(--transition-fast, 0.13s),
+      color var(--transition-fast, 0.13s);
+  }
+
+  .menu-style-grid.menu-compact .menu-icon-tile {
+    min-height: 60px;
+    padding: 8px 4px;
+    gap: 4px;
+  }
+
+  .menu-style-grid .menu-icon-tile-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    --mdc-icon-size: 22px;
+    --ha-icon-size: 22px;
+    width: 22px;
+    height: 22px;
+    color: inherit;
+    flex-shrink: 0;
+  }
+
+  .menu-style-grid .menu-icon-tile .menu-tile-label {
+    font-size: 0.82em;
+  }
+
+  .menu-style-grid .menu-icon-tile .menu-tile-detail {
+    font-size: 0.72em;
+  }
+
+  .menu-style-grid .menu-icon-tile.is-active {
+    color: var(--custom-accent, var(--primary-color, #ff9800));
+    border-color: var(--custom-accent, var(--primary-color, #ff9800));
+    background: color-mix(
+      in srgb,
+      var(--custom-accent, var(--primary-color, #ff9800)) 16%,
+      transparent
+    );
+  }
+
+  .menu-style-hybrid .menu-section,
+  .menu-style-grouped .menu-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .menu-style-hybrid .menu-section-header,
+  .menu-style-grouped .menu-section-header {
+    font-size: 0.74em;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--yamp-overlay-text-secondary);
+    padding: 0 4px;
+  }
+
+  .menu-style-grouped .menu-section-card {
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--button-border-radius, 10px);
+    border: 1px solid var(--yamp-grouped-card-border, var(--yamp-overlay-divider));
+    background: var(--yamp-grouped-card-bg, rgba(255, 255, 255, 0.05));
+    overflow: hidden;
+  }
+
+  .menu-style-grouped .menu-group-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    border: none;
+    border-bottom: 1px solid var(--yamp-grouped-card-border, var(--yamp-overlay-divider));
+    background: transparent;
+    color: var(--yamp-overlay-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      background var(--transition-fast, 0.13s),
+      color var(--transition-fast, 0.13s);
+  }
+
+  .menu-style-grouped .menu-group-row:last-child {
+    border-bottom: none;
+  }
+
+  .menu-style-grouped.menu-compact .menu-group-row {
+    padding: 8px 10px;
+  }
+
+  .menu-style-grouped .menu-group-row-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .menu-style-grouped .menu-group-row-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    flex-shrink: 0;
+    --mdc-icon-size: 20px;
+    --ha-icon-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: inherit;
+  }
+
+  .menu-style-grouped .menu-group-row-label {
+    font-size: 0.95em;
+    font-weight: 450;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .menu-style-grouped .menu-group-row-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    max-width: 45%;
+    flex-shrink: 0;
+  }
+
+  .menu-style-grouped .menu-group-row-detail {
+    font-size: 0.8em;
+    color: var(--yamp-overlay-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .menu-style-grouped .menu-group-row-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    flex-shrink: 0;
+    --mdc-icon-size: 18px;
+    --ha-icon-size: 18px;
+    color: var(--yamp-overlay-text-secondary);
+    opacity: 0.8;
+  }
+
+  .menu-style-grouped .menu-group-row-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    flex-shrink: 0;
+    --mdc-icon-size: 18px;
+    --ha-icon-size: 18px;
+    color: var(--custom-accent, var(--primary-color, #ff9800));
+  }
+
+  .menu-style-grouped .menu-group-row.is-active {
+    color: var(--custom-accent, var(--primary-color, #ff9800));
+  }
+
+  @media (hover: hover) {
+    .menu-style-hybrid .menu-quick-pill:hover {
+      background: var(--custom-accent);
+      color: var(--yamp-chip-selected-text);
+      border-color: transparent;
+      opacity: 1;
+    }
+
+    .menu-style-hybrid .menu-tile-btn:hover,
+    .menu-style-grid .menu-icon-tile:hover {
+      border-color: var(--custom-accent, var(--primary-color, #ff9800));
+      background: var(--yamp-hover-bg, rgba(255, 255, 255, 0.12));
+    }
+
+    .menu-style-grouped .menu-group-row:hover {
+      background: var(--yamp-hover-bg, rgba(255, 255, 255, 0.08));
+      color: var(--custom-accent, var(--primary-color, #ff9800));
+    }
+  }
 `;

@@ -350,6 +350,9 @@ export interface YampCardConfig {
   hold_track_title_for_volume?: boolean;
   always_show_quick_group?: boolean;
   always_collapsed?: "standard" | "mini" | "tiny" | boolean | string;
+  disable_mini_menu?: boolean;
+  menu_style?: "hybrid" | "grid" | "grouped" | "list";
+  menu_quick_bar?: string[];
   hide_menu_player?: boolean;
   hide_active_entity_label?: boolean;
   hide_active_entity_label_on_idle?: boolean;

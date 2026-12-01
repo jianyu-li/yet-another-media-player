@@ -211,6 +211,11 @@ export default {
         "Izaberi kako se kartica prikazuje: Standardno (puna kartica), Mini (kompaktna sažeta kartica) ili Tiny (jednoredna traka).",
       disable_mini_menu:
         "Vrati se na standardne liste umesto korišćenja novog mini menija u režimu Uvek sažeto.",
+      menu_style: "Izaberi kako je organizovan glavni meni sa opcijama.",
+      menu_quick_bar:
+        "Izaberi koje opcije menija ili prilagođene akcije se prikazuju u gornjoj brzoj traci. Ostavi prazno da se sve opcije prikažu kao pločice.",
+      only_available_hybrid_menu:
+        "Dostupno samo kada je Stil menija podešen na 'Brza traka + Pločice'",
       idle_screen: "Izaberi koji ekran da se automatski prikaže kada kartica pređe u mirovanje.",
       hide_controls: "Izaberi dugmad koja će biti sakrivena iz reda kontrola reprodukcije.",
       hide_remote_buttons: "Izaberi dugmad koja će biti sakrivena iz daljinske kontrole.",
@@ -335,6 +340,8 @@ export default {
       hide_reorder_progress_toggle: "Sakrij indikator promene redosleda",
       always_collapsed: "Uvek sažeto",
       disable_mini_menu: "Onemogući mini mrežni meni",
+      menu_style: "Stil menija",
+      menu_quick_bar: "Omiljeno u brzoj traci",
       expand_on_search: "Proširi pri pretrazi",
       script_var: "Promenljiva skripta (yamp_entity)",
       use_ma_template: "Koristi šablon za Music Assistant entitet",
@@ -528,6 +535,12 @@ export default {
       "bottom left": "Dole levo",
       "bottom right": "Dole desno",
     },
+    menu_styles: {
+      hybrid: "Brza traka + Pločice",
+      grid: "Pločice sa ikonicama",
+      grouped: "Kategorizovana lista",
+      list: "Klasična lista",
+    },
   },
   card: {
     sections: {
@@ -571,6 +584,10 @@ export default {
       active: "(Aktivan)",
       set_active_entity: "Postavi kao aktivan entitet",
       active_entity: "Aktivan entitet",
+      section_media: "Mediji",
+      section_device: "Uređaj",
+      section_display: "Prikaz",
+      section_actions: "Akcije",
     },
     remote: {
       title: "Daljinska kontrola",

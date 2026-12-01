@@ -210,6 +210,10 @@ export default {
         "Choose how the card is displayed: Standard (full card), Mini (compact collapsed card), or Tiny (single-row bar).",
       disable_mini_menu:
         "Revert to standard lists instead of using the new mini grid menus in Always Collapsed mode.",
+      menu_style: "Choose how the main options menu is organized.",
+      menu_quick_bar:
+        "Choose which menu options or custom actions appear in the top Quick Bar. Leave empty to show all options as tiles.",
+      only_available_hybrid_menu: "Only available when Menu Style is set to Quick Bar + Tiles",
       idle_screen: "Choose which screen to display automatically when the card becomes idle.",
       hide_controls: "Select buttons to hide from the persistent playback controls row.",
       hide_remote_buttons: "Select buttons to hide from the Remote Control overlay.",
@@ -335,6 +339,8 @@ export default {
       hide_reorder_progress_toggle: "Hide Re-ordering Progress",
       always_collapsed: "Always Collapsed",
       disable_mini_menu: "Disable mini grid menus",
+      menu_style: "Menu Style",
+      menu_quick_bar: "Quick Bar Favorites",
       expand_on_search: "Expand on Search",
       script_var: "Script Variable (yamp_entity)",
       use_ma_template: "Use template for Music Assistant Entity",
@@ -528,6 +534,12 @@ export default {
       "bottom left": "Bottom Left",
       "bottom right": "Bottom Right",
     },
+    menu_styles: {
+      hybrid: "Quick Bar + Tiles",
+      grid: "Icon Tiles",
+      grouped: "Categorized List",
+      list: "Classic List",
+    },
   },
   card: {
     sections: {
@@ -571,6 +583,10 @@ export default {
       active: "(Active)",
       set_active_entity: "Set as active entity",
       active_entity: "Active entity",
+      section_media: "Media",
+      section_device: "Device",
+      section_display: "Display",
+      section_actions: "Actions",
     },
     remote: {
       title: "Remote Control",

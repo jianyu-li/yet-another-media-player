@@ -221,6 +221,11 @@ export default {
         "Kies hoe de kaart wordt weergegeven: Standaard (volledige kaart), Mini (compacte ingeklapte kaart) of Tiny (enkele rij).",
       disable_mini_menu:
         "Keer terug naar standaardlijsten in plaats van de nieuwe mini rastermenu's te gebruiken in de modus 'Altijd ingeklapt'.",
+      menu_style: "Kies hoe het hoofdoptiemenu is georganiseerd.",
+      menu_quick_bar:
+        "Kies welke menu-opties of aangepaste acties in de bovenste snelbalk verschijnen. Laat leeg om alle opties als tegels weer te geven.",
+      only_available_hybrid_menu:
+        "Alleen beschikbaar wanneer Menustijl is ingesteld op 'Snelbalk + Tegels'",
       idle_screen:
         "Kies welk scherm automatisch wordt weergegeven wanneer de kaart inactief wordt.",
       hide_controls:
@@ -355,6 +360,8 @@ export default {
       hide_reorder_progress_toggle: "Wachtrijsortering Verbergen",
       always_collapsed: "Altijd Ingeklapt",
       disable_mini_menu: "Mini rastermenu's uitschakelen",
+      menu_style: "Menustijl",
+      menu_quick_bar: "Snelbalk-favorieten",
       expand_on_search: "Uitklappen bij Zoeken",
       script_var: "Script Variabele (yamp_entity)",
       use_ma_template: "Sjabloon gebruiken voor Music Assistant Entiteit",
@@ -548,6 +555,12 @@ export default {
       "bottom left": "Onder links",
       "bottom right": "Onder rechts",
     },
+    menu_styles: {
+      hybrid: "Snelbalk + Tegels",
+      grid: "Pictogramtegels",
+      grouped: "Gecategoriseerde lijst",
+      list: "Klassieke lijst",
+    },
   },
   card: {
     sections: {
@@ -591,6 +604,10 @@ export default {
       active: "(Actief)",
       set_active_entity: "Instellen als actieve entiteit",
       active_entity: "Actieve entiteit",
+      section_media: "Media",
+      section_device: "Apparaat",
+      section_display: "Weergave",
+      section_actions: "Acties",
     },
     remote: {
       title: "Afstandsbediening",
