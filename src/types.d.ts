@@ -428,6 +428,8 @@ export interface LyricsLine {
 }
 
 export function normalizeCollapsedMode(value?: any): "standard" | "mini" | "tiny";
+export function normalizeMenuStyle(value?: any): "hybrid" | "grid" | "grouped" | "list";
+export function normalizeMenuQuickBar(value?: any): string[];
 export function getEntityName(
   hass?: HomeAssistant | null,
   stateOrEntityId?: HassEntity | string | null

@@ -337,7 +337,7 @@ export function normalizeMenuStyle(value) {
   return "hybrid";
 }
 
-const MENU_QUICK_BAR_ALIAS_MAP = Object.freeze({
+export const CANONICAL_MENU_OPTION_MAP = Object.freeze({
   more_info: "more_info",
   "more-info": "more_info",
   "more info": "more_info",
@@ -348,6 +348,8 @@ const MENU_QUICK_BAR_ALIAS_MAP = Object.freeze({
   "sound-mode": "sound_mode",
   "sound mode": "sound_mode",
   soundmode: "sound_mode",
+  transfer_queue: "transfer_queue",
+  queue: "transfer_queue",
   group_players: "group_players",
   players: "group_players",
   group: "group_players",
@@ -400,7 +402,7 @@ export function normalizeMenuQuickBar(value) {
   /** @type {string[]} */
   const result = [];
   for (const item of rawItems) {
-    const canonical = MENU_QUICK_BAR_ALIAS_MAP[item.toLowerCase()] || item;
+    const canonical = CANONICAL_MENU_OPTION_MAP[item.toLowerCase()] || item;
     const dedupeKey = canonical.toLowerCase();
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);

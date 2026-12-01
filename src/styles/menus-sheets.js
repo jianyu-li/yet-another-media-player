@@ -1793,6 +1793,7 @@ export const menusSheetsStyles = css`
   }
 
   .menu-style-hybrid .menu-quick-pill-label {
+    color: inherit;
     line-height: 1.2;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1806,6 +1807,10 @@ export const menusSheetsStyles = css`
     border-color: transparent;
     font-weight: bold;
     opacity: 1;
+  }
+
+  .menu-style-hybrid .menu-quick-pill.is-active * {
+    color: var(--yamp-chip-selected-text);
   }
 
   .menu-style-hybrid .menu-tile-btn.is-active {
@@ -1886,6 +1891,7 @@ export const menusSheetsStyles = css`
 
   .menu-style-hybrid .menu-tile-label,
   .menu-style-grid .menu-tile-label {
+    color: inherit;
     font-size: 0.92em;
     font-weight: 500;
     overflow: hidden;
@@ -2052,6 +2058,7 @@ export const menusSheetsStyles = css`
   }
 
   .menu-style-grouped .menu-group-row-label {
+    color: inherit;
     font-size: 0.95em;
     font-weight: 450;
     overflow: hidden;
@@ -2111,6 +2118,10 @@ export const menusSheetsStyles = css`
       color: var(--yamp-chip-selected-text);
       border-color: transparent;
       opacity: 1;
+    }
+
+    .menu-style-hybrid .menu-quick-pill:hover * {
+      color: var(--yamp-chip-selected-text);
     }
 
     .menu-style-hybrid .menu-tile-btn:hover,

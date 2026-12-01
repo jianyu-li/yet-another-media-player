@@ -1,7 +1,12 @@
 import { html } from "lit";
 import { localize } from "../../localize/localize.js";
-import { DEFAULT_BACKGROUND_FADE, normalizeCollapsedMode } from "../../constants.js";
-import { DEFAULT_MENU_QUICK_BAR, normalizeMenuQuickBar } from "../../config-schema.js";
+import {
+  DEFAULT_BACKGROUND_FADE,
+  DEFAULT_MENU_QUICK_BAR,
+  normalizeCollapsedMode,
+  normalizeMenuQuickBar,
+} from "../../constants.js";
+import { getActionPlacement } from "../../yamp-utils.js";
 import {
   VOLUME_MODE_SELECTOR,
   VOLUME_STEP_SELECTOR,
@@ -990,8 +995,18 @@ export function renderVisualTab() {
         const configuredActions = Array.isArray(this._config?.actions) ? this._config.actions : [];
         const seenCustomValues = new Set();
         const customActionOptions = [];
-        for (const a of configuredActions) {
-          if (!a || !(a.placement === "menu" || a.in_menu === true || a.id || a.name || a.label)) {
+        for (let i = 0; i < configuredActions.length; i++) {
+          const a = configuredActions[i];
+          if (!a || a.action === "sync_selected_entity" || a.action === "select_entity") {
+            continue;
+          }
+          const placement = getActionPlacement(a, i);
+          const isTemplatedPlacement =
+            typeof placement === "string" &&
+            (placement.includes("{{") ||
+              placement.includes("{%") ||
+              placement.trim().startsWith("[[["));
+          if (placement !== "menu" && !isTemplatedPlacement) {
             continue;
           }
           const val = a.id || a.name || a.label || a.service || "custom_action";
@@ -1036,11 +1051,18 @@ export function renderVisualTab() {
               }}
               .value=${existingQuickBar}
               label="${localize("editor.labels.menu_quick_bar")}"
-              @value-changed=${(e) =>
-                this._updateConfig(
-                  "menu_quick_bar",
+              @value-changed=${(e) => {
+                const next = normalizeMenuQuickBar(
                   Array.isArray(e.detail.value) ? e.detail.value : []
-                )}
+                );
+                if (
+                  next.length === existingQuickBar.length &&
+                  next.every((val, idx) => val === existingQuickBar[idx])
+                ) {
+                  return;
+                }
+                this._updateConfig("menu_quick_bar", next);
+              }}
             ></ha-selector>
           </div>
           <div class="form-row" style="${isHybridMenu ? "" : "opacity: 0.5;"}">
