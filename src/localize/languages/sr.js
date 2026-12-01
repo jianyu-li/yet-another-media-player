@@ -99,6 +99,7 @@ export default {
     },
     placeholders: {
       search: "Претражи музику...",
+      announcement_preset: "Додај брзу поруку за обавештење...",
     },
     sections: {
       artwork: {
@@ -141,6 +142,10 @@ export default {
         lyrics: {
           title: "Текст песме",
           description: "Конфигуриши како се текст песме приказује и када се појављује.",
+        },
+        announcements: {
+          title: "Обавештења",
+          description: "Подесите говорна TTS обавештења и опциону дугмад за брзе поруке.",
         },
       },
       look_and_feel: {
@@ -288,6 +293,9 @@ export default {
         "Притисните и држите назив нумере да бисте отворили индикатор јачине звука и прилагодили јачину звука.",
       font_color_helper:
         "Прилагоди боје текста и икона. Прихвата hex, CSS називе, rgba или шаблоне (подразумевано: боја теме).",
+      tts_entity:
+        "TTS ентитет који се користи за говорна обавештења (остави празно за аутоматско откривање).",
+      announcement_presets: "Брзе поруке једним додиром приказане на екрану за обавештења.",
     },
     titles: {
       edit_entity: "Уреди ентитет",
@@ -413,6 +421,9 @@ export default {
       details_alignment: "Поравнање детаља",
       lyrics_background_fade: "Затамњење позадине текста песме (%)",
       background_fade: "Преливање позадине (%)",
+      tts_entity: "TTS ентитет",
+      announcement_presets: "Брзе поруке обавештења",
+      add_preset: "Додај брзу поруку",
     },
     action_types: {
       menu: "Отвори ставку из менија картице",
@@ -542,6 +553,7 @@ export default {
       search: "Претрага",
       source: "Извор",
       sound_mode: "Режим звука",
+      announce: "Обавести",
       remote_controls: "Даљинска контрола",
       show_lyrics: "Текст песме",
       hide_lyrics: "Сакриј текст песме",
@@ -571,6 +583,20 @@ export default {
       menu: "Мени",
       home: "Почетна",
       power: "Напајање",
+    },
+    announce: {
+      title: "Обавести",
+      placeholder: "Унесите обавештење...",
+      message_label: "Порука обавештења",
+      send: "Пошаљи обавештење",
+      sending: "Слање...",
+      sent: "Обавештење послато",
+      error: "Слање обавештења није успело",
+      targets: "Звучници",
+      all_speakers: "Сви звучници",
+      presets: "Брзе поруке",
+      no_tts_entity:
+        "Није пронађен ниједан TTS ентитет. Подесите га у картици Понашање или додајте TTS интеграцију у Home Assistant.",
     },
     grouping: {
       title: "Плејери",

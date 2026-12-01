@@ -17,20 +17,21 @@ export function isKioskSatellite() {
 }
 
 /**
- * Return media player entity IDs without enumerating hass.states if entitiesRegistry is provided.
+ * Return entity IDs for a domain prefix without enumerating hass.states if entitiesRegistry is provided.
  * Keeps Kiosk Satellite's 'Filter dashboard updates' optimization active.
  * @param {Record<string, any>|null|undefined} states - hass.states object
+ * @param {string} domainPrefix - Entity domain prefix including dot (e.g. "media_player.", "tts.")
  * @param {Record<string, any>|null} [entitiesRegistry=null] - hass.entities registry
- * @returns {string[]} Array of media_player entity IDs
+ * @returns {string[]} Array of matching entity IDs
  */
-export function getMediaPlayerEntityIds(states, entitiesRegistry = null) {
+export function getDomainEntityIds(states, domainPrefix, entitiesRegistry = null) {
   if (entitiesRegistry && typeof entitiesRegistry === "object") {
     const registryKeys = Object.keys(entitiesRegistry);
     if (registryKeys.length > 0) {
       const ids = [];
       for (let i = 0; i < registryKeys.length; i++) {
         const id = registryKeys[i];
-        if (id.startsWith("media_player.") && !entitiesRegistry[id]?.disabled_by) {
+        if (id.startsWith(domainPrefix) && !entitiesRegistry[id]?.disabled_by) {
           ids.push(id);
         }
       }
@@ -39,10 +40,32 @@ export function getMediaPlayerEntityIds(states, entitiesRegistry = null) {
   }
 
   if (states && typeof states === "object") {
-    return Object.keys(states).filter((id) => id.startsWith("media_player."));
+    return Object.keys(states).filter((id) => id.startsWith(domainPrefix));
   }
 
   return [];
+}
+
+/**
+ * Return media player entity IDs without enumerating hass.states if entitiesRegistry is provided.
+ * Keeps Kiosk Satellite's 'Filter dashboard updates' optimization active.
+ * @param {Record<string, any>|null|undefined} states - hass.states object
+ * @param {Record<string, any>|null} [entitiesRegistry=null] - hass.entities registry
+ * @returns {string[]} Array of media_player entity IDs
+ */
+export function getMediaPlayerEntityIds(states, entitiesRegistry = null) {
+  return getDomainEntityIds(states, "media_player.", entitiesRegistry);
+}
+
+/**
+ * Return TTS entity IDs without enumerating hass.states if entitiesRegistry is provided.
+ * Keeps Kiosk Satellite's 'Filter dashboard updates' optimization active.
+ * @param {Record<string, any>|null|undefined} states - hass.states object
+ * @param {Record<string, any>|null} [entitiesRegistry=null] - hass.entities registry
+ * @returns {string[]} Array of tts entity IDs
+ */
+export function getTtsEntityIds(states, entitiesRegistry = null) {
+  return getDomainEntityIds(states, "tts.", entitiesRegistry);
 }
 
 /**
@@ -352,6 +375,7 @@ export function evaluateJsTemplate(templateStr, hass, context = {}, compiledCach
         "is_group_players",
         "is_source",
         "is_sound_mode",
+        "is_announce",
         "is_lyrics",
         "is_options",
         "is_transfer_queue",
@@ -384,6 +408,7 @@ export function evaluateJsTemplate(templateStr, hass, context = {}, compiledCach
       context?.is_group_players ?? context?.is_grouping,
       context?.is_source,
       context?.is_sound_mode,
+      context?.is_announce,
       context?.is_lyrics,
       context?.is_options,
       context?.is_transfer_queue ?? context?.is_grouping,
@@ -1879,4 +1904,22 @@ export function resolveSoundModeSource(hass, mainEntityId, volumeEntityId) {
     soundModeList: [],
     currentSoundMode: null,
   };
+}
+
+/**
+ * Resolves the TTS entity ID to use for announcements, honoring any configured override
+ * or falling back to an available HA `tts.*` entity.
+ *
+ * @param {import("./types.d.ts").HomeAssistant|null|undefined} hass
+ * @param {string} [configuredTtsEntity=""]
+ * @returns {string|null}
+ */
+export function resolveTtsEntity(hass, configuredTtsEntity = "") {
+  if (typeof configuredTtsEntity === "string" && configuredTtsEntity.trim() !== "") {
+    return configuredTtsEntity.trim();
+  }
+  const ids = getTtsEntityIds(hass?.states, hass?.entities);
+  if (ids.length === 0) return null;
+  const availableId = ids.find((id) => hass?.states?.[id]?.state !== "unavailable");
+  return availableId || ids[0];
 }

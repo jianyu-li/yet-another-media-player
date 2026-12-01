@@ -217,6 +217,8 @@ export const CARD_CONFIG_DEFAULTS = Object.freeze({
   auto_add_playing_entities: false,
   auto_add_exclude: [],
   lrclib_url: "",
+  tts_entity: "",
+  announcement_presets: [],
 });
 
 /**
@@ -401,6 +403,19 @@ export function normalizeCardConfig(rawConfig = {}) {
     normalized.lrclib_url = normalized.lrclib_url.trim();
   } else {
     normalized.lrclib_url = "";
+  }
+  if (typeof normalized.tts_entity === "string") {
+    normalized.tts_entity = normalized.tts_entity.trim();
+  } else {
+    normalized.tts_entity = "";
+  }
+  if (Array.isArray(normalized.announcement_presets)) {
+    normalized.announcement_presets = normalized.announcement_presets
+      .filter((item) => typeof item === "string")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  } else {
+    normalized.announcement_presets = [];
   }
   return normalized;
 }

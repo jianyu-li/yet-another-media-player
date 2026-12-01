@@ -363,6 +363,7 @@ export function renderEntityEditor(entity, idx = this._entityEditorIndex, isSear
               value: "remote_controls",
               label: localize("card.menu.remote_controls") || "Remote",
             },
+            { value: "announce", label: localize("card.menu.announce") || "Announce" },
             { value: "lyrics", label: localize("card.sections.lyrics") || "Lyrics" },
             {
               value: "full_screen",
@@ -423,7 +424,7 @@ export function renderEntityEditor(entity, idx = this._entityEditorIndex, isSear
           return html`
             <div
               class="form-row"
-              data-search-keys="hidden_menu_options hide_menu_options more_info search source sound_mode transfer_queue group_players players remote_controls lyrics full_screen menu options"
+              data-search-keys="hidden_menu_options hide_menu_options more_info search source sound_mode transfer_queue group_players players remote_controls announce announcement lyrics full_screen menu options"
             >
               <ha-selector
                 .hass=${this.hass}

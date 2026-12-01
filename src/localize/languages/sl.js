@@ -100,6 +100,7 @@ export default {
     },
     placeholders: {
       search: "Išči glasbo...",
+      announcement_preset: "Dodaj hitro prednastavitev obvestila...",
     },
     sections: {
       artwork: {
@@ -144,6 +145,11 @@ export default {
         lyrics: {
           title: "Besedila",
           description: "Konfigurirajte, kako so besedila prikazana in kdaj se pojavijo.",
+        },
+        announcements: {
+          title: "Obvestila",
+          description:
+            "Konfigurirajte govorjena TTS obvestila in izbirne gumbe za hitra sporočila.",
         },
       },
       look_and_feel: {
@@ -278,6 +284,9 @@ export default {
         "Prilagodite barve besedila in ikon. Sprejema šestnajstiško, imena CSS, rgba ali predloge (privzeto: barva teme).",
       queue_controls_style:
         "Izberite, ali želite prikazati ročaj za vlečenje ali posamezne gumbe za premikanje elementov čakalne vrste.",
+      tts_entity:
+        "Entiteta pretvorbe besedila v govor za obvestila (pustite prazno za samodejno zaznavanje).",
+      announcement_presets: "Hitra sporočila z enim dotikom, prikazana v oknu za obvestila.",
     },
     titles: {
       edit_entity: "Uredi entiteto",
@@ -403,6 +412,9 @@ export default {
       lyrics_background_fade: "Prelivanje ozadja besedila (%)",
       background_fade: "Prelivanje ozadja (%)",
       queue_controls_style: "Slog kontrol čakalne vrste",
+      tts_entity: "TTS entiteta",
+      announcement_presets: "Hitra obvestila",
+      add_preset: "Dodaj prednastavitev",
     },
     action_types: {
       menu: "Odpri element menija kartice",
@@ -533,6 +545,7 @@ export default {
       search: "Išči",
       source: "Vir",
       sound_mode: "Način zvoka",
+      announce: "Obvesti",
       remote_controls: "Daljinski upravljalnik",
       show_lyrics: "Besedilo",
       hide_lyrics: "Skrij besedilo",
@@ -562,6 +575,20 @@ export default {
       menu: "Meni",
       home: "Domov",
       power: "Vklop/Izklop",
+    },
+    announce: {
+      title: "Obvesti",
+      placeholder: "Vnesite obvestilo...",
+      message_label: "Sporočilo obvestila",
+      send: "Pošlji obvestilo",
+      sending: "Pošiljanje...",
+      sent: "Obvestilo poslano",
+      error: "Pošiljanje obvestila ni uspelo",
+      targets: "Zvočniki",
+      all_speakers: "Vsi zvočniki",
+      presets: "Hitra sporočila",
+      no_tts_entity:
+        "Entiteta TTS ni bila najdena. Konfigurirajte jo na zavihku Vedenje ali dodajte integracijo TTS v Home Assistant.",
     },
     grouping: {
       title: "Predvajalniki",

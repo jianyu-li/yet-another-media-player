@@ -364,6 +364,8 @@ export interface YampCardConfig {
   auto_add_playing_entities?: boolean;
   auto_add_exclude?: string[];
   lrclib_url?: string;
+  tts_entity?: string;
+  announcement_presets?: string[];
   [key: string]: any;
 }
 
@@ -380,6 +382,7 @@ export interface TemplateContext {
   is_group_players?: boolean;
   is_source?: boolean;
   is_sound_mode?: boolean;
+  is_announce?: boolean;
   is_lyrics?: boolean;
   is_options?: boolean;
   is_transfer_queue?: boolean;
@@ -1106,6 +1109,19 @@ export interface YetAnotherMediaPlayerCard {
   _closeSoundModeList?: () => void;
   _selectSoundMode?: (mode: string) => void;
   _renderSoundModeSheet?: (soundModeList: string[], currentSoundMode: string | null) => any;
+  _showAnnounceSheet?: boolean;
+  _announceMessage?: string;
+  _announceTargets?: string[];
+  _announceStatus?: "idle" | "sending" | "sent" | "error";
+  _announceError?: string | null;
+  _announceStatusTimeout?: any;
+  _getTtsEntity?: () => string | null;
+  _openAnnounceSheet?: () => void;
+  _closeAnnounceSheet?: () => void;
+  _toggleAnnounceTarget?: (entityId: string) => void;
+  _toggleAllAnnounceTargets?: () => void;
+  _sendAnnouncement?: (message?: string) => Promise<void>;
+  _renderAnnounceSheet?: () => any;
   _renderSourceListSheet?: (
     sourceList: string[],
     sourceLetters: string[],

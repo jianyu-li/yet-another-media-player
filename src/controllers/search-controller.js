@@ -858,6 +858,7 @@ export class SearchController {
 
   showSearchSheetInOptions(mode = "default") {
     this.host._showSearchInSheet = true;
+    this.host._showAnnounceSheet = false;
     this.host._searchHeadersRetracted = false;
     this.host._searchHeaderOffset = 0;
     this.host._searchHeaderNaturalHeight = 0;

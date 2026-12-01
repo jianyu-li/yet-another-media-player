@@ -99,6 +99,7 @@ export default {
     },
     placeholders: {
       search: "Zoek muziek...",
+      announcement_preset: "Snelle aankondiging toevoegen...",
     },
     sections: {
       artwork: {
@@ -145,6 +146,11 @@ export default {
         lyrics: {
           title: "Songteksten",
           description: "Configureer hoe songteksten worden weergegeven en wanneer ze verschijnen.",
+        },
+        announcements: {
+          title: "Aankondigingen",
+          description:
+            "Configureer gesproken TTS-aankondigingen en optionele knoppen voor snelle berichten.",
         },
       },
       look_and_feel: {
@@ -306,6 +312,10 @@ export default {
         "Pas tekst- en pictogramkleuren aan. Accepteert hex, CSS-namen, rgba of sjablonen (standaard: themakleur).",
       queue_controls_style:
         "Kies of u een sleephandgreep of individuele bewegingsknoppen wilt weergeven voor wachtrij-items.",
+      tts_entity:
+        "Tekst-naar-spraak-entiteit die wordt gebruikt voor aankondigingen (laat leeg voor automatische detectie).",
+      announcement_presets:
+        "Snelle berichten met één tik die in het Aankondigingenscherm worden weergegeven.",
     },
     titles: {
       edit_entity: "Entiteit Bewerken",
@@ -431,6 +441,9 @@ export default {
       lyrics_background_fade: "Songtekst achtergrondvervaging (%)",
       background_fade: "Achtergrondvervaging (%)",
       queue_controls_style: "Wachtrijbesturingsstijl",
+      tts_entity: "TTS-entiteit",
+      announcement_presets: "Snelle aankondigingen",
+      add_preset: "Voorinstelling toevoegen",
     },
     action_types: {
       menu: "Open een kaartmenu-item",
@@ -560,6 +573,7 @@ export default {
       search: "Zoeken",
       source: "Bron",
       sound_mode: "Geluidsmodus",
+      announce: "Aankondigen",
       remote_controls: "Afstandsbediening",
       show_lyrics: "Songtekst",
       hide_lyrics: "Songtekst verbergen",
@@ -589,6 +603,20 @@ export default {
       menu: "Menu",
       home: "Startscherm",
       power: "AAN/UIT",
+    },
+    announce: {
+      title: "Aankondigen",
+      placeholder: "Typ een aankondiging...",
+      message_label: "Aankondigingsbericht",
+      send: "Aankondiging verzenden",
+      sending: "Verzenden...",
+      sent: "Aankondiging verzonden",
+      error: "Verzenden van aankondiging mislukt",
+      targets: "Luidsprekers",
+      all_speakers: "Alle luidsprekers",
+      presets: "Snelle berichten",
+      no_tts_entity:
+        "Geen TTS-entiteit gevonden. Configureer er een op het tabblad Gedrag of voeg een TTS-integratie toe in Home Assistant.",
     },
     grouping: {
       title: "Spelers",

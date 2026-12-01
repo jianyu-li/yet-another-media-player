@@ -400,6 +400,7 @@ describe("IdleController & Pure Idle Helpers", () => {
         _showGrouping: true,
         _showSourceList: true,
         _showSoundModeList: true,
+        _showAnnounceSheet: true,
         _showTransferQueue: true,
         _showResolvedEntities: true,
       });
@@ -412,6 +413,7 @@ describe("IdleController & Pure Idle Helpers", () => {
       assert.strictEqual(mockHost._showGrouping, false);
       assert.strictEqual(mockHost._showSourceList, false);
       assert.strictEqual(mockHost._showSoundModeList, false);
+      assert.strictEqual(mockHost._showAnnounceSheet, false);
       assert.strictEqual(mockHost._showTransferQueue, false);
       assert.strictEqual(mockHost._showResolvedEntities, false);
       assert.strictEqual(mockHost._showSearchSheetInOptions.mock.calls.length, 1);

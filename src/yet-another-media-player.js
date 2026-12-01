@@ -21,6 +21,7 @@ import "./yamp-editor.js";
 
 import { renderSourceListSheet } from "./sheets/source-selector-sheet.js";
 import { renderSoundModeSheet } from "./sheets/sound-mode-sheet.js";
+import { renderAnnounceSheet } from "./sheets/announce-sheet.js";
 import { renderRemoteControlSheet } from "./sheets/remote-control-sheet.js";
 import {
   renderGroupingSheet,
@@ -54,6 +55,7 @@ import {
   setRepeat,
   selectSource,
   selectSoundMode,
+  sendTtsAnnouncement,
   togglePower,
   setVolume,
   setMute,
@@ -85,6 +87,7 @@ import {
   resolveRemoteCommand,
   isPodcastOrAudiobook,
   resolveSoundModeSource,
+  resolveTtsEntity,
 } from "./yamp-utils.js";
 import { localize, setHassLanguage } from "./localize/localize.js";
 
@@ -639,6 +642,11 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     _pinnedIndex: { state: true },
     _showSourceList: { state: true },
     _showSoundModeList: { state: true },
+    _showAnnounceSheet: { state: true },
+    _announceMessage: { state: true },
+    _announceTargets: { state: true },
+    _announceStatus: { state: true },
+    _announceError: { state: true },
     _holdToPin: { state: true },
     _showQueueSuccessMessage: { state: true },
     _searchActiveOptionsItem: { state: true },
@@ -756,6 +764,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
             this._showRemoteControl ||
             this._showSourceList ||
             this._showSoundModeList ||
+            this._showAnnounceSheet ||
             this._lyricsActive
           )
     ) {
@@ -1213,6 +1222,17 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._showSourceList = false;
     // Overlay state for sound mode list sheet
     this._showSoundModeList = false;
+    // Overlay state for announcement sheet
+    this._showAnnounceSheet = false;
+    this._announceMessage = "";
+    /** @type {string[]} */
+    this._announceTargets = [];
+    /** @type {"idle" | "sending" | "sent" | "error"} */
+    this._announceStatus = "idle";
+    /** @type {string | null} */
+    this._announceError = null;
+    this._announceStatusTimeout = null;
+    this._announceRequestToken = 0;
     // Queue state & controller
     /** @type {QueueController} */
     this._queueController = new QueueController(this);
@@ -2970,6 +2990,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       is_group_players: this._showGrouping,
       is_source: this._showSourceList || this._showSourceMenu,
       is_sound_mode: !!this._showSoundModeList,
+      is_announce: !!this._showAnnounceSheet,
       is_lyrics: this._lyricsActive,
       is_options: this._showEntityOptions,
       is_transfer_queue: this._showGrouping || this._showTransferQueue,
@@ -4462,6 +4483,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._showGrouping ||
       this._showSourceList ||
       this._showSoundModeList ||
+      this._showAnnounceSheet ||
       this._showTransferQueue ||
       this._showResolvedEntities ||
       this._showSearchInSheet ||
@@ -5513,8 +5535,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         // this._attachSearchSwipe(); // Disabled on mobile due to false positives
       }, focusDelay);
     }
-    // When the source-list or sound-mode sheet opens, make sure the overlay scrolls to the top
-    if (this._showSourceList || this._showSoundModeList) {
+    // When the source-list, sound-mode, or announce sheet opens, make sure the overlay scrolls to the top
+    if (this._showSourceList || this._showSoundModeList || this._showAnnounceSheet) {
       setTimeout(() => {
         const overlayEl = this.renderRoot.querySelector('.entity-options-overlay');
         if (overlayEl) overlayEl.scrollTop = 0;
@@ -5586,6 +5608,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (this._showSearchInSheet) this._showSearchInSheet = false;
     if (this._showSourceList) this._showSourceList = false;
     if (this._showSoundModeList) this._showSoundModeList = false;
+    if (this._showAnnounceSheet) this._showAnnounceSheet = false;
     if (this._showTransferQueue) this._showTransferQueue = false;
     if (this._showResolvedEntities) this._showResolvedEntities = false;
     if (this._showSourceMenu) this._showSourceMenu = false;
@@ -5786,6 +5809,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           this._showEntityOptions = true;
           this._showSourceList = true;
           this._showSoundModeList = false;
+          this._showAnnounceSheet = false;
           this._showGrouping = false;
           this.requestUpdate();
           break;
@@ -5794,13 +5818,19 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           this._showEntityOptions = true;
           this._showSoundModeList = true;
           this._showSourceList = false;
+          this._showAnnounceSheet = false;
           this._showGrouping = false;
           this.requestUpdate();
+          break;
+        case "announce":
+        case "announcement":
+          this._openAnnounceSheet();
           break;
         case "main-menu":
           this._showGrouping = false;
           this._showSourceList = false;
           this._showSoundModeList = false;
+          this._showAnnounceSheet = false;
           this._showSearchInSheet = false;
           this._showResolvedEntities = false;
           this._showTransferQueue = false;
@@ -8482,6 +8512,10 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     return renderSoundModeSheet.call(this, soundModeList, currentSoundMode);
   }
 
+  _renderAnnounceSheet() {
+    return renderAnnounceSheet.call(this);
+  }
+
   _updateIdleState(changedProps) {
     this._ensureIdleController().updateIdleState(changedProps);
   }
@@ -8876,6 +8910,11 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       clearTimeout(this._justSelectedGroupingTimeout);
       this._justSelectedGroupingTimeout = null;
     }
+    if (this._announceStatusTimeout) {
+      clearTimeout(this._announceStatusTimeout);
+      this._announceStatusTimeout = null;
+    }
+    this._announceRequestToken = (this._announceRequestToken || 0) + 1;
     if (this._dragClickCaptureTimeout) {
       clearTimeout(this._dragClickCaptureTimeout);
       this._dragClickCaptureTimeout = null;
@@ -9139,6 +9178,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._showGrouping = false;
       this._showSourceList = false;
       this._showSoundModeList = false;
+      this._showAnnounceSheet = false;
       this._showResolvedEntities = false;
       this._showTransferQueue = false;
       this._transferQueuePendingTarget = null;
@@ -9153,6 +9193,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (this._cardType === "group_players") {
       this._showSourceList = false;
       this._showSoundModeList = false;
+      this._showAnnounceSheet = false;
       this._showSearchInSheet = false;
       this._showResolvedEntities = false;
       this._showTransferQueue = false;
@@ -9169,11 +9210,17 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       clearTimeout(this._transferQueueAutoCloseTimer);
       this._transferQueueAutoCloseTimer = null;
     }
+    if (this._announceStatusTimeout) {
+      clearTimeout(this._announceStatusTimeout);
+      this._announceStatusTimeout = null;
+    }
+    this._announceRequestToken = (this._announceRequestToken || 0) + 1;
     setTimeout(() => {
       this._showEntityOptions = false;
       this._showGrouping = false;
       this._showSourceList = false;
       this._showSoundModeList = false;
+      this._showAnnounceSheet = false;
       this._showSearchInSheet = false;
       this._showResolvedEntities = false;
       this._showTransferQueue = false;
@@ -9199,6 +9246,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._showGrouping = false;
       this._showSourceList = false;
       this._showSoundModeList = false;
+      this._showAnnounceSheet = false;
       this._showTransferQueue = false;
       this._transferQueuePendingTarget = null;
       this._transferQueueStatus = null;
@@ -9209,6 +9257,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (this._cardType === "group_players") {
       this._showSourceList = false;
       this._showSoundModeList = false;
+      this._showAnnounceSheet = false;
       this._showSearchInSheet = false;
       this._showTransferQueue = false;
       this._transferQueuePendingTarget = null;
@@ -9225,6 +9274,11 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       clearTimeout(this._transferQueueAutoCloseTimer);
       this._transferQueueAutoCloseTimer = null;
     }
+    if (this._announceStatusTimeout) {
+      clearTimeout(this._announceStatusTimeout);
+      this._announceStatusTimeout = null;
+    }
+    this._announceRequestToken = (this._announceRequestToken || 0) + 1;
 
     // Wait for animation to complete before hiding
     setTimeout(() => {
@@ -9250,6 +9304,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         this._showGrouping = false;
         this._showSourceList = false;
         this._showSoundModeList = false;
+        this._showAnnounceSheet = false;
         this._showSearchInSheet = false;
         this._showResolvedEntities = false;
         if (this._cardType !== "remote_control") {
@@ -9304,6 +9359,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   _openGrouping() {
     this._showEntityOptions = true;  // ensure the overlay is visible
     this._showGrouping = true;       // show grouping sheet immediately
+    this._showAnnounceSheet = false;
     // Remember the actual group master for the current selection
     const currentId = this.currentEntityId;
     let masterId = currentId;
@@ -9455,6 +9511,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._showGrouping = false;
     this._showSourceList = false;
     this._showSoundModeList = false;
+    this._showAnnounceSheet = false;
     this._showTransferQueue = false;
     this._showSearchInSheet = false;
     this._showResolvedEntities = false;
@@ -9562,6 +9619,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._showEntityOptions = true;
     this._showSourceList = true;
     this._showSoundModeList = false;
+    this._showAnnounceSheet = false;
     this._showGrouping = false;
     this.requestUpdate();
   }
@@ -9581,6 +9639,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._showEntityOptions = true;
     this._showSoundModeList = true;
     this._showSourceList = false;
+    this._showAnnounceSheet = false;
     this._showGrouping = false;
     this.requestUpdate();
   }
@@ -9595,6 +9654,111 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (!targetEntity || !mode) return;
     selectSoundMode(this.hass, targetEntity, mode);
     this._closeEntityOptions();
+  }
+
+  // Announcement Sheet Helper Methods
+  _getTtsEntity() {
+    return resolveTtsEntity(this.hass, this.config?.tts_entity);
+  }
+
+  _openAnnounceSheet() {
+    if (this._announceStatusTimeout) {
+      clearTimeout(this._announceStatusTimeout);
+      this._announceStatusTimeout = null;
+    }
+    this._announceRequestToken = (this._announceRequestToken || 0) + 1;
+    this._showEntityOptions = true;
+    this._showAnnounceSheet = true;
+    this._showGrouping = false;
+    this._showSourceList = false;
+    this._showSoundModeList = false;
+    this._showSearchInSheet = false;
+    this._showResolvedEntities = false;
+    this._showTransferQueue = false;
+    this._showRemoteControl = false;
+    this._announceMessage = "";
+    this._announceStatus = "idle";
+    this._announceError = null;
+    const defaultTarget = this.currentEntityId || this.entityIds?.[0];
+    this._announceTargets = defaultTarget ? [defaultTarget] : [];
+    this.requestUpdate();
+  }
+
+  _closeAnnounceSheet() {
+    if (this._announceStatusTimeout) {
+      clearTimeout(this._announceStatusTimeout);
+      this._announceStatusTimeout = null;
+    }
+    this._announceRequestToken = (this._announceRequestToken || 0) + 1;
+    this._showAnnounceSheet = false;
+    this._announceStatus = "idle";
+    this._announceError = null;
+    this.requestUpdate();
+  }
+
+  _toggleAnnounceTarget(entityId) {
+    if (!entityId) return;
+    const current = Array.isArray(this._announceTargets) ? this._announceTargets : [];
+    if (current.includes(entityId)) {
+      this._announceTargets = current.filter((id) => id !== entityId);
+    } else {
+      this._announceTargets = [...current, entityId];
+    }
+  }
+
+  _toggleAllAnnounceTargets() {
+    const allIds = Array.isArray(this.entityIds) ? this.entityIds : [];
+    const currentSet = new Set(Array.isArray(this._announceTargets) ? this._announceTargets : []);
+    const allSelected = allIds.length > 0 && allIds.every((id) => currentSet.has(id));
+    if (allSelected) {
+      const defaultTarget = this.currentEntityId || allIds[0];
+      this._announceTargets = defaultTarget ? [defaultTarget] : [];
+    } else {
+      this._announceTargets = [...allIds];
+    }
+  }
+
+  async _sendAnnouncement(presetMessage) {
+    if (this._announceStatus === "sending") return;
+    const isPreset = typeof presetMessage === "string";
+    const rawText = isPreset ? presetMessage : this._announceMessage;
+    const trimmed = typeof rawText === "string" ? rawText.trim() : "";
+    const validIds = new Set(Array.isArray(this.entityIds) ? this.entityIds : []);
+    const targets = (Array.isArray(this._announceTargets) ? this._announceTargets : []).filter(
+      (id) => validIds.has(id)
+    );
+    const ttsEntity = this._getTtsEntity();
+    if (!trimmed || targets.length === 0 || !ttsEntity) return;
+
+    if (this._announceStatusTimeout) {
+      clearTimeout(this._announceStatusTimeout);
+      this._announceStatusTimeout = null;
+    }
+    const reqToken = (this._announceRequestToken || 0) + 1;
+    this._announceRequestToken = reqToken;
+    this._announceStatus = "sending";
+    this._announceError = null;
+    const result = await sendTtsAnnouncement(this.hass, ttsEntity, targets, trimmed);
+    if (reqToken !== this._announceRequestToken || !this._showAnnounceSheet) {
+      return;
+    }
+    if (result?.ok) {
+      this._announceStatus = "sent";
+      if (!isPreset) {
+        this._announceMessage = "";
+      }
+    } else {
+      this._announceStatus = "error";
+      this._announceError = result?.error || null;
+    }
+    this._announceStatusTimeout = setTimeout(() => {
+      this._announceStatusTimeout = null;
+      this._announceStatus = "idle";
+      this._announceError = null;
+    }, 2500);
+    if (typeof this._announceStatusTimeout?.unref === "function") {
+      this._announceStatusTimeout.unref();
+    }
   }
   _closeGrouping() {
     if (this._cardType === "group_players") return;
