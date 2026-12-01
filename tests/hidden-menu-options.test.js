@@ -311,7 +311,7 @@ describe("Entity-Specific Hidden Menu Options", () => {
       card._hasRemoteControlSupport = () => true;
       card._renderGroupingMenuOption = () => null;
 
-      const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false);
+      const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
       assert.ok(templateResult !== null && typeof templateResult === "object");
       // When menuOnlyActions is empty, exactly 1 `nothing` symbol is produced for that slot.
       // All menu items themselves are rendered (no nothing symbols from menu items).
@@ -333,11 +333,32 @@ describe("Entity-Specific Hidden Menu Options", () => {
       card._hasRemoteControlSupport = () => true;
       card._renderGroupingMenuOption = () => null;
 
-      const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false);
+      const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
       assert.ok(templateResult !== null && typeof templateResult === "object");
       // more_info, search, and source slots should contain the Lit `nothing` symbol, plus 1 for empty menuOnlyActions
       const nothingSymbols = templateResult.values.filter((v) => typeof v === "symbol");
       assert.equal(nothingSymbols.length, 4);
+    });
+
+    it("hides sound_mode when configured in hidden_menu_options", () => {
+      card.setConfig({
+        type: "custom:yet-another-media-player",
+        entities: [
+          {
+            entity: "media_player.living_room",
+            hidden_menu_options: ["sound_mode"],
+          },
+        ],
+      });
+      card._canShowTransferQueueOption = () => true;
+      card._hasRemoteControlSupport = () => true;
+      card._renderGroupingMenuOption = () => null;
+
+      const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
+      assert.ok(templateResult !== null && typeof templateResult === "object");
+      // sound_mode slot should contain the Lit `nothing` symbol, plus 1 for empty menuOnlyActions
+      const nothingSymbols = templateResult.values.filter((v) => typeof v === "symbol");
+      assert.equal(nothingSymbols.length, 2);
     });
   });
 });

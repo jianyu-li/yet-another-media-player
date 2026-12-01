@@ -543,6 +543,7 @@ export default {
       more_info: "Plus d'infos",
       search: "Rechercher",
       source: "Source",
+      sound_mode: "Mode sonore",
       remote_controls: "Télécommande",
       show_lyrics: "Paroles",
       hide_lyrics: "Masquer les paroles",

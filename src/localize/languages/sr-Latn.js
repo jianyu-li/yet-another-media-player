@@ -541,6 +541,7 @@ export default {
       more_info: "Više informacija",
       search: "Pretraga",
       source: "Izvor",
+      sound_mode: "Režim zvuka",
       remote_controls: "Daljinska kontrola",
       show_lyrics: "Tekst pesme",
       hide_lyrics: "Sakrij tekst pesme",
