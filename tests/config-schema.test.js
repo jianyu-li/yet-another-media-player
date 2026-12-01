@@ -6,12 +6,15 @@ import {
   DEFAULT_VOLUME_STEP,
   DEFAULT_LYRICS_BACKGROUND_FADE,
   DEFAULT_ADAPTIVE_TEXT_TARGETS,
+  DEFAULT_MENU_QUICK_BAR,
   CARD_CONFIG_DEFAULTS,
   ENTITY_CONFIG_DEFAULTS,
   TEMPLATE_CONFIGS,
   TEMPLATE_SUPPORTED_FIELDS,
   isFieldTemplateSupported,
   normalizeCollapsedMode,
+  normalizeMenuStyle,
+  normalizeMenuQuickBar,
   getTemplatePresetDefaults,
   normalizeCardConfig,
   normalizeEntityConfig,
@@ -39,6 +42,13 @@ describe("config-schema", () => {
     });
   });
 
+  describe("DEFAULT_MENU_QUICK_BAR", () => {
+    it("is frozen and contains expected default quick bar items", () => {
+      assert.equal(Object.isFrozen(DEFAULT_MENU_QUICK_BAR), true);
+      assert.deepEqual(DEFAULT_MENU_QUICK_BAR, ["more_info", "search", "group_players"]);
+    });
+  });
+
   describe("CARD_CONFIG_DEFAULTS", () => {
     it("is frozen to prevent accidental mutation", () => {
       assert.equal(Object.isFrozen(CARD_CONFIG_DEFAULTS), true);
@@ -60,6 +70,8 @@ describe("config-schema", () => {
       assert.equal(CARD_CONFIG_DEFAULTS.full_screen, false);
       assert.equal(CARD_CONFIG_DEFAULTS.show_player_search, true);
       assert.equal(CARD_CONFIG_DEFAULTS.always_collapsed, "standard");
+      assert.equal(CARD_CONFIG_DEFAULTS.menu_style, "hybrid");
+      assert.deepEqual(CARD_CONFIG_DEFAULTS.menu_quick_bar, DEFAULT_MENU_QUICK_BAR);
       assert.equal(CARD_CONFIG_DEFAULTS.menu_artwork_gradient, false);
     });
   });
@@ -286,6 +298,71 @@ describe("config-schema", () => {
     });
   });
 
+  describe("normalizeMenuStyle", () => {
+    it("accepts all valid menu style values", () => {
+      assert.equal(normalizeMenuStyle("hybrid"), "hybrid");
+      assert.equal(normalizeMenuStyle("grid"), "grid");
+      assert.equal(normalizeMenuStyle("grouped"), "grouped");
+      assert.equal(normalizeMenuStyle("list"), "list");
+    });
+
+    it("normalizes case and surrounding whitespace", () => {
+      assert.equal(normalizeMenuStyle(" Hybrid "), "hybrid");
+      assert.equal(normalizeMenuStyle("GRID"), "grid");
+      assert.equal(normalizeMenuStyle("  grouped\n"), "grouped");
+      assert.equal(normalizeMenuStyle("List"), "list");
+    });
+
+    it("falls back to hybrid for auto, invalid, null, undefined, or non-string values", () => {
+      assert.equal(normalizeMenuStyle("auto"), "hybrid");
+      assert.equal(normalizeMenuStyle(""), "hybrid");
+      assert.equal(normalizeMenuStyle("   "), "hybrid");
+      assert.equal(normalizeMenuStyle("invalid"), "hybrid");
+      assert.equal(normalizeMenuStyle(/** @type {any} */ (null)), "hybrid");
+      assert.equal(normalizeMenuStyle(/** @type {any} */ (undefined)), "hybrid");
+      assert.equal(normalizeMenuStyle(/** @type {any} */ (123)), "hybrid");
+      assert.equal(normalizeMenuStyle(/** @type {any} */ ({})), "hybrid");
+    });
+  });
+
+  describe("normalizeMenuQuickBar", () => {
+    it("returns a copy of DEFAULT_MENU_QUICK_BAR for undefined, null, or invalid non-array/non-string inputs", () => {
+      assert.deepEqual(normalizeMenuQuickBar(undefined), ["more_info", "search", "group_players"]);
+      assert.deepEqual(normalizeMenuQuickBar(null), ["more_info", "search", "group_players"]);
+      assert.deepEqual(normalizeMenuQuickBar(/** @type {any} */ (123)), [
+        "more_info",
+        "search",
+        "group_players",
+      ]);
+    });
+
+    it("returns an empty array when explicitly set to empty array or blank string", () => {
+      assert.deepEqual(normalizeMenuQuickBar([]), []);
+      assert.deepEqual(normalizeMenuQuickBar(""), []);
+      assert.deepEqual(normalizeMenuQuickBar("   "), []);
+    });
+
+    it("canonicalizes built-in aliases, preserves order, preserves custom action names, and deduplicates", () => {
+      assert.deepEqual(
+        normalizeMenuQuickBar([
+          "Search",
+          "players",
+          "remote",
+          "fullscreen",
+          "My Custom Action",
+          "group_players",
+          "my custom action",
+        ]),
+        ["search", "group_players", "remote_controls", "full_screen", "My Custom Action"]
+      );
+      assert.deepEqual(normalizeMenuQuickBar("more-info, sound mode, tts"), [
+        "more_info",
+        "sound_mode",
+        "announce",
+      ]);
+    });
+  });
+
   describe("getTemplatePresetDefaults", () => {
     it("returns the preset object for known templates", () => {
       const largeModern = getTemplatePresetDefaults("large_modern");
@@ -496,6 +573,20 @@ describe("config-schema", () => {
       assert.equal(
         normalizeCardConfig({ menu_artwork_gradient: false }).menu_artwork_gradient,
         false
+      );
+    });
+
+    it("normalizes menu_quick_bar while preserving explicit empty arrays and custom order", () => {
+      assert.deepEqual(normalizeCardConfig({}).menu_quick_bar, [
+        "more_info",
+        "search",
+        "group_players",
+      ]);
+      assert.deepEqual(normalizeCardConfig({ menu_quick_bar: [] }).menu_quick_bar, []);
+      assert.deepEqual(
+        normalizeCardConfig({ menu_quick_bar: ["search", "players", "Custom Radio"] })
+          .menu_quick_bar,
+        ["search", "group_players", "Custom Radio"]
       );
     });
   });

@@ -215,6 +215,11 @@ export default {
         "Choisissez le mode d'affichage de la carte : Standard (carte complète), Mini (carte compacte réduite) ou Tiny (barre sur une seule ligne).",
       disable_mini_menu:
         "Revenir aux listes standards au lieu d'utiliser les nouveaux mini menus en grille en mode 'Toujours réduit'.",
+      menu_style: "Choisissez l'organisation du menu d'options principal.",
+      menu_quick_bar:
+        "Choisissez les options de menu ou actions personnalisées affichées dans la barre rapide supérieure. Laissez vide pour afficher toutes les options sous forme de tuiles.",
+      only_available_hybrid_menu:
+        "Uniquement disponible lorsque le style du menu est défini sur 'Barre rapide + Tuiles'.",
       idle_screen: "Choisir l'écran à afficher automatiquement en veille.",
       hide_controls: "Sélectionner les commandes à masquer pour cette entité.",
       hide_remote_buttons: "Sélectionnez les boutons à masquer de la télécommande.",
@@ -337,6 +342,8 @@ export default {
       hide_reorder_progress_toggle: "Masquer la progression de réorganisation",
       always_collapsed: "Toujours réduit",
       disable_mini_menu: "Désactiver les mini menus en grille",
+      menu_style: "Style du menu",
+      menu_quick_bar: "Favoris de la barre rapide",
       expand_on_search: "Agrandir en recherche",
       script_var: "Variable script (yamp_entity)",
       use_ma_template: "Utiliser modèle MA",
@@ -531,6 +538,12 @@ export default {
       "bottom left": "Bas gauche",
       "bottom right": "Bas droite",
     },
+    menu_styles: {
+      hybrid: "Barre rapide + Tuiles",
+      grid: "Tuiles d'icônes",
+      grouped: "Liste catégorisée",
+      list: "Liste classique",
+    },
   },
   card: {
     sections: {
@@ -574,6 +587,10 @@ export default {
       active: "(Actif)",
       set_active_entity: "Définir comme entité active",
       active_entity: "Entité active",
+      section_media: "Média",
+      section_device: "Appareil",
+      section_display: "Affichage",
+      section_actions: "Actions",
     },
     remote: {
       title: "Télécommande",

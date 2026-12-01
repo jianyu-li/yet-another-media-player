@@ -16,6 +16,7 @@ export const DEFAULT_ADAPTIVE_TEXT_TARGETS = Object.freeze([
   "action_chips",
   "lyrics",
 ]);
+export const DEFAULT_MENU_QUICK_BAR = Object.freeze(["more_info", "search", "group_players"]);
 
 /**
  * Predefined card configuration presets
@@ -203,6 +204,8 @@ export const CARD_CONFIG_DEFAULTS = Object.freeze({
   hold_title_for_volume: false,
   always_show_quick_group: false,
   always_collapsed: "standard",
+  menu_style: "hybrid",
+  menu_quick_bar: DEFAULT_MENU_QUICK_BAR,
   hide_menu_player: false,
   hide_active_entity_label: false,
   hide_active_entity_label_on_idle: false,
@@ -318,6 +321,96 @@ export function normalizeCollapsedMode(value) {
   return "standard";
 }
 
+const VALID_MENU_STYLES = new Set(["hybrid", "grid", "grouped", "list"]);
+
+/**
+ * Normalize menu_style value to "hybrid" | "grid" | "grouped" | "list"
+ * @param {any} value
+ * @returns {"hybrid" | "grid" | "grouped" | "list"}
+ */
+export function normalizeMenuStyle(value) {
+  if (typeof value !== "string") return "hybrid";
+  const normalized = value.trim().toLowerCase();
+  if (VALID_MENU_STYLES.has(normalized)) {
+    return /** @type {"hybrid" | "grid" | "grouped" | "list"} */ (normalized);
+  }
+  return "hybrid";
+}
+
+export const CANONICAL_MENU_OPTION_MAP = Object.freeze({
+  more_info: "more_info",
+  "more-info": "more_info",
+  "more info": "more_info",
+  moreinfo: "more_info",
+  search: "search",
+  source: "source",
+  sound_mode: "sound_mode",
+  "sound-mode": "sound_mode",
+  "sound mode": "sound_mode",
+  soundmode: "sound_mode",
+  transfer_queue: "transfer_queue",
+  queue: "transfer_queue",
+  group_players: "group_players",
+  players: "group_players",
+  group: "group_players",
+  grouping: "group_players",
+  player: "group_players",
+  remote_controls: "remote_controls",
+  remote_control: "remote_controls",
+  remote: "remote_controls",
+  announce: "announce",
+  announcement: "announce",
+  announcements: "announce",
+  tts: "announce",
+  lyrics: "lyrics",
+  show_lyrics: "lyrics",
+  hide_lyrics: "lyrics",
+  full_screen: "full_screen",
+  fullscreen: "full_screen",
+  "full-screen": "full_screen",
+});
+
+/**
+ * Normalize menu_quick_bar favorites list while preserving user order.
+ * @param {any} value
+ * @returns {string[]}
+ */
+export function normalizeMenuQuickBar(value) {
+  if (value === undefined || value === null) {
+    return [...DEFAULT_MENU_QUICK_BAR];
+  }
+
+  /** @type {string[]} */
+  let rawItems;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    rawItems = trimmed
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  } else if (Array.isArray(value)) {
+    rawItems = value
+      .filter((item) => typeof item === "string")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  } else {
+    return [...DEFAULT_MENU_QUICK_BAR];
+  }
+
+  const seen = new Set();
+  /** @type {string[]} */
+  const result = [];
+  for (const item of rawItems) {
+    const canonical = CANONICAL_MENU_OPTION_MAP[item.toLowerCase()] || item;
+    const dedupeKey = canonical.toLowerCase();
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    result.push(canonical);
+  }
+  return result;
+}
+
 /**
  * Get defaults for a specific template preset
  * @param {string} [templateName]
@@ -393,6 +486,11 @@ export function normalizeCardConfig(rawConfig = {}) {
   if (!isCollapsedTemplate) {
     normalized.always_collapsed = normalizeCollapsedMode(collapsedVal);
   }
+  normalized.menu_style = normalizeMenuStyle(normalized.menu_style);
+  normalized.menu_quick_bar =
+    definedRaw.menu_quick_bar !== undefined
+      ? normalizeMenuQuickBar(definedRaw.menu_quick_bar)
+      : [...DEFAULT_MENU_QUICK_BAR];
   if (definedRaw.adaptive_text === false && !Array.isArray(definedRaw.adaptive_text_targets)) {
     normalized.adaptive_text_targets = [];
   } else if (!Array.isArray(definedRaw.adaptive_text_targets)) {

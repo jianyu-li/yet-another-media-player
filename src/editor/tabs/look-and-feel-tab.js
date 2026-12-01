@@ -1,6 +1,12 @@
 import { html } from "lit";
 import { localize } from "../../localize/localize.js";
-import { DEFAULT_BACKGROUND_FADE, normalizeCollapsedMode } from "../../constants.js";
+import {
+  DEFAULT_BACKGROUND_FADE,
+  DEFAULT_MENU_QUICK_BAR,
+  normalizeCollapsedMode,
+  normalizeMenuQuickBar,
+} from "../../constants.js";
+import { getActionPlacement } from "../../yamp-utils.js";
 import {
   VOLUME_MODE_SELECTOR,
   VOLUME_STEP_SELECTOR,
@@ -944,6 +950,126 @@ export function renderVisualTab() {
       <div class="form-row">
         <div class="config-subtitle">${localize("editor.subtitles.disable_mini_menu")}</div>
       </div>
+      <div class="form-row" data-search-keys="menu_style">
+        <ha-selector
+          .hass=${this.hass}
+          .selector=${{
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "hybrid", label: localize("editor.menu_styles.hybrid") },
+                { value: "grid", label: localize("editor.menu_styles.grid") },
+                { value: "grouped", label: localize("editor.menu_styles.grouped") },
+                { value: "list", label: localize("editor.menu_styles.list") },
+              ],
+            },
+          }}
+          .value=${this._config.menu_style || "hybrid"}
+          label="${localize("editor.labels.menu_style")}"
+          @value-changed=${(e) => this._updateConfig("menu_style", e.detail.value)}
+        ></ha-selector>
+      </div>
+      <div class="form-row">
+        <div class="config-subtitle">${localize("editor.subtitles.menu_style")}</div>
+      </div>
+      ${(() => {
+        const isHybridMenu = (this._config.menu_style || "hybrid") === "hybrid";
+        const standardOptions = [
+          { value: "more_info", label: localize("card.menu.more_info") || "More Info" },
+          { value: "search", label: localize("common.search") || "Search" },
+          { value: "source", label: localize("card.menu.source") || "Source" },
+          { value: "sound_mode", label: localize("card.menu.sound_mode") || "Sound Mode" },
+          {
+            value: "group_players",
+            label:
+              localize("card.menu.players") || localize("card.menu.group_players") || "Players",
+          },
+          {
+            value: "remote_controls",
+            label: localize("card.menu.remote_controls") || "Remote",
+          },
+          { value: "announce", label: localize("card.menu.announce") || "Announce" },
+          { value: "lyrics", label: localize("card.sections.lyrics") || "Lyrics" },
+          { value: "full_screen", label: localize("card.menu.full_screen") || "Full Screen" },
+        ];
+        const configuredActions = Array.isArray(this._config?.actions) ? this._config.actions : [];
+        const seenCustomValues = new Set();
+        const customActionOptions = [];
+        for (let i = 0; i < configuredActions.length; i++) {
+          const a = configuredActions[i];
+          if (!a || a.action === "sync_selected_entity" || a.action === "select_entity") {
+            continue;
+          }
+          const placement = getActionPlacement(a, i);
+          const isTemplatedPlacement =
+            typeof placement === "string" &&
+            (placement.includes("{{") ||
+              placement.includes("{%") ||
+              placement.trim().startsWith("[[["));
+          if (placement !== "menu" && !isTemplatedPlacement) {
+            continue;
+          }
+          const val = a.id || a.name || a.label || a.service || "custom_action";
+          if (seenCustomValues.has(val)) continue;
+          seenCustomValues.add(val);
+          const label = a.name || a.label || a.id || a.service || "Custom Action";
+          customActionOptions.push({
+            value: val,
+            label: `${label} (${localize("editor.fields.menu_item") || "Menu Item"})`,
+          });
+        }
+        const existingQuickBar =
+          this._config.menu_quick_bar !== undefined
+            ? normalizeMenuQuickBar(this._config.menu_quick_bar)
+            : [...DEFAULT_MENU_QUICK_BAR];
+        const knownValues = new Set([
+          ...standardOptions.map((o) => o.value),
+          ...customActionOptions.map((o) => o.value),
+        ]);
+        const extraOptions = existingQuickBar
+          .filter((v) => !knownValues.has(v))
+          .map((v) => ({ value: v, label: v }));
+        const quickBarOptions = [...standardOptions, ...customActionOptions, ...extraOptions];
+
+        return html`
+          <div
+            class="form-row"
+            data-search-keys="menu_quick_bar quick_bar favorites more_info search source sound_mode group_players players remote_controls announce lyrics full_screen"
+            style="${isHybridMenu ? "" : "opacity: 0.5;"}"
+            title="${isHybridMenu ? "" : localize("editor.subtitles.only_available_hybrid_menu")}"
+          >
+            <ha-selector
+              .hass=${this.hass}
+              .disabled=${!isHybridMenu}
+              .selector=${{
+                select: {
+                  mode: "dropdown",
+                  multiple: true,
+                  custom_value: true,
+                  options: quickBarOptions,
+                },
+              }}
+              .value=${existingQuickBar}
+              label="${localize("editor.labels.menu_quick_bar")}"
+              @value-changed=${(e) => {
+                const next = normalizeMenuQuickBar(
+                  Array.isArray(e.detail.value) ? e.detail.value : []
+                );
+                if (
+                  next.length === existingQuickBar.length &&
+                  next.every((val, idx) => val === existingQuickBar[idx])
+                ) {
+                  return;
+                }
+                this._updateConfig("menu_quick_bar", next);
+              }}
+            ></ha-selector>
+          </div>
+          <div class="form-row" style="${isHybridMenu ? "" : "opacity: 0.5;"}">
+            <div class="config-subtitle">${localize("editor.subtitles.menu_quick_bar")}</div>
+          </div>
+        `;
+      })()}
       <div class="form-row">
         <ha-selector
           .hass=${this.hass}

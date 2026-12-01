@@ -4503,8 +4503,21 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     return this._collapsedMode === "mini" && (!this._expandOnSearch || !this._showSearchInSheet) && !this.config.disable_mini_menu;
   }
 
-  _renderMainMenu(sourceList, menuOnlyActions, showChipsInMenu, soundModeList = []) {
-    return renderMainMenu.call(this, sourceList, menuOnlyActions, showChipsInMenu, soundModeList);
+  _renderMainMenu(
+    sourceList,
+    menuOnlyActions,
+    showChipsInMenu,
+    soundModeList = [],
+    currentSoundMode = null
+  ) {
+    return renderMainMenu.call(
+      this,
+      sourceList,
+      menuOnlyActions,
+      showChipsInMenu,
+      soundModeList,
+      currentSoundMode
+    );
   }
 
   _renderOptionsOverlay(props) {
