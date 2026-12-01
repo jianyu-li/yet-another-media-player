@@ -82,6 +82,13 @@ export function renderMainMenu(sourceList, menuOnlyActions, showChipsInMenu, sou
           : nothing
       }
       ${
+        !this._isMenuOptionHidden?.("announce") && Boolean(this._getTtsEntity?.())
+          ? renderMenuItem(localize("card.menu.announce"), "mdi:bullhorn-outline", () =>
+              this._openAnnounceSheet()
+            )
+          : nothing
+      }
+      ${
         !this._isMenuOptionHidden?.("lyrics") && !this._alwaysCollapsed
           ? renderMenuItem(
               localize(this._lyricsActive ? "card.menu.hide_lyrics" : "card.menu.show_lyrics"),
@@ -250,6 +257,7 @@ export function renderOptionsOverlay(props) {
             !this._showGrouping &&
             !this._showSourceList &&
             !this._showSoundModeList &&
+            !this._showAnnounceSheet &&
             !this._showSearchInSheet &&
             !this._showResolvedEntities &&
             !this._showTransferQueue &&
@@ -263,13 +271,15 @@ export function renderOptionsOverlay(props) {
                     ? this._renderResolvedEntitiesSheet()
                     : this._showSearchInSheet
                       ? this._renderSearchInOptions(showSearchHeaders, effectivePinHeaders)
-                      : this._showSoundModeList
-                        ? this._renderSoundModeSheet(soundModeList, currentSoundMode)
-                        : this._renderSourceListSheet(
-                            sourceList,
-                            sourceLetters,
-                            availableSourceFirstLetters
-                          )
+                      : this._showAnnounceSheet
+                        ? this._renderAnnounceSheet()
+                        : this._showSoundModeList
+                          ? this._renderSoundModeSheet(soundModeList, currentSoundMode)
+                          : this._renderSourceListSheet(
+                              sourceList,
+                              sourceLetters,
+                              availableSourceFirstLetters
+                            )
           }
         </div>
       </div>

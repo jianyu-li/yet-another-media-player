@@ -101,6 +101,7 @@ export default {
     },
     placeholders: {
       search: "Cerca musica...",
+      announcement_preset: "Aggiungi un annuncio predefinito...",
     },
     sections: {
       artwork: {
@@ -143,6 +144,11 @@ export default {
         lyrics: {
           title: "Testi",
           description: "Configura come vengono visualizzati i testi e quando appaiono.",
+        },
+        announcements: {
+          title: "Annunci",
+          description:
+            "Configura gli annunci vocali TTS e i pulsanti opzionali per i messaggi rapidi.",
         },
       },
       look_and_feel: {
@@ -282,6 +288,9 @@ export default {
         "Personalizza i colori di testo e icone. Accetta esadecimale, nomi CSS, rgba o modelli (predefinito: colore del tema).",
       queue_controls_style:
         "Scegli se mostrare una maniglia di trascinamento o pulsanti di movimento singoli per gli elementi della coda.",
+      tts_entity:
+        "Entità di sintesi vocale usata per leggere gli annunci (lascia vuoto per il rilevamento automatico).",
+      announcement_presets: "Messaggi rapidi con un tocco mostrati nella schermata Annunci.",
     },
     titles: {
       edit_entity: "Modifica entità",
@@ -407,6 +416,9 @@ export default {
       lyrics_background_fade: "Dissolvenza sfondo testi (%)",
       background_fade: "Dissolvenza sfondo (%)",
       queue_controls_style: "Stile controlli coda",
+      tts_entity: "Entità TTS",
+      announcement_presets: "Messaggi rapidi di annuncio",
+      add_preset: "Aggiungi predefinito",
     },
     action_types: {
       menu: "Apri un elemento del menu",
@@ -537,6 +549,7 @@ export default {
       search: "Cerca",
       source: "Sorgente",
       sound_mode: "Modalità audio",
+      announce: "Annuncia",
       remote_controls: "Telecomando",
       show_lyrics: "Testi",
       hide_lyrics: "Nascondi testi",
@@ -566,6 +579,20 @@ export default {
       menu: "Menu",
       home: "Home",
       power: "Accensione",
+    },
+    announce: {
+      title: "Annuncia",
+      placeholder: "Scrivi un annuncio...",
+      message_label: "Messaggio dell'annuncio",
+      send: "Invia annuncio",
+      sending: "Invio in corso...",
+      sent: "Annuncio inviato",
+      error: "Impossibile inviare l'annuncio",
+      targets: "Altoparlanti",
+      all_speakers: "Tutti gli altoparlanti",
+      presets: "Messaggi rapidi",
+      no_tts_entity:
+        "Nessuna entità TTS trovata. Configurane una nella scheda Comportamento o aggiungi un'integrazione TTS in Home Assistant.",
     },
     grouping: {
       title: "Lettori",

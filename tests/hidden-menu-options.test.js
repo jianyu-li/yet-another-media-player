@@ -194,6 +194,23 @@ describe("Entity-Specific Hidden Menu Options", () => {
       assert.equal(card._isMenuOptionHidden("full_screen"), true);
     });
 
+    it("supports announce canonical aliases", () => {
+      card.setConfig({
+        type: "custom:yet-another-media-player",
+        entities: [
+          {
+            entity: "media_player.living_room",
+            hidden_menu_options: ["announcements"],
+          },
+        ],
+      });
+
+      card._selectedIndex = 0;
+      assert.equal(card._isMenuOptionHidden("announce"), true);
+      assert.equal(card._isMenuOptionHidden("announcement"), true);
+      assert.equal(card._isMenuOptionHidden("announcements"), true);
+    });
+
     it("returns false for undefined, null, or unknown options", () => {
       card.setConfig({
         type: "custom:yet-another-media-player",
@@ -309,6 +326,7 @@ describe("Entity-Specific Hidden Menu Options", () => {
       });
       card._canShowTransferQueueOption = () => true;
       card._hasRemoteControlSupport = () => true;
+      card._getTtsEntity = () => "tts.piper";
       card._renderGroupingMenuOption = () => null;
 
       const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
@@ -331,6 +349,7 @@ describe("Entity-Specific Hidden Menu Options", () => {
       });
       card._canShowTransferQueueOption = () => true;
       card._hasRemoteControlSupport = () => true;
+      card._getTtsEntity = () => "tts.piper";
       card._renderGroupingMenuOption = () => null;
 
       const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
@@ -352,6 +371,7 @@ describe("Entity-Specific Hidden Menu Options", () => {
       });
       card._canShowTransferQueueOption = () => true;
       card._hasRemoteControlSupport = () => true;
+      card._getTtsEntity = () => "tts.piper";
       card._renderGroupingMenuOption = () => null;
 
       const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
@@ -359,6 +379,33 @@ describe("Entity-Specific Hidden Menu Options", () => {
       // sound_mode slot should contain the Lit `nothing` symbol, plus 1 for empty menuOnlyActions
       const nothingSymbols = templateResult.values.filter((v) => typeof v === "symbol");
       assert.equal(nothingSymbols.length, 2);
+    });
+
+    it("hides announce when configured in hidden_menu_options or when no TTS entity exists", () => {
+      card.setConfig({
+        type: "custom:yet-another-media-player",
+        entities: [
+          {
+            entity: "media_player.living_room",
+            hidden_menu_options: ["announce"],
+          },
+        ],
+      });
+      card._canShowTransferQueueOption = () => true;
+      card._hasRemoteControlSupport = () => true;
+      card._getTtsEntity = () => "tts.piper";
+      card._renderGroupingMenuOption = () => null;
+
+      const hiddenByConfig = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
+      assert.equal(hiddenByConfig.values.filter((v) => typeof v === "symbol").length, 2);
+
+      card.setConfig({
+        type: "custom:yet-another-media-player",
+        entities: ["media_player.living_room"],
+      });
+      card._getTtsEntity = () => null;
+      const hiddenByNoTts = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
+      assert.equal(hiddenByNoTts.values.filter((v) => typeof v === "symbol").length, 2);
     });
   });
 });

@@ -1523,4 +1523,201 @@ export const menusSheetsStyles = css`
       transform: rotate(360deg);
     }
   }
+
+  /* Announcement Sheet */
+  .announce-sheet-wrapper {
+    align-items: center;
+    padding: 8px 16px 16px;
+    box-sizing: border-box;
+  }
+
+  .announce-sheet {
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-sizing: border-box;
+  }
+
+  .announce-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .announce-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .announce-input {
+    flex: 1;
+    min-width: 0;
+    background: var(--search-input-bg);
+    color: var(--search-input-text);
+    border: 1px solid var(--search-border);
+    border-radius: var(--button-border-radius, 8px);
+    padding: 10px 12px;
+    font-size: 0.98em;
+    font-family: inherit;
+    outline: none;
+    box-sizing: border-box;
+  }
+
+  .announce-input:focus {
+    border-color: var(--custom-accent);
+  }
+
+  .announce-send-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: var(--button-border-radius, 8px);
+    border: none;
+    background: var(--custom-accent);
+    color: #fff;
+    cursor: pointer;
+    transition:
+      opacity var(--transition-fast, 0.13s),
+      transform var(--transition-fast, 0.13s),
+      background var(--transition-fast, 0.13s);
+  }
+
+  .announce-send-btn.sent {
+    background: var(--yamp-success-color, #4caf50);
+  }
+
+  .announce-send-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .announce-send-btn ha-icon {
+    --mdc-icon-size: 20px;
+    --ha-icon-size: 20px;
+  }
+
+  .announce-status {
+    font-size: 0.9em;
+    font-weight: 500;
+    padding: 6px 10px;
+    border-radius: var(--button-border-radius, 8px);
+    text-align: center;
+  }
+
+  .announce-status.sent {
+    color: var(--yamp-success-color, #4caf50);
+    background: var(--yamp-success-bg-light, rgba(76, 175, 80, 0.2));
+  }
+
+  .announce-status.error {
+    color: var(--yamp-error-color, #f44336);
+    background: color-mix(in srgb, var(--yamp-error-color, #f44336) 15%, transparent);
+  }
+
+  .announce-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .announce-section-label {
+    font-size: 0.85em;
+    font-weight: 600;
+    color: var(--yamp-overlay-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .announce-chips,
+  .announce-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .announce-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: var(--chip-border-radius, 24px);
+    border: 1px solid var(--yamp-button-border, rgba(255, 255, 255, 0.2));
+    background: var(--yamp-chip-bg);
+    color: var(--yamp-chip-text);
+    font: inherit;
+    font-size: 0.9em;
+    cursor: pointer;
+    transition:
+      background var(--transition-fast, 0.13s),
+      color var(--transition-fast, 0.13s),
+      border-color var(--transition-fast, 0.13s);
+  }
+
+  .announce-chip ha-icon {
+    --mdc-icon-size: 16px;
+    --ha-icon-size: 16px;
+  }
+
+  .announce-chip.active {
+    background: var(--yamp-chip-selected-bg, var(--custom-accent));
+    color: var(--yamp-chip-selected-text, #fff);
+    border-color: var(--yamp-chip-selected-bg, var(--custom-accent));
+  }
+
+  .announce-preset-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: var(--button-border-radius, 8px);
+    border: 1px solid var(--yamp-button-border, rgba(255, 255, 255, 0.2));
+    background: var(--yamp-button-bg, rgba(255, 255, 255, 0.1));
+    color: var(--yamp-overlay-text);
+    font: inherit;
+    font-size: 0.9em;
+    cursor: pointer;
+    text-align: left;
+    transition:
+      background var(--transition-fast, 0.13s),
+      border-color var(--transition-fast, 0.13s);
+  }
+
+  @media (hover: hover) {
+    .announce-preset-btn:hover:not(:disabled) {
+      border-color: var(--custom-accent);
+      background: color-mix(in srgb, var(--custom-accent) 18%, transparent);
+    }
+  }
+
+  .announce-preset-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .announce-preset-btn ha-icon {
+    --mdc-icon-size: 16px;
+    --ha-icon-size: 16px;
+    color: var(--custom-accent);
+    flex-shrink: 0;
+  }
+
+  .announce-empty {
+    color: var(--yamp-overlay-text-secondary);
+    text-align: center;
+    padding: 20px 8px;
+    font-size: 0.95em;
+  }
 `;

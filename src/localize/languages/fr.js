@@ -101,6 +101,7 @@ export default {
     },
     placeholders: {
       search: "Rechercher de la musique...",
+      announcement_preset: "Ajouter un message prédéfini...",
     },
     sections: {
       artwork: {
@@ -147,6 +148,11 @@ export default {
           title: "Paroles",
           description:
             "Configurez la façon dont les paroles sont affichées et quand elles apparaissent.",
+        },
+        announcements: {
+          title: "Annonces",
+          description:
+            "Configurez les annonces vocales TTS et les boutons de messages rapides en option.",
         },
       },
       look_and_feel: {
@@ -289,6 +295,9 @@ export default {
         "Personnalisez les couleurs du texte et des icônes. Accepte l'hexadécimal, les noms CSS, rgba ou les modèles (par défaut: couleur du thème).",
       queue_controls_style:
         "Choisissez d'afficher une poignée de glissement ou des boutons de déplacement individuels pour les éléments de la file d'attente.",
+      tts_entity:
+        "Entité de synthèse vocale utilisée pour lire les annonces (laisser vide pour détection automatique).",
+      announcement_presets: "Messages rapides en un clic affichés dans la feuille d'annonces.",
     },
     titles: {
       edit_entity: "Modifier l'entité",
@@ -414,6 +423,9 @@ export default {
       lyrics_background_fade: "Fondu d'arrière-plan des paroles (%)",
       background_fade: "Fondu d'arrière-plan (%)",
       queue_controls_style: "Style des commandes de file d'attente",
+      tts_entity: "Entité TTS",
+      announcement_presets: "Annonces rapides",
+      add_preset: "Ajouter un préréglage",
     },
     action_types: {
       menu: "Ouvrir un élément de menu",
@@ -544,6 +556,7 @@ export default {
       search: "Rechercher",
       source: "Source",
       sound_mode: "Mode sonore",
+      announce: "Annoncer",
       remote_controls: "Télécommande",
       show_lyrics: "Paroles",
       hide_lyrics: "Masquer les paroles",
@@ -573,6 +586,20 @@ export default {
       menu: "Menu",
       home: "Accueil",
       power: "Alimentation",
+    },
+    announce: {
+      title: "Annoncer",
+      placeholder: "Saisir une annonce...",
+      message_label: "Message d'annonce",
+      send: "Envoyer l'annonce",
+      sending: "Envoi en cours...",
+      sent: "Annonce envoyée",
+      error: "Échec de l'envoi de l'annonce",
+      targets: "Enceintes",
+      all_speakers: "Toutes les enceintes",
+      presets: "Messages rapides",
+      no_tts_entity:
+        "Aucune entité TTS trouvée. Configurez-en une dans l'onglet Comportement ou ajoutez une intégration TTS dans Home Assistant.",
     },
     grouping: {
       title: "Lecteurs",

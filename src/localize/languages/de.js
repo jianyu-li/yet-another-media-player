@@ -99,6 +99,7 @@ export default {
     },
     placeholders: {
       search: "Musik suchen...",
+      announcement_preset: "Schnellansage-Vorlage hinzufügen...",
     },
     sections: {
       artwork: {
@@ -146,6 +147,11 @@ export default {
         lyrics: {
           title: "Liedtexte",
           description: "Konfigurieren Sie, wie Liedtexte angezeigt werden und wann sie erscheinen.",
+        },
+        announcements: {
+          title: "Ansagen",
+          description:
+            "Konfigurieren Sie gesprochene TTS-Ansagen und optionale Kurznachricht-Schaltflächen.",
         },
       },
       look_and_feel: {
@@ -297,6 +303,9 @@ export default {
         "Text- und Symbolfarben anpassen. Akzeptiert Hex, CSS-Namen, RGBA oder Vorlagen (Standard: Theme-Farbe).",
       queue_controls_style:
         "Wählen Sie, ob ein Ziehgriff oder einzelne Bewegungstasten für Warteschlangenelemente angezeigt werden sollen.",
+      tts_entity:
+        "Text-to-Speech-Entität für Sprachansagen (leer lassen zur automatischen Erkennung).",
+      announcement_presets: "Direkte Kurznachrichten, die im Ansage-Fenster angezeigt werden.",
     },
     titles: {
       edit_entity: "Entität bearbeiten",
@@ -422,6 +431,9 @@ export default {
       background_fade: "Hintergrundüberblendung (%)",
       lyrics_background_fade: "Liedtext Hintergrundüberblendung (%)",
       queue_controls_style: "Warteschlangen-Steuerungsstil",
+      tts_entity: "TTS-Entität",
+      announcement_presets: "Ansage-Vorlagen",
+      add_preset: "Vorlage hinzufügen",
     },
     action_types: {
       menu: "Kartenmenüpunkt öffnen",
@@ -551,6 +563,7 @@ export default {
       search: "Suche",
       source: "Quelle",
       sound_mode: "Klangmodus",
+      announce: "Ansagen",
       remote_controls: "Fernbedienung",
       show_lyrics: "Songtext",
       hide_lyrics: "Songtext ausblenden",
@@ -580,6 +593,20 @@ export default {
       menu: "Menü",
       home: "Startseite",
       power: "Ein/Aus",
+    },
+    announce: {
+      title: "Ansagen",
+      placeholder: "Ansage eingeben...",
+      message_label: "Ansagetext",
+      send: "Ansage senden",
+      sending: "Wird gesendet...",
+      sent: "Ansage gesendet",
+      error: "Ansage konnte nicht gesendet werden",
+      targets: "Lautsprecher",
+      all_speakers: "Alle Lautsprecher",
+      presets: "Kurznachrichten",
+      no_tts_entity:
+        "Keine TTS-Entität gefunden. Konfigurieren Sie eine im Tab Verhalten oder fügen Sie eine TTS-Integration in Home Assistant hinzu.",
     },
     grouping: {
       title: "Player",

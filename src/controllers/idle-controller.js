@@ -151,6 +151,7 @@ export class IdleController {
     this.host._showGrouping = false;
     this.host._showSourceList = false;
     this.host._showSoundModeList = false;
+    this.host._showAnnounceSheet = false;
     this.host._showTransferQueue = false;
     this.host._showResolvedEntities = false;
     this.host._showSearchSheetInOptions?.(searchFilter);

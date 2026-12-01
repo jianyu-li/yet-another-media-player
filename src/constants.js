@@ -56,6 +56,9 @@ export const CANONICAL_MENU_OPTION_MAP = Object.freeze({
   hide_lyrics: "lyrics",
   full_screen: "full_screen",
   fullscreen: "full_screen",
+  announce: "announce",
+  announcement: "announce",
+  announcements: "announce",
 });
 
 export const ANDROIDTV_REMOTE_COMMAND_MAP = Object.freeze({

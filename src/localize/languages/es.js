@@ -102,6 +102,7 @@ export default {
     },
     placeholders: {
       search: "Buscar música...",
+      announcement_preset: "Añadir un mensaje predefinido...",
     },
     sections: {
       artwork: {
@@ -144,6 +145,11 @@ export default {
         lyrics: {
           title: "Letras",
           description: "Configure cómo se muestran las letras y cuándo aparecen.",
+        },
+        announcements: {
+          title: "Anuncios",
+          description:
+            "Configura los anuncios por voz (TTS) y los botones opcionales de mensajes rápidos.",
         },
       },
       look_and_feel: {
@@ -285,6 +291,10 @@ export default {
         "Personaliza los colores del texto y los iconos. Acepta hex, nombres CSS, rgba o plantillas (predeterminado: color del tema).",
       queue_controls_style:
         "Elige si mostrar un tirador de arrastre o botones de movimento individuales para los elementos de la cola.",
+      tts_entity:
+        "Entidad de texto a voz utilizada para reproducir anuncios (déjalo vacío para detección automática).",
+      announcement_presets:
+        "Mensajes rápidos de un toque mostrados dentro de la pantalla de anuncios.",
     },
     titles: {
       edit_entity: "Editar entidad",
@@ -410,6 +420,9 @@ export default {
       lyrics_background_fade: "Desvanecimiento de fondo de letras (%)",
       background_fade: "Desvanecimiento de fondo (%)",
       queue_controls_style: "Estilo de controles de cola",
+      tts_entity: "Entidad TTS",
+      announcement_presets: "Mensajes rápidos de anuncio",
+      add_preset: "Añadir mensaje predefinido",
     },
     action_types: {
       menu: "Abrir un elemento del menú",
@@ -540,6 +553,7 @@ export default {
       search: "Buscar",
       source: "Fuente",
       sound_mode: "Modo de sonido",
+      announce: "Anunciar",
       remote_controls: "Mando a distancia",
       show_lyrics: "Letra",
       hide_lyrics: "Ocultar letra",
@@ -569,6 +583,20 @@ export default {
       menu: "Menú",
       home: "Inicio",
       power: "Encendido",
+    },
+    announce: {
+      title: "Anunciar",
+      placeholder: "Escribe un anuncio...",
+      message_label: "Mensaje del anuncio",
+      send: "Enviar anuncio",
+      sending: "Enviando...",
+      sent: "Anuncio enviado",
+      error: "Error al enviar el anuncio",
+      targets: "Altavoces",
+      all_speakers: "Todos los altavoces",
+      presets: "Mensajes rápidos",
+      no_tts_entity:
+        "No se encontró ninguna entidad TTS. Configura una en la pestaña Comportamiento o añade una integración TTS en Home Assistant.",
     },
     grouping: {
       title: "Reproductores",
