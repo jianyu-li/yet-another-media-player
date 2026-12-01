@@ -550,6 +550,7 @@ export default {
       more_info: "Viac informácií",
       search: "Hľadať",
       source: "Zdroj",
+      sound_mode: "Režim zvuku",
       remote_controls: "Diaľkové ovládanie",
       show_lyrics: "Texty piesní",
       hide_lyrics: "Skryť text piesne",

@@ -532,6 +532,7 @@ export default {
       more_info: "Več informacij",
       search: "Išči",
       source: "Vir",
+      sound_mode: "Način zvoka",
       remote_controls: "Daljinski upravljalnik",
       show_lyrics: "Besedilo",
       hide_lyrics: "Skrij besedilo",

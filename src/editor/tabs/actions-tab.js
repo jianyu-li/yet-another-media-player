@@ -552,6 +552,7 @@ export function renderActionEditor(action, idx = this._actionEditorIndex, isSear
                           },
                           { value: "search-next-up", label: localize("search.next_up") },
                           { value: "source", label: localize("card.menu.source") },
+                          { value: "sound-mode", label: localize("card.menu.sound_mode") },
                           { value: "more-info", label: localize("card.menu.more_info") },
                           {
                             value: "group-players",
@@ -572,7 +573,9 @@ export function renderActionEditor(action, idx = this._actionEditorIndex, isSear
                     .value=${
                       action?.menu_item === "group_players" || action?.menu_item === "players"
                         ? "group-players"
-                        : (action?.menu_item ?? "")
+                        : action?.menu_item === "sound_mode"
+                          ? "sound-mode"
+                          : (action?.menu_item ?? "")
                     }
                     @value-changed=${(e) =>
                       this._updateActionProperty("menu_item", e.detail.value || undefined)}

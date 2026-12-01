@@ -4,13 +4,14 @@ import { renderChipRow } from "../chip-row.js";
 import { isValidArtworkUrl } from "../yamp-utils.js";
 
 /**
- * Render the main options menu (More info, search, source, transfer queue, group players, remote, lyrics, custom actions).
+ * Render the main options menu (More info, search, source, sound mode, transfer queue, group players, remote, lyrics, custom actions).
  * @this {import("../types.d.ts").YetAnotherMediaPlayerCard}
  * @param {string[]} sourceList
  * @param {Array<{action: any, idx: number}>} menuOnlyActions
  * @param {boolean} showChipsInMenu
+ * @param {string[]} [soundModeList=[]]
  */
-export function renderMainMenu(sourceList, menuOnlyActions, showChipsInMenu) {
+export function renderMainMenu(sourceList, menuOnlyActions, showChipsInMenu, soundModeList = []) {
   const isGridMode = this._isGridMode;
   const renderMenuItem = (label, icon, onClick) => {
     if (isGridMode) {
@@ -61,6 +62,15 @@ export function renderMainMenu(sourceList, menuOnlyActions, showChipsInMenu) {
       ${
         !this._isMenuOptionHidden?.("source") && Array.isArray(sourceList) && sourceList.length > 0
           ? renderMenuItem(localize("card.menu.source"), "mdi:import", () => this._openSourceList())
+          : nothing
+      }
+      ${
+        !this._isMenuOptionHidden?.("sound_mode") &&
+        Array.isArray(soundModeList) &&
+        soundModeList.length > 0
+          ? renderMenuItem(localize("card.menu.sound_mode"), "mdi:surround-sound", () =>
+              this._openSoundModeList()
+            )
           : nothing
       }
       ${this._renderGroupingMenuOption(isGridMode)}
@@ -169,6 +179,8 @@ export function renderGroupingMenuOption(isGridMode = false) {
  * @param {boolean} props.reserveChipSpaceInMenu
  * @param {boolean} props.effectivePinHeaders
  * @param {string[]} props.sourceList
+ * @param {string[]} [props.soundModeList]
+ * @param {string|null} [props.currentSoundMode]
  * @param {Array<{action: any, idx: number}>} props.menuOnlyActions
  * @param {boolean} props.showSearchHeaders
  * @param {string[]} props.sourceLetters
@@ -184,6 +196,8 @@ export function renderOptionsOverlay(props) {
     reserveChipSpaceInMenu,
     effectivePinHeaders,
     sourceList,
+    soundModeList = [],
+    currentSoundMode = null,
     menuOnlyActions,
     showSearchHeaders,
     sourceLetters,
@@ -235,11 +249,12 @@ export function renderOptionsOverlay(props) {
           ${
             !this._showGrouping &&
             !this._showSourceList &&
+            !this._showSoundModeList &&
             !this._showSearchInSheet &&
             !this._showResolvedEntities &&
             !this._showTransferQueue &&
             !this._showRemoteControl
-              ? this._renderMainMenu(sourceList, menuOnlyActions, showChipsInMenu)
+              ? this._renderMainMenu(sourceList, menuOnlyActions, showChipsInMenu, soundModeList)
               : this._showRemoteControl
                 ? this._renderRemoteControlSheet()
                 : this._showGrouping || this._showTransferQueue
@@ -248,11 +263,13 @@ export function renderOptionsOverlay(props) {
                     ? this._renderResolvedEntitiesSheet()
                     : this._showSearchInSheet
                       ? this._renderSearchInOptions(showSearchHeaders, effectivePinHeaders)
-                      : this._renderSourceListSheet(
-                          sourceList,
-                          sourceLetters,
-                          availableSourceFirstLetters
-                        )
+                      : this._showSoundModeList
+                        ? this._renderSoundModeSheet(soundModeList, currentSoundMode)
+                        : this._renderSourceListSheet(
+                            sourceList,
+                            sourceLetters,
+                            availableSourceFirstLetters
+                          )
           }
         </div>
       </div>

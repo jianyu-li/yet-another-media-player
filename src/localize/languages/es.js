@@ -539,6 +539,7 @@ export default {
       more_info: "Más info",
       search: "Buscar",
       source: "Fuente",
+      sound_mode: "Modo de sonido",
       remote_controls: "Mando a distancia",
       show_lyrics: "Letra",
       hide_lyrics: "Ocultar letra",

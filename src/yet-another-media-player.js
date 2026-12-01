@@ -20,6 +20,7 @@ import {
 import "./yamp-editor.js";
 
 import { renderSourceListSheet } from "./sheets/source-selector-sheet.js";
+import { renderSoundModeSheet } from "./sheets/sound-mode-sheet.js";
 import { renderRemoteControlSheet } from "./sheets/remote-control-sheet.js";
 import {
   renderGroupingSheet,
@@ -52,6 +53,7 @@ import {
   setShuffle,
   setRepeat,
   selectSource,
+  selectSoundMode,
   togglePower,
   setVolume,
   setMute,
@@ -82,6 +84,7 @@ import {
   parseRemoteCommandsMap,
   resolveRemoteCommand,
   isPodcastOrAudiobook,
+  resolveSoundModeSource,
 } from "./yamp-utils.js";
 import { localize, setHassLanguage } from "./localize/localize.js";
 
@@ -635,6 +638,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     _shouldDropdownOpenUp: { state: true },
     _pinnedIndex: { state: true },
     _showSourceList: { state: true },
+    _showSoundModeList: { state: true },
     _holdToPin: { state: true },
     _showQueueSuccessMessage: { state: true },
     _searchActiveOptionsItem: { state: true },
@@ -751,6 +755,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
             this._showGrouping ||
             this._showRemoteControl ||
             this._showSourceList ||
+            this._showSoundModeList ||
             this._lyricsActive
           )
     ) {
@@ -1206,6 +1211,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._showGrouping = false;
     // Overlay state for source list sheet
     this._showSourceList = false;
+    // Overlay state for sound mode list sheet
+    this._showSoundModeList = false;
     // Queue state & controller
     /** @type {QueueController} */
     this._queueController = new QueueController(this);
@@ -2962,6 +2969,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       is_players: this._showGrouping,
       is_group_players: this._showGrouping,
       is_source: this._showSourceList || this._showSourceMenu,
+      is_sound_mode: !!this._showSoundModeList,
       is_lyrics: this._lyricsActive,
       is_options: this._showEntityOptions,
       is_transfer_queue: this._showGrouping || this._showTransferQueue,
@@ -4453,6 +4461,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._showEntityOptions ||
       this._showGrouping ||
       this._showSourceList ||
+      this._showSoundModeList ||
       this._showTransferQueue ||
       this._showResolvedEntities ||
       this._showSearchInSheet ||
@@ -4472,8 +4481,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     return this._collapsedMode === "mini" && (!this._expandOnSearch || !this._showSearchInSheet) && !this.config.disable_mini_menu;
   }
 
-  _renderMainMenu(sourceList, menuOnlyActions, showChipsInMenu) {
-    return renderMainMenu.call(this, sourceList, menuOnlyActions, showChipsInMenu);
+  _renderMainMenu(sourceList, menuOnlyActions, showChipsInMenu, soundModeList = []) {
+    return renderMainMenu.call(this, sourceList, menuOnlyActions, showChipsInMenu, soundModeList);
   }
 
   _renderOptionsOverlay(props) {
@@ -5504,8 +5513,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         // this._attachSearchSwipe(); // Disabled on mobile due to false positives
       }, focusDelay);
     }
-    // When the source‑list sheet opens, make sure the overlay scrolls to the top
-    if (this._showSourceList) {
+    // When the source-list or sound-mode sheet opens, make sure the overlay scrolls to the top
+    if (this._showSourceList || this._showSoundModeList) {
       setTimeout(() => {
         const overlayEl = this.renderRoot.querySelector('.entity-options-overlay');
         if (overlayEl) overlayEl.scrollTop = 0;
@@ -5576,6 +5585,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (this._showRemoteControl) this._showRemoteControl = false;
     if (this._showSearchInSheet) this._showSearchInSheet = false;
     if (this._showSourceList) this._showSourceList = false;
+    if (this._showSoundModeList) this._showSoundModeList = false;
     if (this._showTransferQueue) this._showTransferQueue = false;
     if (this._showResolvedEntities) this._showResolvedEntities = false;
     if (this._showSourceMenu) this._showSourceMenu = false;
@@ -5775,12 +5785,22 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         case "source":
           this._showEntityOptions = true;
           this._showSourceList = true;
+          this._showSoundModeList = false;
+          this._showGrouping = false;
+          this.requestUpdate();
+          break;
+        case "sound-mode":
+        case "sound_mode":
+          this._showEntityOptions = true;
+          this._showSoundModeList = true;
+          this._showSourceList = false;
           this._showGrouping = false;
           this.requestUpdate();
           break;
         case "main-menu":
           this._showGrouping = false;
           this._showSourceList = false;
+          this._showSoundModeList = false;
           this._showSearchInSheet = false;
           this._showResolvedEntities = false;
           this._showTransferQueue = false;
@@ -7050,6 +7070,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     const sourceList = stateObj.attributes.source_list || [];
     const availableSourceFirstLetters = new Set(sourceList.map(s => (s && s[0] ? s[0].toUpperCase() : "")));
     const sourceLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+    const { soundModeList, currentSoundMode } = this._getSoundModeInfo();
 
     if (this._idleImageTemplate && this._idleImageTemplateNeedsResolve && !this._resolvingIdleImageTemplate && this._isIdle) {
       void this._resolveIdleImageTemplate();
@@ -8020,6 +8041,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         reserveChipSpaceInMenu,
         effectivePinHeaders,
         sourceList,
+        soundModeList,
+        currentSoundMode,
         menuOnlyActions,
         showSearchHeaders,
         sourceLetters,
@@ -8453,6 +8476,10 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   _renderSourceListSheet(sourceList, sourceLetters, availableSourceFirstLetters) {
     return renderSourceListSheet.call(this, sourceList, sourceLetters, availableSourceFirstLetters);
+  }
+
+  _renderSoundModeSheet(soundModeList, currentSoundMode) {
+    return renderSoundModeSheet.call(this, soundModeList, currentSoundMode);
   }
 
   _updateIdleState(changedProps) {
@@ -9111,6 +9138,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (this._cardType === "search" || this._cardType === "up_next") {
       this._showGrouping = false;
       this._showSourceList = false;
+      this._showSoundModeList = false;
       this._showResolvedEntities = false;
       this._showTransferQueue = false;
       this._transferQueuePendingTarget = null;
@@ -9124,6 +9152,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     }
     if (this._cardType === "group_players") {
       this._showSourceList = false;
+      this._showSoundModeList = false;
       this._showSearchInSheet = false;
       this._showResolvedEntities = false;
       this._showTransferQueue = false;
@@ -9144,6 +9173,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._showEntityOptions = false;
       this._showGrouping = false;
       this._showSourceList = false;
+      this._showSoundModeList = false;
       this._showSearchInSheet = false;
       this._showResolvedEntities = false;
       this._showTransferQueue = false;
@@ -9168,6 +9198,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       // Just close any sub-menus that might be open
       this._showGrouping = false;
       this._showSourceList = false;
+      this._showSoundModeList = false;
       this._showTransferQueue = false;
       this._transferQueuePendingTarget = null;
       this._transferQueueStatus = null;
@@ -9177,6 +9208,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     }
     if (this._cardType === "group_players") {
       this._showSourceList = false;
+      this._showSoundModeList = false;
       this._showSearchInSheet = false;
       this._showTransferQueue = false;
       this._transferQueuePendingTarget = null;
@@ -9217,6 +9249,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         this._showEntityOptions = false;
         this._showGrouping = false;
         this._showSourceList = false;
+        this._showSoundModeList = false;
         this._showSearchInSheet = false;
         this._showResolvedEntities = false;
         if (this._cardType !== "remote_control") {
@@ -9421,6 +9454,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._showRemoteControl = true;
     this._showGrouping = false;
     this._showSourceList = false;
+    this._showSoundModeList = false;
     this._showTransferQueue = false;
     this._showSearchInSheet = false;
     this._showResolvedEntities = false;
@@ -9527,6 +9561,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   _openSourceList() {
     this._showEntityOptions = true;
     this._showSourceList = true;
+    this._showSoundModeList = false;
     this._showGrouping = false;
     this.requestUpdate();
   }
@@ -9534,6 +9569,32 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   _closeSourceList() {
     this._showSourceList = false;
     this.requestUpdate();
+  }
+
+  // Sound Mode List Helper Methods
+  _getSoundModeInfo() {
+    const volumeEntityId = this._getEntityForPurpose(this._selectedIndex, "volume_control");
+    return resolveSoundModeSource(this.hass, this.currentEntityId, volumeEntityId);
+  }
+
+  _openSoundModeList() {
+    this._showEntityOptions = true;
+    this._showSoundModeList = true;
+    this._showSourceList = false;
+    this._showGrouping = false;
+    this.requestUpdate();
+  }
+
+  _closeSoundModeList() {
+    this._showSoundModeList = false;
+    this.requestUpdate();
+  }
+
+  _selectSoundMode(mode) {
+    const targetEntity = this._getSoundModeInfo().entityId || this.currentEntityId;
+    if (!targetEntity || !mode) return;
+    selectSoundMode(this.hass, targetEntity, mode);
+    this._closeEntityOptions();
   }
   _closeGrouping() {
     if (this._cardType === "group_players") return;

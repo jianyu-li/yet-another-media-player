@@ -550,6 +550,7 @@ export default {
       more_info: "Mehr Info",
       search: "Suche",
       source: "Quelle",
+      sound_mode: "Klangmodus",
       remote_controls: "Fernbedienung",
       show_lyrics: "Songtext",
       hide_lyrics: "Songtext ausblenden",

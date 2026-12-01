@@ -559,6 +559,7 @@ export default {
       more_info: "Meer Info",
       search: "Zoeken",
       source: "Bron",
+      sound_mode: "Geluidsmodus",
       remote_controls: "Afstandsbediening",
       show_lyrics: "Songtekst",
       hide_lyrics: "Songtekst verbergen",

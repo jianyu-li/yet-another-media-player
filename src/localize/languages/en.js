@@ -541,6 +541,7 @@ export default {
       more_info: "More Info",
       search: "Search",
       source: "Source",
+      sound_mode: "Sound Mode",
       remote_controls: "Remote",
       show_lyrics: "Lyrics",
       hide_lyrics: "Hide Lyrics",

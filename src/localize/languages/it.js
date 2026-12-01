@@ -536,6 +536,7 @@ export default {
       more_info: "Più info",
       search: "Cerca",
       source: "Sorgente",
+      sound_mode: "Modalità audio",
       remote_controls: "Telecomando",
       show_lyrics: "Testi",
       hide_lyrics: "Nascondi testi",

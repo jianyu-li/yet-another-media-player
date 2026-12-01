@@ -39,6 +39,8 @@ export const CANONICAL_MENU_OPTION_MAP = Object.freeze({
   moreinfo: "more_info",
   search: "search",
   source: "source",
+  sound_mode: "sound_mode",
+  soundmode: "sound_mode",
   transfer_queue: "transfer_queue",
   queue: "transfer_queue",
   group_players: "group_players",

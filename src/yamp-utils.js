@@ -351,6 +351,7 @@ export function evaluateJsTemplate(templateStr, hass, context = {}, compiledCach
         "is_players",
         "is_group_players",
         "is_source",
+        "is_sound_mode",
         "is_lyrics",
         "is_options",
         "is_transfer_queue",
@@ -382,6 +383,7 @@ export function evaluateJsTemplate(templateStr, hass, context = {}, compiledCach
       context?.is_players ?? context?.is_grouping,
       context?.is_group_players ?? context?.is_grouping,
       context?.is_source,
+      context?.is_sound_mode,
       context?.is_lyrics,
       context?.is_options,
       context?.is_transfer_queue ?? context?.is_grouping,
@@ -1829,4 +1831,52 @@ export function isPodcastOrAudiobook(stateObj) {
     return true;
   }
   return false;
+}
+
+/**
+ * Resolve the entity and sound mode list/current mode for a selected player,
+ * checking the main entity first and falling back to a linked media_player volume_entity.
+ *
+ * @param {import("./types.d.ts").HomeAssistant|null|undefined} hass
+ * @param {string|null|undefined} mainEntityId
+ * @param {string|null|undefined} volumeEntityId
+ * @returns {{ entityId: string|null, soundModeList: string[], currentSoundMode: string|null }}
+ */
+export function resolveSoundModeSource(hass, mainEntityId, volumeEntityId) {
+  const states = hass?.states;
+  if (states && mainEntityId) {
+    const mainState = states[mainEntityId];
+    const mainList = mainState?.attributes?.sound_mode_list;
+    if (Array.isArray(mainList) && mainList.length > 0) {
+      return {
+        entityId: mainEntityId,
+        soundModeList: mainList,
+        currentSoundMode: mainState?.attributes?.sound_mode ?? null,
+      };
+    }
+  }
+
+  if (
+    states &&
+    volumeEntityId &&
+    volumeEntityId !== mainEntityId &&
+    typeof volumeEntityId === "string" &&
+    volumeEntityId.startsWith("media_player.")
+  ) {
+    const volState = states[volumeEntityId];
+    const volList = volState?.attributes?.sound_mode_list;
+    if (Array.isArray(volList) && volList.length > 0) {
+      return {
+        entityId: volumeEntityId,
+        soundModeList: volList,
+        currentSoundMode: volState?.attributes?.sound_mode ?? null,
+      };
+    }
+  }
+
+  return {
+    entityId: null,
+    soundModeList: [],
+    currentSoundMode: null,
+  };
 }

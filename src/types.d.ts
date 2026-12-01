@@ -379,6 +379,7 @@ export interface TemplateContext {
   is_players?: boolean;
   is_group_players?: boolean;
   is_source?: boolean;
+  is_sound_mode?: boolean;
   is_lyrics?: boolean;
   is_options?: boolean;
   is_transfer_queue?: boolean;
@@ -1099,6 +1100,17 @@ export interface YetAnotherMediaPlayerCard {
   _collapsedMode?: "standard" | "mini" | "tiny";
   _isTinyMode?: boolean;
   _tinyChipOverlayOpen?: boolean;
+  _showSourceList?: boolean;
+  _showSoundModeList?: boolean;
+  _openSoundModeList?: () => void;
+  _closeSoundModeList?: () => void;
+  _selectSoundMode?: (mode: string) => void;
+  _renderSoundModeSheet?: (soundModeList: string[], currentSoundMode: string | null) => any;
+  _renderSourceListSheet?: (
+    sourceList: string[],
+    sourceLetters: string[],
+    availableSourceFirstLetters: Set<string>
+  ) => any;
   templateController?: TemplateController;
   lyricsController?: LyricsController;
   artworkController?: ArtworkController;
