@@ -127,11 +127,15 @@ const GESTURE_DOUBLE_TAP_IGNORE_NATIVE_DELAY = 500;
 const GESTURE_TAP_DELAY = 300;
 const GESTURE_SWIPE_THRESHOLD = 50;
 
+const KIOSK_INTERACTION_HOLD_TIMEOUT_MS = 60000;
 let cachedKioskDeviceName = "";
 let kioskDeviceInfoPromise = null;
+/** @type {Set<any>} */
+const activeKioskHoldCards = new Set();
 export function _resetKioskSatelliteCacheForTests() {
   cachedKioskDeviceName = "";
   kioskDeviceInfoPromise = null;
+  activeKioskHoldCards.clear();
 }
 
 window.customCards = window.customCards || [];
@@ -1272,8 +1276,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._searchLoading = false;
     this._kioskObscured = false;
     this._kioskInteractionActive = false;
+    this._kioskHoldExpired = false;
+    /** @type {any} */
+    this._kioskInteractionTimer = null;
+    this._lastKioskActivityResetAt = 0;
     this._kioskDeviceName = "";
     this._kioskListenersAttached = false;
+    this._kioskActivityListenersAttached = false;
     this._searchResults = [];
     this._searchDisplaySortOverride = null;
     this._searchError = "";
@@ -3194,7 +3203,18 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     const allowedFits = new Set(["cover", "contain", "fill", "scale-down", "none", "scaled-contain", "scaled-contain-alternate", "no_artwork"]);
     this._baseArtworkObjectFit = allowedFits.has(config.artwork_object_fit) ? config.artwork_object_fit : "cover";
     this._extendArtwork = config.extend_artwork === true;
-    this._idleScreen = config.idle_screen || "default";
+    const prevIdleScreen = this._idleScreen;
+    const nextIdleScreen = config.idle_screen || "default";
+    if (
+      this._idleScreenApplied &&
+      prevIdleScreen !== nextIdleScreen &&
+      this._cardType !== "search" &&
+      this._cardType !== "up_next"
+    ) {
+      this._hideSearchSheetInOptions?.();
+      this._showEntityOptions = false;
+    }
+    this._idleScreen = nextIdleScreen;
     this._idleScreenApplied = false;
     this._hasSeenPlayback = false;
     this._appearance = config.appearance || "automatic";
@@ -5626,6 +5646,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (this._showResolvedEntities) this._showResolvedEntities = false;
     if (this._showSourceMenu) this._showSourceMenu = false;
     if (this._lyricsActive) this._lyricsActive = false;
+    if (this._activeSearchRowMenuId) this._activeSearchRowMenuId = null;
+    if (this._searchActiveOptionsItem) this._searchActiveOptionsItem = null;
+    if (this._idleScreenApplied) this._idleScreenApplied = false;
     this._removeSourceDropdownOutsideHandler?.();
     this._searchController?.clearFocusTimers?.();
     this._removeSearchSwipeHandlers?.();
@@ -5805,6 +5828,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           this._openQuickSearchOverlay();
           break;
         case "search-recently-played":
+          this._idleScreenApplied = false;
           this._showEntityOptions = true;
           this._showSearchSheetInOptions("recently-played");
           setTimeout(() => {
@@ -5812,6 +5836,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           }, 0);
           break;
         case "search-next-up":
+          this._idleScreenApplied = false;
           this._showEntityOptions = true;
           this._showSearchSheetInOptions("next-up");
           setTimeout(() => {
@@ -5819,6 +5844,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           }, 0);
           break;
         case "source":
+          this._idleScreenApplied = false;
           this._showEntityOptions = true;
           this._showSourceList = true;
           this._showSoundModeList = false;
@@ -5828,6 +5854,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           break;
         case "sound-mode":
         case "sound_mode":
+          this._idleScreenApplied = false;
           this._showEntityOptions = true;
           this._showSoundModeList = true;
           this._showSourceList = false;
@@ -9043,7 +9070,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   _initKioskSatellite() {
     this._kioskObscured = false;
-    this._kioskInteractionActive = false;
+    this._kioskHoldExpired = false;
+    this._lastKioskActivityResetAt = 0;
+    this._releaseKioskInteractionHold();
 
     if (!isKioskSatellite()) return;
 
@@ -9106,6 +9135,15 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       window.addEventListener("kiosksatellite:kiosk-state", this._handleKioskState);
       this._kioskListenersAttached = true;
     }
+
+    if (!this._kioskActivityListenersAttached && typeof this.addEventListener === "function") {
+      this._handleKioskUserActivity = () => this._onKioskUserActivity();
+      this.addEventListener("pointerdown", this._handleKioskUserActivity, { passive: true });
+      this.addEventListener("keydown", this._handleKioskUserActivity, { passive: true });
+      this.addEventListener("input", this._handleKioskUserActivity, { passive: true });
+      this.addEventListener("wheel", this._handleKioskUserActivity, { passive: true });
+      this._kioskActivityListenersAttached = true;
+    }
   }
 
   _applyKioskState(state) {
@@ -9130,17 +9168,135 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     }
   }
 
+  _hasTransientMenuOpen() {
+    if (this._isTinyMode) {
+      return Boolean(this._tinyChipOverlayOpen);
+    }
+
+    const hasSubOverlay = Boolean(
+      this._showSourceList ||
+      this._showSoundModeList ||
+      this._showAnnounceSheet ||
+      this._showTransferQueue ||
+      this._showResolvedEntities ||
+      this._showSourceMenu ||
+      this._searchActiveOptionsItem ||
+      this._activeSearchRowMenuId ||
+      this._queueActionsMenuOpenId
+    );
+
+    if (this._cardType === "search" || this._cardType === "up_next") {
+      return Boolean(hasSubOverlay || this._showGrouping || this._showRemoteControl);
+    }
+
+    if (this._cardType === "group_players") {
+      return Boolean(hasSubOverlay || this._showSearchInSheet || this._showRemoteControl);
+    }
+
+    if (this._cardType === "remote_control") {
+      return Boolean(hasSubOverlay || this._showGrouping || this._showSearchInSheet);
+    }
+
+    // Idle screens (e.g. idle_screen: "search") are resting states, not active interactions
+    if (this._idleScreenApplied) {
+      return Boolean(hasSubOverlay || this._showGrouping || this._showRemoteControl);
+    }
+
+    return Boolean(
+      this._showEntityOptions ||
+      this._showGrouping ||
+      this._showSearchInSheet ||
+      this._showRemoteControl ||
+      hasSubOverlay
+    );
+  }
+
+  _shouldHoldKioskInteraction() {
+    // Only hold for transient user-opened menus or user-toggled full-screen override;
+    // static/template config full_screen, idle screens, and dedicated card_type resting views must not block screensavers.
+    return Boolean(this._hasTransientMenuOpen() || this._fullScreenOverride === true);
+  }
+
+  _clearKioskInteractionTimer() {
+    if (this._kioskInteractionTimer) {
+      clearTimeout(this._kioskInteractionTimer);
+      this._kioskInteractionTimer = null;
+    }
+  }
+
+  _scheduleKioskInteractionTimeout() {
+    this._clearKioskInteractionTimer();
+    this._lastKioskActivityResetAt = Date.now();
+    const rawTimeout = /** @type {any} */ (this)._kioskInteractionHoldTimeoutMs;
+    const timeoutMs =
+      typeof rawTimeout === "number" && Number.isFinite(rawTimeout) && rawTimeout > 0
+        ? rawTimeout
+        : KIOSK_INTERACTION_HOLD_TIMEOUT_MS;
+    this._kioskInteractionTimer = setTimeout(() => {
+      this._kioskInteractionTimer = null;
+      this._kioskHoldExpired = true;
+      this._releaseKioskInteractionHold();
+    }, timeoutMs);
+    if (typeof this._kioskInteractionTimer?.unref === "function") {
+      this._kioskInteractionTimer.unref();
+    }
+  }
+
+  _onKioskUserActivity() {
+    if (!this._kioskInteractionActive && !this._kioskHoldExpired) return;
+    if (this._kioskHoldExpired) {
+      this._kioskHoldExpired = false;
+      this._syncKioskInteractionHold();
+      return;
+    }
+    const now = Date.now();
+    if (now - (this._lastKioskActivityResetAt || 0) < 1000) return;
+    this._scheduleKioskInteractionTimeout();
+  }
+
+  _acquireKioskInteractionHold() {
+    if (this._kioskInteractionActive) return;
+    const wasEmpty = activeKioskHoldCards.size === 0;
+    activeKioskHoldCards.add(this);
+    this._kioskInteractionActive = true;
+    this._scheduleKioskInteractionTimeout();
+    if (wasEmpty) {
+      const ks = typeof window !== "undefined" ? /** @type {any} */ (window).kioskSatellite : null;
+      if (typeof ks?.setInteractionActive === "function") {
+        ks.setInteractionActive(true, "yamp");
+      } else if (typeof ks?.pauseScreensaver === "function") {
+        ks.pauseScreensaver(true);
+      }
+    }
+  }
+
+  _releaseKioskInteractionHold() {
+    this._clearKioskInteractionTimer();
+    const hadThis = activeKioskHoldCards.delete(this);
+    const wasActive = Boolean(this._kioskInteractionActive);
+    this._kioskInteractionActive = false;
+    if ((hadThis || wasActive) && activeKioskHoldCards.size === 0) {
+      const ks = typeof window !== "undefined" ? /** @type {any} */ (window).kioskSatellite : null;
+      if (typeof ks?.setInteractionActive === "function") {
+        ks.setInteractionActive(false, "yamp");
+      } else if (typeof ks?.pauseScreensaver === "function") {
+        ks.pauseScreensaver(false);
+      }
+    }
+  }
+
   _syncKioskInteractionHold() {
     if (!isKioskSatellite() || this._isEditorPreview) return;
-    const shouldHold = Boolean(this.isAnyMenuOpen || this._isFullScreen);
-    if (Boolean(this._kioskInteractionActive) === shouldHold) return;
-    this._kioskInteractionActive = shouldHold;
-    const ks = /** @type {any} */ (window).kioskSatellite;
-    if (typeof ks?.setInteractionActive === "function") {
-      ks.setInteractionActive(shouldHold, "yamp");
-    } else if (typeof ks?.pauseScreensaver === "function") {
-      ks.pauseScreensaver(shouldHold);
+    const shouldHold = this._shouldHoldKioskInteraction();
+    if (!shouldHold) {
+      this._kioskHoldExpired = false;
+      if (this._kioskInteractionActive || activeKioskHoldCards.has(this)) {
+        this._releaseKioskInteractionHold();
+      }
+      return;
     }
+    if (this._kioskHoldExpired) return;
+    this._acquireKioskInteractionHold();
   }
 
   _cleanupKioskSatellite() {
@@ -9153,15 +9309,16 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._kioskListenersAttached = false;
     }
 
-    if (this._kioskInteractionActive) {
-      this._kioskInteractionActive = false;
-      const ks = typeof window !== "undefined" ? /** @type {any} */ (window).kioskSatellite : null;
-      if (typeof ks?.setInteractionActive === "function") {
-        ks.setInteractionActive(false, "yamp");
-      } else if (typeof ks?.pauseScreensaver === "function") {
-        ks.pauseScreensaver(false);
-      }
+    if (this._kioskActivityListenersAttached && typeof this.removeEventListener === "function") {
+      this.removeEventListener("pointerdown", this._handleKioskUserActivity);
+      this.removeEventListener("keydown", this._handleKioskUserActivity);
+      this.removeEventListener("input", this._handleKioskUserActivity);
+      this.removeEventListener("wheel", this._handleKioskUserActivity);
+      this._kioskActivityListenersAttached = false;
     }
+
+    this._kioskHoldExpired = false;
+    this._releaseKioskInteractionHold();
   }
 
   // Helper method to apply closing animations
@@ -9194,6 +9351,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._showAnnounceSheet = false;
       this._showResolvedEntities = false;
       this._showTransferQueue = false;
+      this._showRemoteControl = false;
+      this._activeSearchRowMenuId = null;
+      this._searchActiveOptionsItem = null;
       this._transferQueuePendingTarget = null;
       this._transferQueueStatus = null;
       // Keep search open — re-show it
@@ -9210,6 +9370,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._showSearchInSheet = false;
       this._showResolvedEntities = false;
       this._showTransferQueue = false;
+      this._showRemoteControl = false;
+      this._activeSearchRowMenuId = null;
+      this._searchActiveOptionsItem = null;
       this._transferQueuePendingTarget = null;
       this._transferQueueStatus = null;
       this._showEntityOptions = true;
@@ -9239,6 +9402,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._showTransferQueue = false;
       this._transferQueuePendingTarget = null;
       this._transferQueueStatus = null;
+      this._activeSearchRowMenuId = null;
+      this._searchActiveOptionsItem = null;
+      this._idleScreenApplied = false;
       this._quickMenuInvoke = false;
       this.requestUpdate();
     }, 200);
@@ -9261,6 +9427,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._showSoundModeList = false;
       this._showAnnounceSheet = false;
       this._showTransferQueue = false;
+      this._showRemoteControl = false;
+      this._activeSearchRowMenuId = null;
+      this._searchActiveOptionsItem = null;
       this._transferQueuePendingTarget = null;
       this._transferQueueStatus = null;
       this._showResolvedEntities = false;
@@ -9273,6 +9442,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._showAnnounceSheet = false;
       this._showSearchInSheet = false;
       this._showTransferQueue = false;
+      this._showRemoteControl = false;
+      this._activeSearchRowMenuId = null;
+      this._searchActiveOptionsItem = null;
       this._transferQueuePendingTarget = null;
       this._transferQueueStatus = null;
       this._showResolvedEntities = false;
@@ -9298,6 +9470,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._showTransferQueue = false;
       this._transferQueuePendingTarget = null;
       this._transferQueueStatus = null;
+      this._activeSearchRowMenuId = null;
+      this._searchActiveOptionsItem = null;
+      this._idleScreenApplied = false;
       if (this._showGrouping) {
         // Close the grouping sheet and the overlay
         this._showGrouping = false;
@@ -9355,6 +9530,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     await this._updateTransferQueueAvailability({ refresh: true });
 
 
+    this._idleScreenApplied = false;
     this._showEntityOptions = true;
     this.requestUpdate();
     this.updateComplete.then(() => {
@@ -9370,6 +9546,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   // Grouping Helper Methods 
   _openGrouping() {
+    this._idleScreenApplied = false;
     this._showEntityOptions = true;  // ensure the overlay is visible
     this._showGrouping = true;       // show grouping sheet immediately
     this._showAnnounceSheet = false;
@@ -9519,6 +9696,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   _openRemoteControl() {
+    this._idleScreenApplied = false;
     this._showEntityOptions = true;
     this._showRemoteControl = true;
     this._showGrouping = false;
@@ -9629,6 +9807,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   // Source List Helper Methods
   _openSourceList() {
+    this._idleScreenApplied = false;
     this._showEntityOptions = true;
     this._showSourceList = true;
     this._showSoundModeList = false;
@@ -9649,6 +9828,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   _openSoundModeList() {
+    this._idleScreenApplied = false;
     this._showEntityOptions = true;
     this._showSoundModeList = true;
     this._showSourceList = false;
@@ -9680,6 +9860,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._announceStatusTimeout = null;
     }
     this._announceRequestToken = (this._announceRequestToken || 0) + 1;
+    this._idleScreenApplied = false;
     this._showEntityOptions = true;
     this._showAnnounceSheet = true;
     this._showGrouping = false;

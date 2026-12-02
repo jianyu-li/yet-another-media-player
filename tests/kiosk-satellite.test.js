@@ -770,5 +770,383 @@ describe("Kiosk Satellite Optimizations & Runtime Integrations", () => {
       card1._cleanupKioskSatellite();
       card2._cleanupKioskSatellite();
     });
+
+    it("does not hold interaction for idle_screen search modes unless a transient sub-overlay is opened", () => {
+      const setInteractionActiveMock = mock.fn();
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+      };
+
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card._isEditorPreviewCached = false;
+
+      for (const idleScreen of ["search", "search-recently-played", "search-next-up"]) {
+        card._idleScreen = idleScreen;
+        card._idleScreenApplied = true;
+        card._showEntityOptions = true;
+        card._showSearchInSheet = true;
+        card._syncKioskInteractionHold();
+
+        assert.equal(card._kioskInteractionActive, false);
+        assert.equal(setInteractionActiveMock.mock.calls.length, 0);
+      }
+
+      // Transient sub-overlay on top of idle screen does hold and releases cleanly when closed
+      card._activeSearchRowMenuId = "library://track/1";
+      card._syncKioskInteractionHold();
+      assert.equal(card._kioskInteractionActive, true);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 1);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[0].arguments, [true, "yamp"]);
+
+      card._activeSearchRowMenuId = null;
+      card._syncKioskInteractionHold();
+      assert.equal(card._kioskInteractionActive, false);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 2);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[1].arguments, [false, "yamp"]);
+
+      card._cleanupKioskSatellite();
+    });
+
+    it("does not hold interaction for dedicated card_type resting views unless a transient sub-overlay is opened", () => {
+      const setInteractionActiveMock = mock.fn();
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+      };
+
+      for (const cardType of ["search", "up_next", "group_players", "remote_control"]) {
+        const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+        card._isEditorPreviewCached = false;
+        card.config = { entities: ["media_player.office"], card_type: cardType };
+        card._showEntityOptions = true;
+        card._showSearchInSheet = cardType === "search" || cardType === "up_next";
+        card._showGrouping = cardType === "group_players";
+        card._showRemoteControl = cardType === "remote_control";
+        card._syncKioskInteractionHold();
+
+        assert.equal(card._kioskInteractionActive, false);
+        assert.equal(setInteractionActiveMock.mock.calls.length, 0);
+        card._cleanupKioskSatellite();
+      }
+
+      // Opening a transient sub-overlay on top of dedicated search card does hold and releases
+      const searchCard = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      searchCard._isEditorPreviewCached = false;
+      searchCard.config = { entities: ["media_player.office"], card_type: "search" };
+      searchCard._showEntityOptions = true;
+      searchCard._showSearchInSheet = true;
+      searchCard._showGrouping = true;
+      searchCard._syncKioskInteractionHold();
+
+      assert.equal(searchCard._kioskInteractionActive, true);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 1);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[0].arguments, [true, "yamp"]);
+
+      searchCard._showGrouping = false;
+      searchCard._syncKioskInteractionHold();
+      assert.equal(searchCard._kioskInteractionActive, false);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 2);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[1].arguments, [false, "yamp"]);
+
+      searchCard._cleanupKioskSatellite();
+    });
+
+    it("does not hold interaction for static config full_screen, only user-toggled _fullScreenOverride", () => {
+      const setInteractionActiveMock = mock.fn();
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+      };
+
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card._isEditorPreviewCached = false;
+      card.config = { entities: ["media_player.office"], full_screen: true };
+      card._fullScreenOverride = null;
+      card._syncKioskInteractionHold();
+
+      assert.equal(card._isFullScreen, true);
+      assert.equal(card._kioskInteractionActive, false);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 0);
+
+      // User toggles full screen on -> holds
+      card._fullScreenOverride = true;
+      card._syncKioskInteractionHold();
+      assert.equal(card._kioskInteractionActive, true);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 1);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[0].arguments, [true, "yamp"]);
+
+      // User exits full screen -> releases
+      card._fullScreenOverride = false;
+      card._syncKioskInteractionHold();
+      assert.equal(card._kioskInteractionActive, false);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 2);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[1].arguments, [false, "yamp"]);
+
+      card._cleanupKioskSatellite();
+    });
+
+    it("releases hold after inactivity timeout, ignores passive syncs while expired, and re-acquires on user activity", async () => {
+      const setInteractionActiveMock = mock.fn();
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+      };
+
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card._isEditorPreviewCached = false;
+      card._kioskInteractionHoldTimeoutMs = 20;
+      card._showEntityOptions = true;
+      card._syncKioskInteractionHold();
+
+      assert.equal(card._kioskInteractionActive, true);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 1);
+
+      await new Promise((r) => setTimeout(r, 45));
+
+      assert.equal(card._kioskInteractionActive, false);
+      assert.equal(card._kioskHoldExpired, true);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 2);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[1].arguments, [false, "yamp"]);
+
+      // Passive hass/updated sync does not re-acquire while expired
+      card._syncKioskInteractionHold();
+      assert.equal(card._kioskInteractionActive, false);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 2);
+
+      // User activity re-acquires hold cleanly
+      card._onKioskUserActivity();
+      assert.equal(card._kioskHoldExpired, false);
+      assert.equal(card._kioskInteractionActive, true);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 3);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[2].arguments, [true, "yamp"]);
+
+      card._cleanupKioskSatellite();
+    });
+
+    it("clears _activeSearchRowMenuId and _searchActiveOptionsItem when closing search or entering tiny mode", () => {
+      const setInteractionActiveMock = mock.fn();
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+      };
+
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card._isEditorPreviewCached = false;
+      card.config = { entities: ["media_player.office"], card_type: "default" };
+      card._showEntityOptions = true;
+      card._showSearchInSheet = true;
+      card._quickMenuInvoke = true;
+      card._activeSearchRowMenuId = "library://track/42";
+      card._searchActiveOptionsItem = { media_content_id: "library://track/42" };
+      card._syncKioskInteractionHold();
+      assert.equal(card._kioskInteractionActive, true);
+
+      card._hideSearchSheetInOptions();
+      assert.equal(card._activeSearchRowMenuId, null);
+      assert.equal(card._searchActiveOptionsItem, null);
+      assert.equal(card.isAnyMenuOpen, false);
+      card._syncKioskInteractionHold();
+      assert.equal(card._kioskInteractionActive, false);
+
+      // Tiny mode cleanup also clears leaked search menu flags
+      card._showEntityOptions = true;
+      card._activeSearchRowMenuId = "library://track/99";
+      card._searchActiveOptionsItem = { media_content_id: "library://track/99" };
+      card._idleScreenApplied = true;
+      card._clearMenuFlagsForTinyMode();
+      assert.equal(card._activeSearchRowMenuId, null);
+      assert.equal(card._searchActiveOptionsItem, null);
+      assert.equal(card._idleScreenApplied, false);
+      assert.equal(card.isAnyMenuOpen, false);
+
+      card._cleanupKioskSatellite();
+    });
+
+    it("setConfig closes previously applied idle search screen when idle_screen changes to default", () => {
+      const setInteractionActiveMock = mock.fn();
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+      };
+
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card._isEditorPreviewCached = false;
+      card.setConfig({ entities: ["media_player.office"], idle_screen: "search" });
+      card._idleScreenApplied = true;
+      card._showEntityOptions = true;
+      card._showSearchInSheet = true;
+      card._syncKioskInteractionHold();
+      assert.equal(card._kioskInteractionActive, false);
+
+      card.setConfig({ entities: ["media_player.office"], idle_screen: "default" });
+      assert.equal(card._idleScreen, "default");
+      assert.equal(card._idleScreenApplied, false);
+      assert.equal(card._showEntityOptions, false);
+      assert.equal(card._showSearchInSheet, false);
+      assert.equal(card.isAnyMenuOpen, false);
+      card._syncKioskInteractionHold();
+      assert.equal(card._kioskInteractionActive, false);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 0);
+
+      card._cleanupKioskSatellite();
+    });
+
+    it("reference-counts interaction holds across multiple YAMP cards", () => {
+      const setInteractionActiveMock = mock.fn();
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+      };
+
+      const card1 = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      const card2 = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card1._isEditorPreviewCached = false;
+      card2._isEditorPreviewCached = false;
+
+      // Card 1 acquires hold (0 -> 1)
+      card1._showEntityOptions = true;
+      card1._syncKioskInteractionHold();
+      assert.equal(setInteractionActiveMock.mock.calls.length, 1);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[0].arguments, [true, "yamp"]);
+
+      // Card 2 also acquires hold (1 -> 2): should not re-call native bridge
+      card2._showGrouping = true;
+      card2._syncKioskInteractionHold();
+      assert.equal(setInteractionActiveMock.mock.calls.length, 1);
+
+      // Card 1 closes (2 -> 1): hold remains active
+      card1._showEntityOptions = false;
+      card1._syncKioskInteractionHold();
+      assert.equal(card1._kioskInteractionActive, false);
+      assert.equal(card2._kioskInteractionActive, true);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 1);
+
+      // Card 2 disconnects (1 -> 0): releases native hold
+      card2._cleanupKioskSatellite();
+      assert.equal(card2._kioskInteractionActive, false);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 2);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[1].arguments, [false, "yamp"]);
+
+      card1._cleanupKioskSatellite();
+    });
+
+    it("_initKioskSatellite releases any prior hold from activeKioskHoldCards even without _cleanupKioskSatellite", () => {
+      const setInteractionActiveMock = mock.fn();
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+      };
+
+      const card1 = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      const card2 = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card1._isEditorPreviewCached = false;
+      card2._isEditorPreviewCached = false;
+
+      card1._showEntityOptions = true;
+      card1._syncKioskInteractionHold();
+      assert.equal(setInteractionActiveMock.mock.calls.length, 1);
+
+      // Re-init card1 while isKioskSatellite becomes false (no prior _cleanupKioskSatellite)
+      delete g.window.kioskSatellite;
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+      };
+      // Temporarily simulate re-init releasing card1 cleanly while card2 is not holding
+      card1._initKioskSatellite();
+      assert.equal(card1._kioskInteractionActive, false);
+      assert.equal(setInteractionActiveMock.mock.calls.length, 2);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[1].arguments, [false, "yamp"]);
+
+      // Now card2 acquires and releases cleanly (proving card1 was not orphaned in activeKioskHoldCards)
+      card2._showEntityOptions = true;
+      card2._syncKioskInteractionHold();
+      assert.equal(setInteractionActiveMock.mock.calls.length, 3);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[2].arguments, [true, "yamp"]);
+
+      card2._showEntityOptions = false;
+      card2._syncKioskInteractionHold();
+      assert.equal(setInteractionActiveMock.mock.calls.length, 4);
+      assert.deepEqual(setInteractionActiveMock.mock.calls[3].arguments, [false, "yamp"]);
+
+      card1._cleanupKioskSatellite();
+      card2._cleanupKioskSatellite();
+    });
+
+    it("dedicated card close paths clear _activeSearchRowMenuId, _searchActiveOptionsItem, and _showRemoteControl", () => {
+      const setInteractionActiveMock = mock.fn();
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+      };
+
+      for (const cardType of ["search", "group_players"]) {
+        const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+        card._isEditorPreviewCached = false;
+        card.config = { entities: ["media_player.office"], card_type: cardType };
+        card._showEntityOptions = true;
+        card._showSearchInSheet = cardType === "search";
+        card._showGrouping = cardType === "group_players";
+
+        card._showRemoteControl = true;
+        card._activeSearchRowMenuId = "library://track/77";
+        card._searchActiveOptionsItem = { media_content_id: "library://track/77" };
+        card._syncKioskInteractionHold();
+        assert.equal(card._kioskInteractionActive, true);
+
+        card._closeEntityOptions();
+        assert.equal(card._showRemoteControl, false);
+        assert.equal(card._activeSearchRowMenuId, null);
+        assert.equal(card._searchActiveOptionsItem, null);
+        assert.equal(card._shouldHoldKioskInteraction(), false);
+        card._syncKioskInteractionHold();
+        assert.equal(card._kioskInteractionActive, false);
+
+        card._showRemoteControl = true;
+        card._activeSearchRowMenuId = "library://track/88";
+        card._searchActiveOptionsItem = { media_content_id: "library://track/88" };
+        card._dismissWithAnimation();
+        assert.equal(card._showRemoteControl, false);
+        assert.equal(card._activeSearchRowMenuId, null);
+        assert.equal(card._searchActiveOptionsItem, null);
+        assert.equal(card._shouldHoldKioskInteraction(), false);
+
+        card._cleanupKioskSatellite();
+      }
+    });
+
+    it("menu_item actions clear _idleScreenApplied so user-opened overlays hold interaction", async () => {
+      const setInteractionActiveMock = mock.fn();
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+      };
+
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card._isEditorPreviewCached = false;
+      card.config = { entities: ["media_player.office"], idle_screen: "search" };
+      card._searchController.showSearchSheetInOptions = mock.fn();
+
+      card._idleScreenApplied = true;
+      await card._handleAction({ menu_item: "search-recently-played" });
+      assert.equal(card._idleScreenApplied, false);
+      assert.equal(card._showEntityOptions, true);
+      card._syncKioskInteractionHold();
+      assert.equal(card._kioskInteractionActive, true);
+
+      card._showEntityOptions = false;
+      card._syncKioskInteractionHold();
+      assert.equal(card._kioskInteractionActive, false);
+
+      card._idleScreenApplied = true;
+      await card._handleAction({ menu_item: "source" });
+      assert.equal(card._idleScreenApplied, false);
+      assert.equal(card._showSourceList, true);
+      card._syncKioskInteractionHold();
+      assert.equal(card._kioskInteractionActive, true);
+
+      card._cleanupKioskSatellite();
+    });
   });
 });

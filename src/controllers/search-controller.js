@@ -599,6 +599,7 @@ export class SearchController {
     if (!mockItem) return;
 
     this.host._showMediaTitleOptions = false;
+    this.host._idleScreenApplied = false;
     this.host._showEntityOptions = true;
     this.host._showSearchInSheet = true;
     this.host._dismissMenuAfterPlaylistAdd = true;
@@ -644,6 +645,7 @@ export class SearchController {
     if (!artist) return;
 
     this.host._openedSearchFromNowPlaying = true;
+    this.host._idleScreenApplied = false;
     this.host._showEntityOptions = true;
     this.host._showSearchInSheet = true;
     this.host._searchInputAutoFocused = false;
@@ -751,6 +753,7 @@ export class SearchController {
     if (!album) return;
 
     this.host._openedSearchFromNowPlaying = true;
+    this.host._idleScreenApplied = false;
     this.host._showEntityOptions = true;
     this.host._showSearchInSheet = true;
     this.host._searchInputAutoFocused = false;
@@ -915,6 +918,7 @@ export class SearchController {
 
   openQuickSearchOverlay(mode = "default") {
     this.host._quickMenuInvoke = true;
+    this.host._idleScreenApplied = false;
     this.host._showEntityOptions = true;
     this.showSearchSheetInOptions(mode);
     setTimeout(() => {
@@ -926,6 +930,8 @@ export class SearchController {
     if (this.host._cardType === "search" || this.host._cardType === "up_next") return;
     this.host._openedSearchFromNowPlaying = false;
     this.host._showSearchInSheet = false;
+    this.host._activeSearchRowMenuId = null;
+    this.host._searchActiveOptionsItem = null;
     this.host._searchHeadersRetracted = false;
     this.host._searchHeaderOffset = 0;
     this.host._searchHeaderNaturalHeight = 0;
