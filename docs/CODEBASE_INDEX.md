@@ -90,6 +90,5 @@ flowchart TD
 5. **Kiosk Satellite Integration & Optimization Invariants:**
    When running inside Kiosk Satellite (`isKioskSatellite()`), YAMP must:
    - Preserve Kiosk Satellite's _Filter dashboard updates_ optimization by discovering media players via `getMediaPlayerEntityIds()` (inspecting `hass.entities` registry before falling back to `hass.states` iteration).
-   - Bracket all open sheets, menus, and overlays (search, grouping, queue, source, options) via `_syncKioskInteractionHold` to call `window.kioskSatellite.setInteractionActive(true/false)`, preventing screensavers or view cycling while the user is actively interacting.
    - Pause progress scrub timers when the display is powered off or covered by an opaque screensaver.
    - Suppress the mobile `lock_screen_controls` background audio loop to prevent audio focus contention with native Kiosk Satellite sound engines.

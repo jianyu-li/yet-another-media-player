@@ -1125,7 +1125,6 @@ always_collapsed: |
 When running inside the [Kiosk Satellite](https://kiosksatellite.com/) Android app on wall tablets and smart displays, YAMP automatically provides `is_kiosk` and `kiosk_name` in its template context, alongside native runtime integration enhancements:
 
 - **Filter Dashboard Updates Compliance**: YAMP preserves Kiosk Satellite's *Filter dashboard updates* optimization by avoiding whole-state enumerations (`hass.states`), instead leveraging `hass.entities` registry to track and discover media players without generating unnecessary WebSocket bandwidth or render churn.
-- **Interaction Hold (`setInteractionActive`)**: Opening any YAMP sheet, menu, or overlay (search, grouping, transfer queue, source selector, or options) signals Kiosk Satellite to pause the screensaver and prevent view rotation so your browsing flow is never interrupted.
 - **Display Power & Screensaver Pausing**: When the kiosk screen turns off or enters an opaque screensaver, YAMP automatically pauses playback progress timers and background scrubbers to conserve tablet CPU and battery.
 - **Mobile Audio Loop Suppression**: YAMP automatically suppresses the silent background audio loop used by `lock_screen_controls` on mobile phones, preventing audio channel contention with Kiosk Satellite's native Sendspin or chime players.
 

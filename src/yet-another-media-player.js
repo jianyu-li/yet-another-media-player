@@ -1216,7 +1216,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._searchQuery = "";
     this._searchLoading = false;
     this._kioskObscured = false;
-    this._kioskInteractionActive = false;
     this._kioskDeviceName = "";
     this._kioskListenersAttached = false;
     this._searchResults = [];
@@ -5319,7 +5318,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         }, 500);
       }
     }
-    this._syncKioskInteractionHold();
 
     // Sync lock screen media controls (Web Media Session API)
     if (this._mediaSessionManager) {
@@ -8936,7 +8934,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   _initKioskSatellite() {
     this._kioskObscured = false;
-    this._kioskInteractionActive = false;
 
     if (!isKioskSatellite()) return;
 
@@ -9023,19 +9020,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     }
   }
 
-  _syncKioskInteractionHold() {
-    if (!isKioskSatellite() || this._isEditorPreview) return;
-    const shouldHold = Boolean(this.isAnyMenuOpen || this._isFullScreen);
-    if (Boolean(this._kioskInteractionActive) === shouldHold) return;
-    this._kioskInteractionActive = shouldHold;
-    const ks = /** @type {any} */ (window).kioskSatellite;
-    if (typeof ks?.setInteractionActive === "function") {
-      ks.setInteractionActive(shouldHold, "yamp");
-    } else if (typeof ks?.pauseScreensaver === "function") {
-      ks.pauseScreensaver(shouldHold);
-    }
-  }
-
   _cleanupKioskSatellite() {
     if (this._kioskListenersAttached && typeof window !== "undefined") {
       window.removeEventListener("kiosksatellite:screensaverstart", this._handleKioskScreensaverStart);
@@ -9044,16 +9028,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       window.removeEventListener("kiosksatellite:screenon", this._handleKioskScreenOn);
       window.removeEventListener("kiosksatellite:kiosk-state", this._handleKioskState);
       this._kioskListenersAttached = false;
-    }
-
-    if (this._kioskInteractionActive) {
-      this._kioskInteractionActive = false;
-      const ks = typeof window !== "undefined" ? /** @type {any} */ (window).kioskSatellite : null;
-      if (typeof ks?.setInteractionActive === "function") {
-        ks.setInteractionActive(false, "yamp");
-      } else if (typeof ks?.pauseScreensaver === "function") {
-        ks.pauseScreensaver(false);
-      }
     }
   }
 

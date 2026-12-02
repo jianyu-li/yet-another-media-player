@@ -486,7 +486,7 @@ describe("Kiosk Satellite Optimizations & Runtime Integrations", () => {
     });
   });
 
-  describe("6. Kiosk Satellite Lifecycle, Obscured Timer Pause & Interaction Bracketing", () => {
+  describe("6. Kiosk Satellite Lifecycle & Obscured Timer Pause", () => {
     it("_initKioskSatellite does nothing when not running on Kiosk Satellite", () => {
       delete g.window.kioskSatellite;
 
@@ -495,7 +495,6 @@ describe("Kiosk Satellite Optimizations & Runtime Integrations", () => {
 
       assert.equal(card._kioskListenersAttached, false);
       assert.equal(card._kioskObscured, false);
-      assert.equal(card._kioskInteractionActive, false);
     });
 
     it("_initKioskSatellite queries device info, caches name, probes initial state, and attaches listeners", async () => {
@@ -641,90 +640,59 @@ describe("Kiosk Satellite Optimizations & Runtime Integrations", () => {
       card._cleanupKioskSatellite();
     });
 
-    it("_syncKioskInteractionHold brackets interaction using setInteractionActive or pauseScreensaver", () => {
-      const setInteractionActiveMock = mock.fn();
+    it("_cleanupKioskSatellite removes window listeners", () => {
       g.window.kioskSatellite = {
         platform: "kiosksatellite",
-        setInteractionActive: setInteractionActiveMock,
-      };
-
-      const card = new YetAnotherMediaPlayerCard();
-      card._isEditorPreviewCached = false;
-
-      // 1. Menu open -> holds screensaver
-      card._showEntityOptions = true;
-      card._fullScreenOverride = false;
-      card._syncKioskInteractionHold();
-
-      assert.equal(card._kioskInteractionActive, true);
-      assert.equal(setInteractionActiveMock.mock.calls.length, 1);
-      assert.equal(setInteractionActiveMock.mock.calls[0].arguments[0], true);
-      assert.equal(setInteractionActiveMock.mock.calls[0].arguments[1], "yamp");
-
-      // 2. Fullscreen open while menu closes -> maintains hold without re-calling
-      card._showEntityOptions = false;
-      card._fullScreenOverride = true;
-      card._syncKioskInteractionHold();
-
-      assert.equal(card._kioskInteractionActive, true);
-      assert.equal(setInteractionActiveMock.mock.calls.length, 1);
-
-      // 3. All menus closed -> releases hold
-      card._fullScreenOverride = false;
-      card._syncKioskInteractionHold();
-
-      assert.equal(card._kioskInteractionActive, false);
-      assert.equal(setInteractionActiveMock.mock.calls.length, 2);
-      assert.equal(setInteractionActiveMock.mock.calls[1].arguments[0], false);
-      assert.equal(setInteractionActiveMock.mock.calls[1].arguments[1], "yamp");
-
-      // 4. Fallback to pauseScreensaver if setInteractionActive is not present
-      const pauseScreensaverMock = mock.fn();
-      g.window.kioskSatellite = {
-        platform: "kiosksatellite",
-        pauseScreensaver: pauseScreensaverMock,
-      };
-
-      card._showEntityOptions = true;
-      card._syncKioskInteractionHold();
-
-      assert.equal(card._kioskInteractionActive, true);
-      assert.equal(pauseScreensaverMock.mock.calls.length, 1);
-      assert.equal(pauseScreensaverMock.mock.calls[0].arguments[0], true);
-
-      card._showEntityOptions = false;
-      card._syncKioskInteractionHold();
-      assert.equal(pauseScreensaverMock.mock.calls.length, 2);
-      assert.equal(pauseScreensaverMock.mock.calls[1].arguments[0], false);
-    });
-
-    it("_cleanupKioskSatellite removes listeners and releases active interaction hold", () => {
-      const setInteractionActiveMock = mock.fn();
-      g.window.kioskSatellite = {
-        platform: "kiosksatellite",
-        setInteractionActive: setInteractionActiveMock,
       };
 
       const card = new YetAnotherMediaPlayerCard();
       card._isEditorPreviewCached = false;
       card._initKioskSatellite();
-
-      card._showEntityOptions = true;
-      card._syncKioskInteractionHold();
-      assert.equal(card._kioskInteractionActive, true);
+      assert.equal(card._kioskListenersAttached, true);
 
       // Disconnect / cleanup
       card._cleanupKioskSatellite();
 
       assert.equal(card._kioskListenersAttached, false);
-      assert.equal(card._kioskInteractionActive, false);
-      assert.equal(setInteractionActiveMock.mock.calls.length, 2);
-      assert.equal(setInteractionActiveMock.mock.calls[1].arguments[0], false);
-      assert.equal(setInteractionActiveMock.mock.calls[1].arguments[1], "yamp");
 
       // Window events should no longer affect obscured state
       g.window.dispatchEvent(new CustomEvent("kiosksatellite:screenoff"));
       assert.equal(card._kioskObscured, false);
+    });
+
+    it("never calls setInteractionActive or pauseScreensaver when menus, idle screens, dedicated modes, or full screen are active", () => {
+      const setInteractionActiveMock = mock.fn();
+      const pauseScreensaverMock = mock.fn();
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+        pauseScreensaver: pauseScreensaverMock,
+      };
+
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card._isEditorPreviewCached = false;
+      card.hass = { states: {} };
+      card.setConfig({ entities: ["media_player.office"], idle_screen: "search" });
+      card._initKioskSatellite();
+
+      card._showEntityOptions = true;
+      card._showSearchInSheet = true;
+      card._idleScreenApplied = true;
+      card._fullScreenOverride = true;
+      card.updated(new Map(/** @type {Array<[string, any]>} */ ([["hass", { states: {} }]])));
+
+      card.setConfig({ entities: ["media_player.office"], card_type: "search", full_screen: true });
+      card.updated(new Map(/** @type {Array<[string, any]>} */ ([["config", {}]])));
+
+      card._showEntityOptions = false;
+      card._showSearchInSheet = false;
+      card._fullScreenOverride = false;
+      card.updated(new Map(/** @type {Array<[string, any]>} */ ([["hass", { states: {} }]])));
+
+      card._cleanupKioskSatellite();
+
+      assert.equal(setInteractionActiveMock.mock.calls.length, 0);
+      assert.equal(pauseScreensaverMock.mock.calls.length, 0);
     });
 
     it("_initKioskSatellite catches sync throw in getDeviceInfo, retries after rejection, and ignores callbacks when disconnected", async () => {
