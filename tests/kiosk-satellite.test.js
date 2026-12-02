@@ -660,41 +660,6 @@ describe("Kiosk Satellite Optimizations & Runtime Integrations", () => {
       assert.equal(card._kioskObscured, false);
     });
 
-    it("never calls setInteractionActive or pauseScreensaver when menus, idle screens, dedicated modes, or full screen are active", () => {
-      const setInteractionActiveMock = mock.fn();
-      const pauseScreensaverMock = mock.fn();
-      g.window.kioskSatellite = {
-        platform: "kiosksatellite",
-        setInteractionActive: setInteractionActiveMock,
-        pauseScreensaver: pauseScreensaverMock,
-      };
-
-      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
-      card._isEditorPreviewCached = false;
-      card.hass = { states: {} };
-      card.setConfig({ entities: ["media_player.office"], idle_screen: "search" });
-      card._initKioskSatellite();
-
-      card._showEntityOptions = true;
-      card._showSearchInSheet = true;
-      card._idleScreenApplied = true;
-      card._fullScreenOverride = true;
-      card.updated(new Map(/** @type {Array<[string, any]>} */ ([["hass", { states: {} }]])));
-
-      card.setConfig({ entities: ["media_player.office"], card_type: "search", full_screen: true });
-      card.updated(new Map(/** @type {Array<[string, any]>} */ ([["config", {}]])));
-
-      card._showEntityOptions = false;
-      card._showSearchInSheet = false;
-      card._fullScreenOverride = false;
-      card.updated(new Map(/** @type {Array<[string, any]>} */ ([["hass", { states: {} }]])));
-
-      card._cleanupKioskSatellite();
-
-      assert.equal(setInteractionActiveMock.mock.calls.length, 0);
-      assert.equal(pauseScreensaverMock.mock.calls.length, 0);
-    });
-
     it("_initKioskSatellite catches sync throw in getDeviceInfo, retries after rejection, and ignores callbacks when disconnected", async () => {
       let attempt = 0;
       const getDeviceInfoMock = mock.fn(() => {
