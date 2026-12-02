@@ -583,5 +583,103 @@ export function renderBehaviorTab() {
         ></ha-icon>
       </div>
     </div>
+
+    <div class="config-section">
+      <div class="section-header">
+        <div class="section-title">${localize("editor.sections.behavior.announcements.title")}</div>
+        <div class="section-description">
+          ${localize("editor.sections.behavior.announcements.description")}
+        </div>
+      </div>
+      <div data-search-keys="tts_entity announce announcement tts" class="form-row">
+        <ha-selector
+          .hass=${this.hass}
+          .selector=${{ entity: { domain: "tts" } }}
+          .value=${this._config.tts_entity || ""}
+          label="${localize("editor.fields.tts_entity")}"
+          helper="${localize("editor.subtitles.tts_entity")}"
+          @value-changed=${(e) => this._updateConfig("tts_entity", e.detail.value || "")}
+        ></ha-selector>
+      </div>
+      <div data-search-keys="announcement_presets announce presets quick messages" class="form-row">
+        <span class="form-label">${localize("editor.fields.announcement_presets")}</span>
+        <div class="config-subtitle">${localize("editor.subtitles.announcement_presets")}</div>
+        ${(() => {
+          const presets = Array.isArray(this._config.announcement_presets)
+            ? this._config.announcement_presets
+            : [];
+          return html`
+            ${
+              presets.length > 0
+                ? html`
+                    <div style="display:flex;flex-direction:column;gap:4px;margin-top:8px;">
+                      ${presets.map(
+                        (preset, idx) => html`
+                          <div
+                            style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:6px;border:1px solid var(--divider-color,rgba(255,255,255,0.12));"
+                          >
+                            <span style="flex:1;min-width:0;overflow-wrap:anywhere;"
+                              >${preset}</span
+                            >
+                            <ha-icon
+                              class="icon-button icon-button-compact"
+                              icon="mdi:close"
+                              role="button"
+                              aria-label="${localize("common.clear")}"
+                              title="${localize("common.clear")}"
+                              @click=${() =>
+                                this._updateConfig(
+                                  "announcement_presets",
+                                  presets.filter((_, i) => i !== idx)
+                                )}
+                            ></ha-icon>
+                          </div>
+                        `
+                      )}
+                    </div>
+                  `
+                : nothing
+            }
+            <form
+              style="display:flex;align-items:center;gap:8px;margin-top:8px;"
+              @submit=${(e) => {
+                e.preventDefault();
+                const input = /** @type {HTMLInputElement | null} */ (
+                  e.currentTarget?.querySelector("#yamp-add-preset-input")
+                );
+                const val = input ? input.value.trim() : "";
+                if (!val || presets.includes(val)) {
+                  if (input) input.value = "";
+                  return;
+                }
+                this._updateConfig("announcement_presets", [...presets, val]);
+                if (input) input.value = "";
+              }}
+            >
+              <label
+                for="yamp-add-preset-input"
+                style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;"
+              >
+                ${localize("editor.fields.add_preset")}
+              </label>
+              <input
+                id="yamp-add-preset-input"
+                type="text"
+                placeholder="${localize("editor.placeholders.announcement_preset")}"
+                style="flex:1;min-width:0;padding:8px 10px;border-radius:4px;border:1px solid var(--divider-color,#666);background:var(--card-background-color,transparent);color:var(--primary-text-color);font:inherit;box-sizing:border-box;"
+              />
+              <button
+                type="submit"
+                title="${localize("editor.fields.add_preset")}"
+                aria-label="${localize("editor.fields.add_preset")}"
+                style="background:none;border:none;color:var(--primary-text-color);padding:0;cursor:pointer;display:inline-flex;align-items:center;"
+              >
+                <ha-icon class="icon-button icon-button-compact" icon="mdi:plus"></ha-icon>
+              </button>
+            </form>
+          `;
+        })()}
+      </div>
+    </div>
   `;
 }

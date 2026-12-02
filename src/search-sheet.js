@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import {
   isMusicAssistantEntity,
+  isMusicAssistantMediaUri,
   applyHostnameToUrl,
   isValidArtworkUrl,
   getCachedSecureThumbnail,
@@ -1561,16 +1562,35 @@ export function playSearchedMedia(hass, entityId, item) {
   return playMedia(hass, entityId, item.media_content_id, item.media_content_type);
 }
 
-// Check if a track is favorited in Music Assistant
+/**
+ * Check if a track is favorited in Music Assistant.
+ * @param {any} hass
+ * @param {string} mediaContentId
+ * @param {string | null} [entityId]
+ * @param {string | null} [trackName]
+ * @param {string | null} [artistName]
+ * @param {number} [searchResultsLimit]
+ * @param {{ disableMassQueue?: boolean }} [options]
+ * @returns {Promise<boolean>}
+ */
 export async function isTrackFavorited(
   hass,
   mediaContentId,
   entityId = null,
   trackName = null,
   artistName = null,
-  searchResultsLimit = 20
+  searchResultsLimit = 20,
+  options = {}
 ) {
   if (!mediaContentId) {
+    return false;
+  }
+
+  if (
+    typeof mediaContentId === "string" &&
+    mediaContentId.includes("://") &&
+    !isMusicAssistantMediaUri(mediaContentId)
+  ) {
     return false;
   }
 
@@ -1597,36 +1617,38 @@ export async function isTrackFavorited(
     }
 
     // Strategy 1: Direct targeted item lookup by URI via mass_queue integration (O(1) local DB lookup)
-    const mqConfigEntryId = await getMassQueueConfigEntryId(hass, targetEntityId);
-    if (mqConfigEntryId && mediaContentId.includes("://")) {
-      try {
-        const trackMsg = {
-          type: "call_service",
-          domain: "mass_queue",
-          service: "send_command",
-          service_data: {
-            command: "music/item_by_uri",
-            data: { uri: mediaContentId },
-            ...(mqConfigEntryId &&
-              mqConfigEntryId !== "auto" && { config_entry_id: mqConfigEntryId }),
-          },
-          return_response: true,
-        };
-        const trackRes = await hass.connection.sendMessagePromise(trackMsg);
-        const item = trackRes?.response?.response || trackRes?.response || trackRes?.result;
-        if (item && typeof item === "object") {
-          const fav =
-            typeof item.favorite === "boolean"
-              ? item.favorite
-              : typeof item.is_favorite === "boolean"
-                ? item.is_favorite
-                : null;
-          if (fav !== null) {
-            return fav;
+    if (options?.disableMassQueue !== true && isMusicAssistantMediaUri(mediaContentId)) {
+      const mqConfigEntryId = await getMassQueueConfigEntryId(hass, targetEntityId);
+      if (mqConfigEntryId) {
+        try {
+          const trackMsg = {
+            type: "call_service",
+            domain: "mass_queue",
+            service: "send_command",
+            service_data: {
+              command: "music/item_by_uri",
+              data: { uri: mediaContentId.trim() },
+              ...(mqConfigEntryId &&
+                mqConfigEntryId !== "auto" && { config_entry_id: mqConfigEntryId }),
+            },
+            return_response: true,
+          };
+          const trackRes = await hass.connection.sendMessagePromise(trackMsg);
+          const item = trackRes?.response?.response || trackRes?.response || trackRes?.result;
+          if (item && typeof item === "object") {
+            const fav =
+              typeof item.favorite === "boolean"
+                ? item.favorite
+                : typeof item.is_favorite === "boolean"
+                  ? item.is_favorite
+                  : null;
+            if (fav !== null) {
+              return fav;
+            }
           }
+        } catch (e) {
+          // Continue to fallback if mass_queue command fails
         }
-      } catch (e) {
-        // Continue to fallback if mass_queue command fails
       }
     }
 

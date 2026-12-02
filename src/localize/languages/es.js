@@ -102,6 +102,7 @@ export default {
     },
     placeholders: {
       search: "Buscar música...",
+      announcement_preset: "Añadir un mensaje predefinido...",
     },
     sections: {
       artwork: {
@@ -144,6 +145,11 @@ export default {
         lyrics: {
           title: "Letras",
           description: "Configure cómo se muestran las letras y cuándo aparecen.",
+        },
+        announcements: {
+          title: "Anuncios",
+          description:
+            "Configura los anuncios por voz (TTS) y los botones opcionales de mensajes rápidos.",
         },
       },
       look_and_feel: {
@@ -204,6 +210,11 @@ export default {
         "Elija cómo se muestra la tarjeta: Estándar (tarjeta completa), Mini (tarjeta compacta contraída) o Tiny (barra de una sola fila).",
       disable_mini_menu:
         "Vuelve a las listas estándar en lugar de usar los nuevos menús de cuadrícula mini en el modo 'Siempre contraído'.",
+      menu_style: "Elija cómo se organiza el menú principal de opciones.",
+      menu_quick_bar:
+        "Elija qué opciones de menú o acciones personalizadas aparecen en la barra rápida superior. Déjelo vacío para mostrar todas las opciones como mosaicos.",
+      only_available_hybrid_menu:
+        "Solo disponible cuando el estilo del menú está configurado en 'Barra rápida + Mosaicos'.",
       idle_screen: "Elegir pantalla a mostrar en reposo.",
       hide_controls: "Seleccionar controles a ocultar.",
       hide_remote_buttons:
@@ -285,6 +296,10 @@ export default {
         "Personaliza los colores del texto y los iconos. Acepta hex, nombres CSS, rgba o plantillas (predeterminado: color del tema).",
       queue_controls_style:
         "Elige si mostrar un tirador de arrastre o botones de movimento individuales para los elementos de la cola.",
+      tts_entity:
+        "Entidad de texto a voz utilizada para reproducir anuncios (déjalo vacío para detección automática).",
+      announcement_presets:
+        "Mensajes rápidos de un toque mostrados dentro de la pantalla de anuncios.",
     },
     titles: {
       edit_entity: "Editar entidad",
@@ -324,6 +339,8 @@ export default {
       hide_reorder_progress_toggle: "Ocultar progreso de reordenación",
       always_collapsed: "Siempre contraído",
       disable_mini_menu: "Desactivar menús de cuadrícula mini",
+      menu_style: "Estilo del menú",
+      menu_quick_bar: "Favoritos de la barra rápida",
       expand_on_search: "Expandir al buscar",
       script_var: "Variable script (yamp_entity)",
       use_ma_template: "Usar plantilla MA",
@@ -410,6 +427,9 @@ export default {
       lyrics_background_fade: "Desvanecimiento de fondo de letras (%)",
       background_fade: "Desvanecimiento de fondo (%)",
       queue_controls_style: "Estilo de controles de cola",
+      tts_entity: "Entidad TTS",
+      announcement_presets: "Mensajes rápidos de anuncio",
+      add_preset: "Añadir mensaje predefinido",
     },
     action_types: {
       menu: "Abrir un elemento del menú",
@@ -515,6 +535,12 @@ export default {
       "bottom left": "Abajo izquierda",
       "bottom right": "Abajo derecha",
     },
+    menu_styles: {
+      hybrid: "Barra rápida + Mosaicos",
+      grid: "Mosaicos de iconos",
+      grouped: "Lista categorizada",
+      list: "Lista clásica",
+    },
   },
   card: {
     sections: {
@@ -539,6 +565,8 @@ export default {
       more_info: "Más info",
       search: "Buscar",
       source: "Fuente",
+      sound_mode: "Modo de sonido",
+      announce: "Anunciar",
       remote_controls: "Mando a distancia",
       show_lyrics: "Letra",
       hide_lyrics: "Ocultar letra",
@@ -556,6 +584,10 @@ export default {
       active: "(Activo)",
       set_active_entity: "Establecer como entidad activa",
       active_entity: "Entidad activa",
+      section_media: "Multimedia",
+      section_device: "Dispositivo",
+      section_display: "Visualización",
+      section_actions: "Acciones",
     },
     remote: {
       title: "Mando a distancia",
@@ -568,6 +600,20 @@ export default {
       menu: "Menú",
       home: "Inicio",
       power: "Encendido",
+    },
+    announce: {
+      title: "Anunciar",
+      placeholder: "Escribe un anuncio...",
+      message_label: "Mensaje del anuncio",
+      send: "Enviar anuncio",
+      sending: "Enviando...",
+      sent: "Anuncio enviado",
+      error: "Error al enviar el anuncio",
+      targets: "Altavoces",
+      all_speakers: "Todos los altavoces",
+      presets: "Mensajes rápidos",
+      no_tts_entity:
+        "No se encontró ninguna entidad TTS. Configura una en la pestaña Comportamiento o añade una integración TTS en Home Assistant.",
     },
     grouping: {
       title: "Reproductores",

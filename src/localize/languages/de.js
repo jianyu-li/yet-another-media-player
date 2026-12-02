@@ -99,6 +99,7 @@ export default {
     },
     placeholders: {
       search: "Musik suchen...",
+      announcement_preset: "Schnellansage-Vorlage hinzufügen...",
     },
     sections: {
       artwork: {
@@ -146,6 +147,11 @@ export default {
         lyrics: {
           title: "Liedtexte",
           description: "Konfigurieren Sie, wie Liedtexte angezeigt werden und wann sie erscheinen.",
+        },
+        announcements: {
+          title: "Ansagen",
+          description:
+            "Konfigurieren Sie gesprochene TTS-Ansagen und optionale Kurznachricht-Schaltflächen.",
         },
       },
       look_and_feel: {
@@ -212,6 +218,11 @@ export default {
         "Wählen Sie, wie die Karte angezeigt wird: Standard (vollständige Karte), Mini (kompakte eingeklappte Karte) oder Tiny (einzeilige Leiste).",
       disable_mini_menu:
         "Kehrt zu Standardlisten zurück, anstatt die neuen Mini-Grid-Menüs im Modus 'Immer eingeklappt' zu verwenden.",
+      menu_style: "Wählen Sie, wie das Hauptoptionsmenü organisiert ist.",
+      menu_quick_bar:
+        "Wählen Sie, welche Menüoptionen oder benutzerdefinierten Aktionen in der oberen Schnellleiste erscheinen. Leer lassen, um alle Optionen als Kacheln anzuzeigen.",
+      only_available_hybrid_menu:
+        "Nur verfügbar, wenn der Menüstil auf 'Schnellleiste + Kacheln' eingestellt ist.",
       idle_screen: "Wählen Sie, welcher Bildschirm im Leerlauf automatisch angezeigt wird.",
       hide_controls:
         "Wählen Sie Steuerelemente aus, die für diese Entität ausgeblendet werden sollen.",
@@ -297,6 +308,9 @@ export default {
         "Text- und Symbolfarben anpassen. Akzeptiert Hex, CSS-Namen, RGBA oder Vorlagen (Standard: Theme-Farbe).",
       queue_controls_style:
         "Wählen Sie, ob ein Ziehgriff oder einzelne Bewegungstasten für Warteschlangenelemente angezeigt werden sollen.",
+      tts_entity:
+        "Text-to-Speech-Entität für Sprachansagen (leer lassen zur automatischen Erkennung).",
+      announcement_presets: "Direkte Kurznachrichten, die im Ansage-Fenster angezeigt werden.",
     },
     titles: {
       edit_entity: "Entität bearbeiten",
@@ -336,6 +350,8 @@ export default {
       hide_reorder_progress_toggle: "Neusortierungs-Fortschritt ausblenden",
       always_collapsed: "Immer eingeklappt",
       disable_mini_menu: "Mini-Grid-Menüs deaktivieren",
+      menu_style: "Menüstil",
+      menu_quick_bar: "Favoriten der Schnellleiste",
       expand_on_search: "Bei Suche ausklappen",
       script_var: "Skript-Variable (yamp_entity)",
       use_ma_template: "Template für Music Assistant Entität verwenden",
@@ -422,6 +438,9 @@ export default {
       background_fade: "Hintergrundüberblendung (%)",
       lyrics_background_fade: "Liedtext Hintergrundüberblendung (%)",
       queue_controls_style: "Warteschlangen-Steuerungsstil",
+      tts_entity: "TTS-Entität",
+      announcement_presets: "Ansage-Vorlagen",
+      add_preset: "Vorlage hinzufügen",
     },
     action_types: {
       menu: "Kartenmenüpunkt öffnen",
@@ -526,6 +545,12 @@ export default {
       "bottom left": "Unten links",
       "bottom right": "Unten rechts",
     },
+    menu_styles: {
+      hybrid: "Schnellleiste + Kacheln",
+      grid: "Symbol-Kacheln",
+      grouped: "Kategorisierte Liste",
+      list: "Klassische Liste",
+    },
   },
   card: {
     sections: {
@@ -550,6 +575,8 @@ export default {
       more_info: "Mehr Info",
       search: "Suche",
       source: "Quelle",
+      sound_mode: "Klangmodus",
+      announce: "Ansagen",
       remote_controls: "Fernbedienung",
       show_lyrics: "Songtext",
       hide_lyrics: "Songtext ausblenden",
@@ -567,6 +594,10 @@ export default {
       active: "(Aktiv)",
       set_active_entity: "Als aktive Entität festlegen",
       active_entity: "Aktive Entität",
+      section_media: "Medien",
+      section_device: "Gerät",
+      section_display: "Anzeige",
+      section_actions: "Aktionen",
     },
     remote: {
       title: "Fernbedienung",
@@ -579,6 +610,20 @@ export default {
       menu: "Menü",
       home: "Startseite",
       power: "Ein/Aus",
+    },
+    announce: {
+      title: "Ansagen",
+      placeholder: "Ansage eingeben...",
+      message_label: "Ansagetext",
+      send: "Ansage senden",
+      sending: "Wird gesendet...",
+      sent: "Ansage gesendet",
+      error: "Ansage konnte nicht gesendet werden",
+      targets: "Lautsprecher",
+      all_speakers: "Alle Lautsprecher",
+      presets: "Kurznachrichten",
+      no_tts_entity:
+        "Keine TTS-Entität gefunden. Konfigurieren Sie eine im Tab Verhalten oder fügen Sie eine TTS-Integration in Home Assistant hinzu.",
     },
     grouping: {
       title: "Player",

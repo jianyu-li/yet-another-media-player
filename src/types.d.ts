@@ -350,6 +350,9 @@ export interface YampCardConfig {
   hold_track_title_for_volume?: boolean;
   always_show_quick_group?: boolean;
   always_collapsed?: "standard" | "mini" | "tiny" | boolean | string;
+  disable_mini_menu?: boolean;
+  menu_style?: "hybrid" | "grid" | "grouped" | "list";
+  menu_quick_bar?: string[];
   hide_menu_player?: boolean;
   hide_active_entity_label?: boolean;
   hide_active_entity_label_on_idle?: boolean;
@@ -364,6 +367,8 @@ export interface YampCardConfig {
   auto_add_playing_entities?: boolean;
   auto_add_exclude?: string[];
   lrclib_url?: string;
+  tts_entity?: string;
+  announcement_presets?: string[];
   [key: string]: any;
 }
 
@@ -379,6 +384,8 @@ export interface TemplateContext {
   is_players?: boolean;
   is_group_players?: boolean;
   is_source?: boolean;
+  is_sound_mode?: boolean;
+  is_announce?: boolean;
   is_lyrics?: boolean;
   is_options?: boolean;
   is_transfer_queue?: boolean;
@@ -421,6 +428,8 @@ export interface LyricsLine {
 }
 
 export function normalizeCollapsedMode(value?: any): "standard" | "mini" | "tiny";
+export function normalizeMenuStyle(value?: any): "hybrid" | "grid" | "grouped" | "list";
+export function normalizeMenuQuickBar(value?: any): string[];
 export function getEntityName(
   hass?: HomeAssistant | null,
   stateOrEntityId?: HassEntity | string | null
@@ -1051,6 +1060,7 @@ export function resolveRemoteCommand(
 export const DEFAULT_SKIP_SECONDS: number;
 export const ANDROIDTV_REMOTE_COMMAND_MAP: Readonly<Record<string, string>>;
 export function isPodcastOrAudiobook(stateObj?: any): boolean;
+export function isMusicAssistantMediaUri(uri: unknown): boolean;
 export function renderControlsRow(params: {
   stateObj?: any;
   showStop?: boolean;
@@ -1098,6 +1108,30 @@ export interface YetAnotherMediaPlayerCard {
   _collapsedMode?: "standard" | "mini" | "tiny";
   _isTinyMode?: boolean;
   _tinyChipOverlayOpen?: boolean;
+  _showSourceList?: boolean;
+  _showSoundModeList?: boolean;
+  _openSoundModeList?: () => void;
+  _closeSoundModeList?: () => void;
+  _selectSoundMode?: (mode: string) => void;
+  _renderSoundModeSheet?: (soundModeList: string[], currentSoundMode: string | null) => any;
+  _showAnnounceSheet?: boolean;
+  _announceMessage?: string;
+  _announceTargets?: string[];
+  _announceStatus?: "idle" | "sending" | "sent" | "error";
+  _announceError?: string | null;
+  _announceStatusTimeout?: any;
+  _getTtsEntity?: () => string | null;
+  _openAnnounceSheet?: () => void;
+  _closeAnnounceSheet?: () => void;
+  _toggleAnnounceTarget?: (entityId: string) => void;
+  _toggleAllAnnounceTargets?: () => void;
+  _sendAnnouncement?: (message?: string) => Promise<void>;
+  _renderAnnounceSheet?: () => any;
+  _renderSourceListSheet?: (
+    sourceList: string[],
+    sourceLetters: string[],
+    availableSourceFirstLetters: Set<string>
+  ) => any;
   templateController?: TemplateController;
   lyricsController?: LyricsController;
   artworkController?: ArtworkController;
@@ -1184,6 +1218,10 @@ export interface YetAnotherMediaPlayerCard {
     sourceMaId: string;
     preventAutoSelect?: boolean;
   }) => Promise<void>;
+  _kioskObscured?: boolean;
+  _kioskDeviceName?: string;
+  _kioskListenersAttached?: boolean;
+  _cleanupKioskSatellite?: () => void;
   [key: string]: any;
 }
 

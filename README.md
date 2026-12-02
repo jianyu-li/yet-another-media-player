@@ -70,6 +70,8 @@ Below you will find a list of all configuration options.
 | `collapse_on_idle`         | boolean      | No           | `false`     | Collapse the card when nothing is playing                                                       |
 | `always_collapsed`         | choice       | No           | `standard`  | Collapsed display mode: `standard` (full card), `mini` (compact collapsed card), or `tiny` (ultra-compact single-row bar). Backwards compatible with legacy booleans (`false` &rarr; `standard`, `true` &rarr; `mini`) and dynamic templates ([Supports Templates](#template-support)) |
 | `disable_mini_menu`        | boolean      | No           | `false`     | Fallback to standard full-width lists instead of mini grid menus when in `mini` mode (does not apply to `tiny` or `standard`) |
+| `menu_style`               | choice       | No           | `hybrid`    | Main options menu layout: `hybrid` (Quick Bar + Tiles), `grid` (Icon Tiles), `grouped` (Categorized List), or `list` (Classic List) |
+| `menu_quick_bar`           | array/string | No           | `["more_info", "search", "group_players"]` | Customize favorite built-in menu options or custom menu actions shown as pills in the top Quick Bar (`hybrid` style); set to `[]` to show all options as tiles |
 | `expand_on_search`         | boolean      | No           | `false`     | Temporarily expand the card when search is open (only available in `mini` mode; `tiny` mode uses a single-row layout with no menu sheets) |
 | `hide_menu_player`         | boolean      | No           | `false`     | Hide persistent media controls in bottom sheet menus to reclaim space (only available in `standard` mode; disabled when collapsed in `mini` or `tiny` mode) |
 | `hide_reorder_progress`   | boolean      | No           | `false`     | Hide the floating queue re-ordering progress indicator at the bottom (also hidden if `hide_menu_player` is `true`) |
@@ -84,6 +86,8 @@ Below you will find a list of all configuration options.
 | `lyrics_source`           | choice       | No           | `mass_lrclib` | Choose where to fetch lyrics: `mass_lrclib` (MA with LRCLIB fallback), `mass` (MA only), `lrclib` (LRCLIB only), or `lrclib_mass` (LRCLIB with MA fallback). Note: MA sources require [mass_queue](#native-synced-lyrics-mass_queue) |
 | `lyrics_pre_roll`         | number       | No           | `0`       | Adjust the timing of lyric highlighting in seconds (positive to advance, negative to delay) |
 | `lrclib_url`              | string       | No           | `""`      | Custom LRCLIB API base URL for self-hosted instances (defaults to `https://lrclib.net`) ([Supports Templates](#template-support)) |
+| `tts_entity`              | string       | No           | `""`      | Optional Home Assistant `tts.*` entity override for spoken announcements (auto-detects an available `tts.*` entity when omitted) |
+| `announcement_presets`    | list         | No           | `[]`      | Optional list of quick-message strings displayed as one-tap buttons inside the Announcement sheet |
 |                                                                                                 |
 | **Search**                 |              |              |             |                                                                                                 |
 | `search_results_limit`     | number       | No           | `20`        | Maximum number of results to request per media category (artist/album/track/etc.) across favorites, recently played, and standard searches; set to `0` to fall back to Music Assistant’s own limits |
@@ -142,7 +146,7 @@ Below you will find a list of all configuration options.
 | `action`                   | string       | No           | —           | Set to `navigate` for navigation shortcuts, `sync_selected_entity` to sync the active entity to a helper, `select_entity` to read a helper and activate the matching chip, `prev_entity`/`next_entity` to navigate chips, `toggle_lock_screen_controls` to toggle lock screen controls *(Experimental)*, or `full_screen` / `toggle_full_screen` to toggle full-screen overlay mode |
 | `navigation_path`          | string       | No           | —           | Destination for navigation shortcuts (supports anchors like `#pop-up-menu`, relative paths, full URLs, or Kiosk Satellite schemes `ks://` and `app://`) |
 | `navigation_new_tab`       | boolean      | No           | `false`     | When `true`, external URLs open in a new browser tab instead of replacing the current view      |
-| `menu_item`                | string       | No           | —           | Opens a card menu by type: `search`, `search-recently-played`, `search-next-up`, `source`, `more-info`, `group-players`, `transfer-queue`, `main-menu`, `full-screen` |
+| `menu_item`                | string       | No           | —           | Opens a card menu by type: `search`, `search-recently-played`, `search-next-up`, `source`, `sound-mode`, `announce`, `more-info`, `group-players`, `transfer-queue`, `main-menu`, `full-screen` |
 | `placement`                | choice       | No           | `chip`      | Placement of the action: `chip` (Action Chip), `menu` (In Menu), `hidden` (Hidden - only triggerable via gestures), `replace_search`, `replace_power`, `replace_mute`, or `replace_favorite` ([Supports Templates](#template-support)) |
 | `card_trigger`             | choice       | No           | `none`      | Assign action to a card-level gesture: `none`, `tap`, `hold`, `double_tap`, `swipe_left`, or `swipe_right` (only for `hidden` actions) |
 | `script_variable`          | boolean      | No           | `false`     | Pass the currently selected entity as `yamp_entity` to a script                                 |
@@ -537,6 +541,8 @@ You can hide specific options from the options sheet menu globally at the card l
 - `more_info` - More info entity dialog
 - `search` - Music search sheet
 - `source` - Input source selector
+- `sound_mode` - Sound mode selector
+- `announce` - Spoken TTS announcement sheet
 - `transfer_queue` - Transfer queue sheet
 - `group_players` - Group players sheet
 - `remote_controls` - Remote control sheet
@@ -955,6 +961,8 @@ All templates have access to standard Home Assistant template functions (`states
 | `is_players` | `boolean` | `true` if the Players menu is open (`is_group_players` is also supported as an alias). |
 | `is_group_players` | `boolean` | `true` if the Players menu is open (alias for `is_players`). |
 | `is_source` | `boolean` | `true` if the source selection list is open. |
+| `is_sound_mode` | `boolean` | `true` if the sound mode selection sheet is open. |
+| `is_announce` | `boolean` | `true` if the TTS announcement sheet is open. |
 | `is_options` | `boolean` | `true` if the entity options menu is open. |
 | `is_transfer_queue` | `boolean` | `true` if the Players menu is open (legacy alias). |
 | `is_full_screen` | `boolean` | `true` if the card is currently in full-screen overlay mode (`is_fullscreen` is also supported as an alias). |

@@ -17,20 +17,21 @@ export function isKioskSatellite() {
 }
 
 /**
- * Return media player entity IDs without enumerating hass.states if entitiesRegistry is provided.
+ * Return entity IDs for a domain prefix without enumerating hass.states if entitiesRegistry is provided.
  * Keeps Kiosk Satellite's 'Filter dashboard updates' optimization active.
  * @param {Record<string, any>|null|undefined} states - hass.states object
+ * @param {string} domainPrefix - Entity domain prefix including dot (e.g. "media_player.", "tts.")
  * @param {Record<string, any>|null} [entitiesRegistry=null] - hass.entities registry
- * @returns {string[]} Array of media_player entity IDs
+ * @returns {string[]} Array of matching entity IDs
  */
-export function getMediaPlayerEntityIds(states, entitiesRegistry = null) {
+export function getDomainEntityIds(states, domainPrefix, entitiesRegistry = null) {
   if (entitiesRegistry && typeof entitiesRegistry === "object") {
     const registryKeys = Object.keys(entitiesRegistry);
     if (registryKeys.length > 0) {
       const ids = [];
       for (let i = 0; i < registryKeys.length; i++) {
         const id = registryKeys[i];
-        if (id.startsWith("media_player.") && !entitiesRegistry[id]?.disabled_by) {
+        if (id.startsWith(domainPrefix) && !entitiesRegistry[id]?.disabled_by) {
           ids.push(id);
         }
       }
@@ -39,10 +40,32 @@ export function getMediaPlayerEntityIds(states, entitiesRegistry = null) {
   }
 
   if (states && typeof states === "object") {
-    return Object.keys(states).filter((id) => id.startsWith("media_player."));
+    return Object.keys(states).filter((id) => id.startsWith(domainPrefix));
   }
 
   return [];
+}
+
+/**
+ * Return media player entity IDs without enumerating hass.states if entitiesRegistry is provided.
+ * Keeps Kiosk Satellite's 'Filter dashboard updates' optimization active.
+ * @param {Record<string, any>|null|undefined} states - hass.states object
+ * @param {Record<string, any>|null} [entitiesRegistry=null] - hass.entities registry
+ * @returns {string[]} Array of media_player entity IDs
+ */
+export function getMediaPlayerEntityIds(states, entitiesRegistry = null) {
+  return getDomainEntityIds(states, "media_player.", entitiesRegistry);
+}
+
+/**
+ * Return TTS entity IDs without enumerating hass.states if entitiesRegistry is provided.
+ * Keeps Kiosk Satellite's 'Filter dashboard updates' optimization active.
+ * @param {Record<string, any>|null|undefined} states - hass.states object
+ * @param {Record<string, any>|null} [entitiesRegistry=null] - hass.entities registry
+ * @returns {string[]} Array of tts entity IDs
+ */
+export function getTtsEntityIds(states, entitiesRegistry = null) {
+  return getDomainEntityIds(states, "tts.", entitiesRegistry);
 }
 
 /**
@@ -351,6 +374,8 @@ export function evaluateJsTemplate(templateStr, hass, context = {}, compiledCach
         "is_players",
         "is_group_players",
         "is_source",
+        "is_sound_mode",
+        "is_announce",
         "is_lyrics",
         "is_options",
         "is_transfer_queue",
@@ -382,6 +407,8 @@ export function evaluateJsTemplate(templateStr, hass, context = {}, compiledCach
       context?.is_players ?? context?.is_grouping,
       context?.is_group_players ?? context?.is_grouping,
       context?.is_source,
+      context?.is_sound_mode,
+      context?.is_announce,
       context?.is_lyrics,
       context?.is_options,
       context?.is_transfer_queue ?? context?.is_grouping,
@@ -648,6 +675,58 @@ export function isMusicAssistantEntity(state) {
     Boolean(state.attributes.mass_player_id) ||
     Boolean(state.attributes.active_queue)
   );
+}
+
+const NON_MA_URI_SCHEMES = new Set([
+  "http",
+  "https",
+  "media-source",
+  "apple-device",
+  "file",
+  "ftp",
+  "rtsp",
+  "rtmp",
+  "data",
+  "blob",
+]);
+
+const MA_MEDIA_TYPES = new Set([
+  "track",
+  "album",
+  "artist",
+  "playlist",
+  "radio",
+  "audiobook",
+  "podcast",
+  "podcast_episode",
+  "genre",
+]);
+
+/**
+ * Validate whether a string matches Music Assistant's `<provider>://<media_type>/<item_id>` URI format.
+ * Rejects external/synthetic URIs (such as AirPlay `apple-device://...`, `http(s)://...`, or `media-source://...`)
+ * that cause `music/item_by_uri` to throw `No media controller available for media type: unknown`.
+ * @param {unknown} uri
+ * @returns {boolean}
+ */
+export function isMusicAssistantMediaUri(uri) {
+  if (typeof uri !== "string") return false;
+  const trimmed = uri.trim();
+  const sepIdx = trimmed.indexOf("://");
+  if (sepIdx <= 0) return false;
+
+  const scheme = trimmed.slice(0, sepIdx).toLowerCase();
+  if (!/^[a-z0-9_-]+$/.test(scheme) || NON_MA_URI_SCHEMES.has(scheme)) {
+    return false;
+  }
+
+  const rest = trimmed.slice(sepIdx + 3);
+  const slashIdx = rest.indexOf("/");
+  if (slashIdx <= 0) return false;
+
+  const mediaType = rest.slice(0, slashIdx).toLowerCase();
+  const itemId = rest.slice(slashIdx + 1);
+  return Boolean(itemId) && MA_MEDIA_TYPES.has(mediaType);
 }
 
 /**
@@ -1777,4 +1856,70 @@ export function isPodcastOrAudiobook(stateObj) {
     return true;
   }
   return false;
+}
+
+/**
+ * Resolve the entity and sound mode list/current mode for a selected player,
+ * checking the main entity first and falling back to a linked media_player volume_entity.
+ *
+ * @param {import("./types.d.ts").HomeAssistant|null|undefined} hass
+ * @param {string|null|undefined} mainEntityId
+ * @param {string|null|undefined} volumeEntityId
+ * @returns {{ entityId: string|null, soundModeList: string[], currentSoundMode: string|null }}
+ */
+export function resolveSoundModeSource(hass, mainEntityId, volumeEntityId) {
+  const states = hass?.states;
+  if (states && mainEntityId) {
+    const mainState = states[mainEntityId];
+    const mainList = mainState?.attributes?.sound_mode_list;
+    if (Array.isArray(mainList) && mainList.length > 0) {
+      return {
+        entityId: mainEntityId,
+        soundModeList: mainList,
+        currentSoundMode: mainState?.attributes?.sound_mode ?? null,
+      };
+    }
+  }
+
+  if (
+    states &&
+    volumeEntityId &&
+    volumeEntityId !== mainEntityId &&
+    typeof volumeEntityId === "string" &&
+    volumeEntityId.startsWith("media_player.")
+  ) {
+    const volState = states[volumeEntityId];
+    const volList = volState?.attributes?.sound_mode_list;
+    if (Array.isArray(volList) && volList.length > 0) {
+      return {
+        entityId: volumeEntityId,
+        soundModeList: volList,
+        currentSoundMode: volState?.attributes?.sound_mode ?? null,
+      };
+    }
+  }
+
+  return {
+    entityId: null,
+    soundModeList: [],
+    currentSoundMode: null,
+  };
+}
+
+/**
+ * Resolves the TTS entity ID to use for announcements, honoring any configured override
+ * or falling back to an available HA `tts.*` entity.
+ *
+ * @param {import("./types.d.ts").HomeAssistant|null|undefined} hass
+ * @param {string} [configuredTtsEntity=""]
+ * @returns {string|null}
+ */
+export function resolveTtsEntity(hass, configuredTtsEntity = "") {
+  if (typeof configuredTtsEntity === "string" && configuredTtsEntity.trim() !== "") {
+    return configuredTtsEntity.trim();
+  }
+  const ids = getTtsEntityIds(hass?.states, hass?.entities);
+  if (ids.length === 0) return null;
+  const availableId = ids.find((id) => hass?.states?.[id]?.state !== "unavailable");
+  return availableId || ids[0];
 }

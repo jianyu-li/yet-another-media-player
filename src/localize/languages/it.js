@@ -101,6 +101,7 @@ export default {
     },
     placeholders: {
       search: "Cerca musica...",
+      announcement_preset: "Aggiungi un annuncio predefinito...",
     },
     sections: {
       artwork: {
@@ -143,6 +144,11 @@ export default {
         lyrics: {
           title: "Testi",
           description: "Configura come vengono visualizzati i testi e quando appaiono.",
+        },
+        announcements: {
+          title: "Annunci",
+          description:
+            "Configura gli annunci vocali TTS e i pulsanti opzionali per i messaggi rapidi.",
         },
       },
       look_and_feel: {
@@ -202,6 +208,11 @@ export default {
         "Scegli come visualizzare la scheda: Standard (scheda completa), Mini (scheda compatta contratta) o Tiny (barra a riga singola).",
       disable_mini_menu:
         "Torna agli elenchi standard invece di usare i nuovi mini menu a griglia in modalità 'Sempre compresso'.",
+      menu_style: "Scegli come è organizzato il menu principale delle opzioni.",
+      menu_quick_bar:
+        "Scegli quali opzioni del menu o azioni personalizzate appaiono nella barra rapida superiore. Lascia vuoto per mostrare tutte le opzioni come riquadri.",
+      only_available_hybrid_menu:
+        "Solo disponibile quando lo stile del menu è impostato su 'Barra rapida + Riquadri'.",
       idle_screen: "Scegli schermata da mostrare in riposo.",
       hide_controls: "Seleziona controlli da nascondere.",
       hide_remote_buttons: "Seleziona i pulsanti da nascondere dal telecomando.",
@@ -282,6 +293,9 @@ export default {
         "Personalizza i colori di testo e icone. Accetta esadecimale, nomi CSS, rgba o modelli (predefinito: colore del tema).",
       queue_controls_style:
         "Scegli se mostrare una maniglia di trascinamento o pulsanti di movimento singoli per gli elementi della coda.",
+      tts_entity:
+        "Entità di sintesi vocale usata per leggere gli annunci (lascia vuoto per il rilevamento automatico).",
+      announcement_presets: "Messaggi rapidi con un tocco mostrati nella schermata Annunci.",
     },
     titles: {
       edit_entity: "Modifica entità",
@@ -321,6 +335,8 @@ export default {
       hide_reorder_progress_toggle: "Nascondi avanzamento riordinamento",
       always_collapsed: "Sempre contratto",
       disable_mini_menu: "Disabilita i mini menu a griglia",
+      menu_style: "Stile del menu",
+      menu_quick_bar: "Preferiti della barra rapida",
       expand_on_search: "Espandi alla ricerca",
       script_var: "Variabile script (yamp_entity)",
       use_ma_template: "Usa modello MA",
@@ -407,6 +423,9 @@ export default {
       lyrics_background_fade: "Dissolvenza sfondo testi (%)",
       background_fade: "Dissolvenza sfondo (%)",
       queue_controls_style: "Stile controlli coda",
+      tts_entity: "Entità TTS",
+      announcement_presets: "Messaggi rapidi di annuncio",
+      add_preset: "Aggiungi predefinito",
     },
     action_types: {
       menu: "Apri un elemento del menu",
@@ -512,6 +531,12 @@ export default {
       "bottom left": "In basso a sinistra",
       "bottom right": "In basso a destra",
     },
+    menu_styles: {
+      hybrid: "Barra rapida + Riquadri",
+      grid: "Riquadri icone",
+      grouped: "Elenco per categorie",
+      list: "Elenco classico",
+    },
   },
   card: {
     sections: {
@@ -536,6 +561,8 @@ export default {
       more_info: "Più info",
       search: "Cerca",
       source: "Sorgente",
+      sound_mode: "Modalità audio",
+      announce: "Annuncia",
       remote_controls: "Telecomando",
       show_lyrics: "Testi",
       hide_lyrics: "Nascondi testi",
@@ -553,6 +580,10 @@ export default {
       active: "(Attivo)",
       set_active_entity: "Imposta come entità attiva",
       active_entity: "Entità attiva",
+      section_media: "Media",
+      section_device: "Dispositivo",
+      section_display: "Visualizzazione",
+      section_actions: "Azioni",
     },
     remote: {
       title: "Telecomando",
@@ -565,6 +596,20 @@ export default {
       menu: "Menu",
       home: "Home",
       power: "Accensione",
+    },
+    announce: {
+      title: "Annuncia",
+      placeholder: "Scrivi un annuncio...",
+      message_label: "Messaggio dell'annuncio",
+      send: "Invia annuncio",
+      sending: "Invio in corso...",
+      sent: "Annuncio inviato",
+      error: "Impossibile inviare l'annuncio",
+      targets: "Altoparlanti",
+      all_speakers: "Tutti gli altoparlanti",
+      presets: "Messaggi rapidi",
+      no_tts_entity:
+        "Nessuna entità TTS trovata. Configurane una nella scheda Comportamento o aggiungi un'integrazione TTS in Home Assistant.",
     },
     grouping: {
       title: "Lettori",

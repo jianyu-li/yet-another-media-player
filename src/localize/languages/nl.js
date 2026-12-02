@@ -99,6 +99,7 @@ export default {
     },
     placeholders: {
       search: "Zoek muziek...",
+      announcement_preset: "Snelle aankondiging toevoegen...",
     },
     sections: {
       artwork: {
@@ -145,6 +146,11 @@ export default {
         lyrics: {
           title: "Songteksten",
           description: "Configureer hoe songteksten worden weergegeven en wanneer ze verschijnen.",
+        },
+        announcements: {
+          title: "Aankondigingen",
+          description:
+            "Configureer gesproken TTS-aankondigingen en optionele knoppen voor snelle berichten.",
         },
       },
       look_and_feel: {
@@ -215,6 +221,11 @@ export default {
         "Kies hoe de kaart wordt weergegeven: Standaard (volledige kaart), Mini (compacte ingeklapte kaart) of Tiny (enkele rij).",
       disable_mini_menu:
         "Keer terug naar standaardlijsten in plaats van de nieuwe mini rastermenu's te gebruiken in de modus 'Altijd ingeklapt'.",
+      menu_style: "Kies hoe het hoofdoptiemenu is georganiseerd.",
+      menu_quick_bar:
+        "Kies welke menu-opties of aangepaste acties in de bovenste snelbalk verschijnen. Laat leeg om alle opties als tegels weer te geven.",
+      only_available_hybrid_menu:
+        "Alleen beschikbaar wanneer Menustijl is ingesteld op 'Snelbalk + Tegels'",
       idle_screen:
         "Kies welk scherm automatisch wordt weergegeven wanneer de kaart inactief wordt.",
       hide_controls:
@@ -306,6 +317,10 @@ export default {
         "Pas tekst- en pictogramkleuren aan. Accepteert hex, CSS-namen, rgba of sjablonen (standaard: themakleur).",
       queue_controls_style:
         "Kies of u een sleephandgreep of individuele bewegingsknoppen wilt weergeven voor wachtrij-items.",
+      tts_entity:
+        "Tekst-naar-spraak-entiteit die wordt gebruikt voor aankondigingen (laat leeg voor automatische detectie).",
+      announcement_presets:
+        "Snelle berichten met één tik die in het Aankondigingenscherm worden weergegeven.",
     },
     titles: {
       edit_entity: "Entiteit Bewerken",
@@ -345,6 +360,8 @@ export default {
       hide_reorder_progress_toggle: "Wachtrijsortering Verbergen",
       always_collapsed: "Altijd Ingeklapt",
       disable_mini_menu: "Mini rastermenu's uitschakelen",
+      menu_style: "Menustijl",
+      menu_quick_bar: "Snelbalk-favorieten",
       expand_on_search: "Uitklappen bij Zoeken",
       script_var: "Script Variabele (yamp_entity)",
       use_ma_template: "Sjabloon gebruiken voor Music Assistant Entiteit",
@@ -431,6 +448,9 @@ export default {
       lyrics_background_fade: "Songtekst achtergrondvervaging (%)",
       background_fade: "Achtergrondvervaging (%)",
       queue_controls_style: "Wachtrijbesturingsstijl",
+      tts_entity: "TTS-entiteit",
+      announcement_presets: "Snelle aankondigingen",
+      add_preset: "Voorinstelling toevoegen",
     },
     action_types: {
       menu: "Open een kaartmenu-item",
@@ -535,6 +555,12 @@ export default {
       "bottom left": "Onder links",
       "bottom right": "Onder rechts",
     },
+    menu_styles: {
+      hybrid: "Snelbalk + Tegels",
+      grid: "Pictogramtegels",
+      grouped: "Gecategoriseerde lijst",
+      list: "Klassieke lijst",
+    },
   },
   card: {
     sections: {
@@ -559,6 +585,8 @@ export default {
       more_info: "Meer Info",
       search: "Zoeken",
       source: "Bron",
+      sound_mode: "Geluidsmodus",
+      announce: "Aankondigen",
       remote_controls: "Afstandsbediening",
       show_lyrics: "Songtekst",
       hide_lyrics: "Songtekst verbergen",
@@ -576,6 +604,10 @@ export default {
       active: "(Actief)",
       set_active_entity: "Instellen als actieve entiteit",
       active_entity: "Actieve entiteit",
+      section_media: "Media",
+      section_device: "Apparaat",
+      section_display: "Weergave",
+      section_actions: "Acties",
     },
     remote: {
       title: "Afstandsbediening",
@@ -588,6 +620,20 @@ export default {
       menu: "Menu",
       home: "Startscherm",
       power: "AAN/UIT",
+    },
+    announce: {
+      title: "Aankondigen",
+      placeholder: "Typ een aankondiging...",
+      message_label: "Aankondigingsbericht",
+      send: "Aankondiging verzenden",
+      sending: "Verzenden...",
+      sent: "Aankondiging verzonden",
+      error: "Verzenden van aankondiging mislukt",
+      targets: "Luidsprekers",
+      all_speakers: "Alle luidsprekers",
+      presets: "Snelle berichten",
+      no_tts_entity:
+        "Geen TTS-entiteit gevonden. Configureer er een op het tabblad Gedrag of voeg een TTS-integratie toe in Home Assistant.",
     },
     grouping: {
       title: "Spelers",

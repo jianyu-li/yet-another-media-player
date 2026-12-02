@@ -1163,5 +1163,128 @@ describe("LyricsController & Lyric Helpers", () => {
         }
       });
     });
+
+    describe("getMassLyrics URI & disable_mass_queue guards", () => {
+      it("does not call mass_queue.send_command for AirPlay apple-device://, HTTPS, or media-source:// URIs", async () => {
+        const wsCalls = /** @type {any[]} */ ([]);
+        const isMassQueueSpy = mock.fn(async () => true);
+        mockHost.hass = {
+          user: { is_admin: true },
+          services: { mass_queue: {} },
+          connection: {
+            sendMessagePromise: async (/** @type {any} */ msg) => {
+              wsCalls.push(msg);
+              return {};
+            },
+          },
+        };
+        mockHost._isMassQueueIntegrationAvailable = isMassQueueSpy;
+        mockHost.config = { lyrics_source: "mass" };
+
+        const controller = new LyricsController(/** @type {any} */ (mockHost));
+        const token = Symbol("token");
+        controller.currentFetchToken = token;
+
+        for (const badUri of [
+          "apple-device://ap4a6d5fd3ac22/KLdaMIAXo:200:32fMnPyoJ",
+          "https://stream.example.com/a.mp3",
+          "media-source://tts/cloud",
+        ]) {
+          const result = await controller.getMassLyrics(
+            /** @type {any} */ ({ attributes: { media_content_id: badUri } }),
+            token
+          );
+          assert.deepStrictEqual(result, []);
+        }
+
+        assert.strictEqual(isMassQueueSpy.mock.callCount(), 0);
+        assert.strictEqual(wsCalls.length, 0);
+      });
+
+      it("does not call mass_queue.send_command when disable_mass_queue is true", async () => {
+        const wsCalls = /** @type {any[]} */ ([]);
+        const isMassQueueSpy = mock.fn(async () => true);
+        mockHost.hass = {
+          user: { is_admin: true },
+          services: { mass_queue: {} },
+          connection: {
+            sendMessagePromise: async (/** @type {any} */ msg) => {
+              wsCalls.push(msg);
+              return {};
+            },
+          },
+        };
+        mockHost._isMassQueueIntegrationAvailable = isMassQueueSpy;
+        mockHost.config = { lyrics_source: "mass", disable_mass_queue: true };
+
+        const controller = new LyricsController(/** @type {any} */ (mockHost));
+        const token = Symbol("token");
+        controller.currentFetchToken = token;
+
+        const result = await controller.getMassLyrics(
+          /** @type {any} */ ({ attributes: { media_content_id: "library://track/28560" } }),
+          token
+        );
+
+        assert.deepStrictEqual(result, []);
+        assert.strictEqual(isMassQueueSpy.mock.callCount(), 0);
+        assert.strictEqual(wsCalls.length, 0);
+      });
+
+      it("sends music/item_by_uri and metadata/get_track_lyrics and parses lyrics for valid MA URI", async () => {
+        const { getMassQueueConfigEntryId } = await import("../src/search-sheet.js");
+        let fakeNow = Date.now() + 120_000;
+        const dateMock = mock.method(Date, "now", () => fakeNow);
+        await getMassQueueConfigEntryId({ services: {} });
+
+        const wsCalls = /** @type {any[]} */ ([]);
+        mockHost.hass = {
+          user: { is_admin: true },
+          services: { mass_queue: {} },
+          connection: {
+            sendMessagePromise: async (/** @type {any} */ msg) => {
+              wsCalls.push(msg);
+              if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+                return [{ entry_id: "mq_entry_lyrics_test" }];
+              }
+              if (msg.type === "call_service" && msg.service === "send_command") {
+                if (msg.service_data?.command === "music/item_by_uri") {
+                  return { response: { item_id: "28560", uri: "library://track/28560" } };
+                }
+                if (msg.service_data?.command === "metadata/get_track_lyrics") {
+                  return { response: ["", "[00:01.00] First MA lyric line"] };
+                }
+              }
+              return {};
+            },
+          },
+        };
+        mockHost._isMassQueueIntegrationAvailable = async () => true;
+        mockHost.config = { lyrics_source: "mass" };
+        mockHost.currentEntityId = "media_player.ma_bedroom";
+
+        try {
+          const controller = new LyricsController(/** @type {any} */ (mockHost));
+          const token = Symbol("token");
+          controller.currentFetchToken = token;
+
+          const result = await controller.getMassLyrics(
+            /** @type {any} */ ({ attributes: { media_content_id: "library://track/28560" } }),
+            token
+          );
+
+          assert.strictEqual(result?.length, 1);
+          assert.strictEqual(result?.[0]?.text, "First MA lyric line");
+          const commands = wsCalls
+            .filter((c) => c.type === "call_service" && c.service === "send_command")
+            .map((c) => c.service_data?.command);
+          assert.deepStrictEqual(commands, ["music/item_by_uri", "metadata/get_track_lyrics"]);
+        } finally {
+          fakeNow += 60_000;
+          await getMassQueueConfigEntryId({ services: {} });
+          dateMock.mock.restore();
+        }
+      });
+    });
   });
 });

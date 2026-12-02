@@ -293,17 +293,52 @@ describe("2026.11.0 Code Review Fixes", () => {
      * @returns {(() => void) | undefined}
      */
     const extractLyricsClickHandler = (templateResult) => {
-      const childTemplates = templateResult.values.filter(
-        (v) => v && typeof v === "object" && Array.isArray(v.values)
-      );
       const lyricsLabel = localize("card.menu.show_lyrics");
       const hideLyricsLabel = localize("card.menu.hide_lyrics");
 
-      const lyricsTemplate = childTemplates.find(
-        (t) => t.values.includes(lyricsLabel) || t.values.includes(hideLyricsLabel)
-      );
-      if (!lyricsTemplate) return undefined;
-      return lyricsTemplate.values.find((v) => typeof v === "function");
+      /**
+       * @param {any} node
+       * @returns {boolean}
+       */
+      const containsLyricsLabel = (node) => {
+        if (typeof node === "string") {
+          return node === lyricsLabel || node === hideLyricsLabel;
+        }
+        if (Array.isArray(node)) {
+          return node.some(containsLyricsLabel);
+        }
+        if (node && typeof node === "object" && Array.isArray(node.values)) {
+          return node.values.some(containsLyricsLabel);
+        }
+        return false;
+      };
+
+      /**
+       * @param {any} node
+       * @returns {(() => void) | undefined}
+       */
+      const findHandler = (node) => {
+        if (Array.isArray(node)) {
+          for (const item of node) {
+            const found = findHandler(item);
+            if (found) return found;
+          }
+          return undefined;
+        }
+        if (node && typeof node === "object" && Array.isArray(node.values)) {
+          for (const val of node.values) {
+            const found = findHandler(val);
+            if (found) return found;
+          }
+          const fn = node.values.find((/** @type {any} */ v) => typeof v === "function");
+          if (fn && containsLyricsLabel(node)) {
+            return fn;
+          }
+        }
+        return undefined;
+      };
+
+      return findHandler(templateResult);
     };
 
     it("invokes this._lyricsController.toggle() and this._dismissWithAnimation() when clicked in standard mode", () => {
@@ -335,6 +370,7 @@ describe("2026.11.0 Code Review Fixes", () => {
       let dismissCalled = false;
 
       Object.defineProperty(card, "_isGridMode", { value: true, configurable: true });
+      card.config = { ...card.config, menu_style: "grid" };
       card._lyricsController = {
         toggle: () => {
           toggleCalled = true;

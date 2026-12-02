@@ -99,6 +99,7 @@ export default {
     },
     placeholders: {
       search: "Pretraži muziku...",
+      announcement_preset: "Dodaj brzu poruku za obaveštenje...",
     },
     sections: {
       artwork: {
@@ -141,6 +142,10 @@ export default {
         lyrics: {
           title: "Tekst pesme",
           description: "Konfiguriši kako se tekst pesme prikazuje i kada se pojavljuje.",
+        },
+        announcements: {
+          title: "Obaveštenja",
+          description: "Podesite govorna TTS obaveštenja i opcionu dugmad za brze poruke.",
         },
       },
       look_and_feel: {
@@ -206,6 +211,11 @@ export default {
         "Izaberi kako se kartica prikazuje: Standardno (puna kartica), Mini (kompaktna sažeta kartica) ili Tiny (jednoredna traka).",
       disable_mini_menu:
         "Vrati se na standardne liste umesto korišćenja novog mini menija u režimu Uvek sažeto.",
+      menu_style: "Izaberi kako je organizovan glavni meni sa opcijama.",
+      menu_quick_bar:
+        "Izaberi koje opcije menija ili prilagođene akcije se prikazuju u gornjoj brzoj traci. Ostavi prazno da se sve opcije prikažu kao pločice.",
+      only_available_hybrid_menu:
+        "Dostupno samo kada je Stil menija podešen na 'Brza traka + Pločice'",
       idle_screen: "Izaberi koji ekran da se automatski prikaže kada kartica pređe u mirovanje.",
       hide_controls: "Izaberi dugmad koja će biti sakrivena iz reda kontrola reprodukcije.",
       hide_remote_buttons: "Izaberi dugmad koja će biti sakrivena iz daljinske kontrole.",
@@ -288,6 +298,9 @@ export default {
         "Pritisnite i držite naziv numere da biste otvorili indikator jačine zvuka i prilagodili jačinu zvuka.",
       font_color_helper:
         "Prilagodi boje teksta i ikona. Prihvata hex, CSS nazive, rgba ili šablone (podrazumevano: boja teme).",
+      tts_entity:
+        "TTS entitet koji se koristi za govorna obaveštenja (ostavi prazno za automatsko otkrivanje).",
+      announcement_presets: "Brze poruke jednim dodirom prikazane na ekranu za obaveštenja.",
     },
     titles: {
       edit_entity: "Uredi entitet",
@@ -327,6 +340,8 @@ export default {
       hide_reorder_progress_toggle: "Sakrij indikator promene redosleda",
       always_collapsed: "Uvek sažeto",
       disable_mini_menu: "Onemogući mini mrežni meni",
+      menu_style: "Stil menija",
+      menu_quick_bar: "Omiljeno u brzoj traci",
       expand_on_search: "Proširi pri pretrazi",
       script_var: "Promenljiva skripta (yamp_entity)",
       use_ma_template: "Koristi šablon za Music Assistant entitet",
@@ -413,6 +428,9 @@ export default {
       details_alignment: "Poravnanje detalja",
       lyrics_background_fade: "Zatamnjenje pozadine teksta pesme (%)",
       background_fade: "Prelivanje pozadine (%)",
+      tts_entity: "TTS entitet",
+      announcement_presets: "Brze poruke obaveštenja",
+      add_preset: "Dodaj brzu poruku",
     },
     action_types: {
       menu: "Otvori stavku iz menija kartice",
@@ -517,6 +535,12 @@ export default {
       "bottom left": "Dole levo",
       "bottom right": "Dole desno",
     },
+    menu_styles: {
+      hybrid: "Brza traka + Pločice",
+      grid: "Pločice sa ikonicama",
+      grouped: "Kategorizovana lista",
+      list: "Klasična lista",
+    },
   },
   card: {
     sections: {
@@ -541,6 +565,8 @@ export default {
       more_info: "Više informacija",
       search: "Pretraga",
       source: "Izvor",
+      sound_mode: "Režim zvuka",
+      announce: "Obavesti",
       remote_controls: "Daljinska kontrola",
       show_lyrics: "Tekst pesme",
       hide_lyrics: "Sakrij tekst pesme",
@@ -558,6 +584,10 @@ export default {
       active: "(Aktivan)",
       set_active_entity: "Postavi kao aktivan entitet",
       active_entity: "Aktivan entitet",
+      section_media: "Mediji",
+      section_device: "Uređaj",
+      section_display: "Prikaz",
+      section_actions: "Akcije",
     },
     remote: {
       title: "Daljinska kontrola",
@@ -570,6 +600,20 @@ export default {
       menu: "Meni",
       home: "Početna",
       power: "Napajanje",
+    },
+    announce: {
+      title: "Obavesti",
+      placeholder: "Unesite obaveštenje...",
+      message_label: "Poruka obaveštenja",
+      send: "Pošalji obaveštenje",
+      sending: "Slanje...",
+      sent: "Obaveštenje poslato",
+      error: "Slanje obaveštenja nije uspelo",
+      targets: "Zvučnici",
+      all_speakers: "Svi zvučnici",
+      presets: "Brze poruke",
+      no_tts_entity:
+        "Nije pronađen nijedan TTS entitet. Podesite ga u kartici Ponašanje ili dodajte TTS integraciju u Home Assistant.",
     },
     grouping: {
       title: "Plejeri",

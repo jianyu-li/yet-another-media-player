@@ -34,28 +34,6 @@ export const ARTWORK_OVERRIDE_MATCH_KEYS = Object.freeze([
   "entity_state",
 ]);
 
-export const CANONICAL_MENU_OPTION_MAP = Object.freeze({
-  more_info: "more_info",
-  moreinfo: "more_info",
-  search: "search",
-  source: "source",
-  transfer_queue: "transfer_queue",
-  queue: "transfer_queue",
-  group_players: "group_players",
-  group: "group_players",
-  grouping: "group_players",
-  players: "group_players",
-  player: "group_players",
-  remote_controls: "remote_controls",
-  remote_control: "remote_controls",
-  remote: "remote_controls",
-  lyrics: "lyrics",
-  show_lyrics: "lyrics",
-  hide_lyrics: "lyrics",
-  full_screen: "full_screen",
-  fullscreen: "full_screen",
-});
-
 export const ANDROIDTV_REMOTE_COMMAND_MAP = Object.freeze({
   up: "DPAD_UP",
   down: "DPAD_DOWN",
@@ -74,6 +52,8 @@ export {
   DEFAULT_BACKGROUND_FADE,
   DEFAULT_LYRICS_BACKGROUND_FADE,
   DEFAULT_ADAPTIVE_TEXT_TARGETS,
+  DEFAULT_MENU_QUICK_BAR,
+  CANONICAL_MENU_OPTION_MAP,
   TEMPLATE_CONFIGS,
   CARD_CONFIG_DEFAULTS,
   ENTITY_CONFIG_DEFAULTS,
@@ -83,4 +63,6 @@ export {
   normalizeCardConfig,
   normalizeEntityConfig,
   normalizeCollapsedMode,
+  normalizeMenuStyle,
+  normalizeMenuQuickBar,
 } from "./config-schema.js";

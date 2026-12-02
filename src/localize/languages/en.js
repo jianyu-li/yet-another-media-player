@@ -96,6 +96,7 @@ export default {
     },
     placeholders: {
       search: "Search music...",
+      announcement_preset: "Add a quick announcement preset...",
     },
     sections: {
       artwork: {
@@ -138,6 +139,11 @@ export default {
         lyrics: {
           title: "Lyrics",
           description: "Configure how lyrics are displayed and when they appear.",
+        },
+        announcements: {
+          title: "Announcements",
+          description:
+            "Configure spoken TTS announcements and optional quick-message preset buttons.",
         },
       },
       look_and_feel: {
@@ -204,6 +210,10 @@ export default {
         "Choose how the card is displayed: Standard (full card), Mini (compact collapsed card), or Tiny (single-row bar).",
       disable_mini_menu:
         "Revert to standard lists instead of using the new mini grid menus in Always Collapsed mode.",
+      menu_style: "Choose how the main options menu is organized.",
+      menu_quick_bar:
+        "Choose which menu options or custom actions appear in the top Quick Bar. Leave empty to show all options as tiles.",
+      only_available_hybrid_menu: "Only available when Menu Style is set to Quick Bar + Tiles",
       idle_screen: "Choose which screen to display automatically when the card becomes idle.",
       hide_controls: "Select buttons to hide from the persistent playback controls row.",
       hide_remote_buttons: "Select buttons to hide from the Remote Control overlay.",
@@ -288,6 +298,8 @@ export default {
         "Press and hold the track title to open the volume overlay and adjust the volume.",
       font_color_helper:
         "Customize text and icon colors. Accepts hex, CSS names, rgba, or templates (default: theme color).",
+      tts_entity: "Text-to-Speech entity used to speak announcements (leave blank to auto-detect).",
+      announcement_presets: "One-tap quick messages shown inside the Announcement sheet.",
     },
     titles: {
       edit_entity: "Edit Entity",
@@ -327,6 +339,8 @@ export default {
       hide_reorder_progress_toggle: "Hide Re-ordering Progress",
       always_collapsed: "Always Collapsed",
       disable_mini_menu: "Disable mini grid menus",
+      menu_style: "Menu Style",
+      menu_quick_bar: "Quick Bar Favorites",
       expand_on_search: "Expand on Search",
       script_var: "Script Variable (yamp_entity)",
       use_ma_template: "Use template for Music Assistant Entity",
@@ -413,6 +427,9 @@ export default {
       details_alignment: "Details Alignment",
       background_fade: "Background Fade (%)",
       lyrics_background_fade: "Lyrics Background Fade (%)",
+      tts_entity: "TTS Entity",
+      announcement_presets: "Quick Announcement Presets",
+      add_preset: "Add preset",
     },
     action_types: {
       menu: "Open a Card Menu Item",
@@ -517,6 +534,12 @@ export default {
       "bottom left": "Bottom Left",
       "bottom right": "Bottom Right",
     },
+    menu_styles: {
+      hybrid: "Quick Bar + Tiles",
+      grid: "Icon Tiles",
+      grouped: "Categorized List",
+      list: "Classic List",
+    },
   },
   card: {
     sections: {
@@ -541,6 +564,8 @@ export default {
       more_info: "More Info",
       search: "Search",
       source: "Source",
+      sound_mode: "Sound Mode",
+      announce: "Announce",
       remote_controls: "Remote",
       show_lyrics: "Lyrics",
       hide_lyrics: "Hide Lyrics",
@@ -558,6 +583,10 @@ export default {
       active: "(Active)",
       set_active_entity: "Set as active entity",
       active_entity: "Active entity",
+      section_media: "Media",
+      section_device: "Device",
+      section_display: "Display",
+      section_actions: "Actions",
     },
     remote: {
       title: "Remote Control",
@@ -570,6 +599,20 @@ export default {
       menu: "Menu",
       home: "Home",
       power: "Power",
+    },
+    announce: {
+      title: "Announce",
+      placeholder: "Type an announcement...",
+      message_label: "Announcement message",
+      send: "Send announcement",
+      sending: "Sending...",
+      sent: "Announcement sent",
+      error: "Failed to send announcement",
+      targets: "Speakers",
+      all_speakers: "All Speakers",
+      presets: "Quick Messages",
+      no_tts_entity:
+        "No TTS entity found. Configure one in the Behavior tab or add a TTS integration in Home Assistant.",
     },
     grouping: {
       title: "Players",

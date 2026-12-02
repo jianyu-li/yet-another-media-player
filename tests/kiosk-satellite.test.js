@@ -738,5 +738,129 @@ describe("Kiosk Satellite Optimizations & Runtime Integrations", () => {
       card1._cleanupKioskSatellite();
       card2._cleanupKioskSatellite();
     });
+
+    it("never calls setInteractionActive or pauseScreensaver when menus, idle screens, dedicated modes, or full screen are active", () => {
+      const setInteractionActiveMock = mock.fn();
+      const pauseScreensaverMock = mock.fn();
+      g.window.kioskSatellite = {
+        platform: "kiosksatellite",
+        setInteractionActive: setInteractionActiveMock,
+        pauseScreensaver: pauseScreensaverMock,
+      };
+
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card._isEditorPreviewCached = false;
+      card.hass = { states: {} };
+      card.setConfig({ entities: ["media_player.office"], idle_screen: "search" });
+      card._initKioskSatellite();
+
+      // Open menus, idle search screen, dedicated card_type, and full screen
+      card._showEntityOptions = true;
+      card._showSearchInSheet = true;
+      card._idleScreenApplied = true;
+      card._fullScreenOverride = true;
+      card.updated(new Map(/** @type {Array<[string, any]>} */ ([["hass", { states: {} }]])));
+
+      card.setConfig({ entities: ["media_player.office"], card_type: "search", full_screen: true });
+      card.updated(new Map(/** @type {Array<[string, any]>} */ ([["config", {}]])));
+
+      card._showEntityOptions = false;
+      card._showSearchInSheet = false;
+      card._fullScreenOverride = false;
+      card.updated(new Map(/** @type {Array<[string, any]>} */ ([["hass", { states: {} }]])));
+
+      card._cleanupKioskSatellite();
+
+      assert.equal(setInteractionActiveMock.mock.calls.length, 0);
+      assert.equal(pauseScreensaverMock.mock.calls.length, 0);
+    });
+
+    it("clears _activeSearchRowMenuId and _searchActiveOptionsItem when closing search or entering tiny mode", () => {
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card._isEditorPreviewCached = false;
+      card.config = { entities: ["media_player.office"], card_type: "default" };
+      card._showEntityOptions = true;
+      card._showSearchInSheet = true;
+      card._quickMenuInvoke = true;
+      card._activeSearchRowMenuId = "library://track/42";
+      card._searchActiveOptionsItem = { media_content_id: "library://track/42" };
+
+      card._hideSearchSheetInOptions();
+      assert.equal(card._activeSearchRowMenuId, null);
+      assert.equal(card._searchActiveOptionsItem, null);
+      assert.equal(card.isAnyMenuOpen, false);
+
+      // Tiny mode cleanup also clears leaked search menu flags
+      card._showEntityOptions = true;
+      card._activeSearchRowMenuId = "library://track/99";
+      card._searchActiveOptionsItem = { media_content_id: "library://track/99" };
+      card._idleScreenApplied = true;
+      card._clearMenuFlagsForTinyMode();
+      assert.equal(card._activeSearchRowMenuId, null);
+      assert.equal(card._searchActiveOptionsItem, null);
+      assert.equal(card._idleScreenApplied, false);
+      assert.equal(card.isAnyMenuOpen, false);
+    });
+
+    it("setConfig closes previously applied idle search screen when idle_screen changes to default", () => {
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card._isEditorPreviewCached = false;
+      card.setConfig({ entities: ["media_player.office"], idle_screen: "search" });
+      card._idleScreenApplied = true;
+      card._showEntityOptions = true;
+      card._showSearchInSheet = true;
+
+      card.setConfig({ entities: ["media_player.office"], idle_screen: "default" });
+      assert.equal(card._idleScreen, "default");
+      assert.equal(card._idleScreenApplied, false);
+      assert.equal(card._showEntityOptions, false);
+      assert.equal(card._showSearchInSheet, false);
+      assert.equal(card.isAnyMenuOpen, false);
+    });
+
+    it("dedicated card close paths clear _activeSearchRowMenuId, _searchActiveOptionsItem, and _showRemoteControl", () => {
+      for (const cardType of ["search", "group_players"]) {
+        const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+        card._isEditorPreviewCached = false;
+        card.config = { entities: ["media_player.office"], card_type: cardType };
+        card._showEntityOptions = true;
+        card._showSearchInSheet = cardType === "search";
+        card._showGrouping = cardType === "group_players";
+
+        card._showRemoteControl = true;
+        card._activeSearchRowMenuId = "library://track/77";
+        card._searchActiveOptionsItem = { media_content_id: "library://track/77" };
+
+        card._closeEntityOptions();
+        assert.equal(card._showRemoteControl, false);
+        assert.equal(card._activeSearchRowMenuId, null);
+        assert.equal(card._searchActiveOptionsItem, null);
+
+        card._showRemoteControl = true;
+        card._activeSearchRowMenuId = "library://track/88";
+        card._searchActiveOptionsItem = { media_content_id: "library://track/88" };
+        card._dismissWithAnimation();
+        assert.equal(card._showRemoteControl, false);
+        assert.equal(card._activeSearchRowMenuId, null);
+        assert.equal(card._searchActiveOptionsItem, null);
+      }
+    });
+
+    it("menu_item actions clear _idleScreenApplied", async () => {
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card._isEditorPreviewCached = false;
+      card.config = { entities: ["media_player.office"], idle_screen: "search" };
+      card._searchController.showSearchSheetInOptions = mock.fn();
+
+      card._idleScreenApplied = true;
+      await card._handleAction({ menu_item: "search-recently-played" });
+      assert.equal(card._idleScreenApplied, false);
+      assert.equal(card._showEntityOptions, true);
+
+      card._idleScreenApplied = true;
+      await card._handleAction({ menu_item: "source" });
+      assert.equal(card._idleScreenApplied, false);
+      assert.equal(card._showSourceList, true);
+    });
   });
 });

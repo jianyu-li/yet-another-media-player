@@ -101,6 +101,7 @@ export default {
     },
     placeholders: {
       search: "Rechercher de la musique...",
+      announcement_preset: "Ajouter un message prédéfini...",
     },
     sections: {
       artwork: {
@@ -147,6 +148,11 @@ export default {
           title: "Paroles",
           description:
             "Configurez la façon dont les paroles sont affichées et quand elles apparaissent.",
+        },
+        announcements: {
+          title: "Annonces",
+          description:
+            "Configurez les annonces vocales TTS et les boutons de messages rapides en option.",
         },
       },
       look_and_feel: {
@@ -209,6 +215,11 @@ export default {
         "Choisissez le mode d'affichage de la carte : Standard (carte complète), Mini (carte compacte réduite) ou Tiny (barre sur une seule ligne).",
       disable_mini_menu:
         "Revenir aux listes standards au lieu d'utiliser les nouveaux mini menus en grille en mode 'Toujours réduit'.",
+      menu_style: "Choisissez l'organisation du menu d'options principal.",
+      menu_quick_bar:
+        "Choisissez les options de menu ou actions personnalisées affichées dans la barre rapide supérieure. Laissez vide pour afficher toutes les options sous forme de tuiles.",
+      only_available_hybrid_menu:
+        "Uniquement disponible lorsque le style du menu est défini sur 'Barre rapide + Tuiles'.",
       idle_screen: "Choisir l'écran à afficher automatiquement en veille.",
       hide_controls: "Sélectionner les commandes à masquer pour cette entité.",
       hide_remote_buttons: "Sélectionnez les boutons à masquer de la télécommande.",
@@ -289,6 +300,9 @@ export default {
         "Personnalisez les couleurs du texte et des icônes. Accepte l'hexadécimal, les noms CSS, rgba ou les modèles (par défaut: couleur du thème).",
       queue_controls_style:
         "Choisissez d'afficher une poignée de glissement ou des boutons de déplacement individuels pour les éléments de la file d'attente.",
+      tts_entity:
+        "Entité de synthèse vocale utilisée pour lire les annonces (laisser vide pour détection automatique).",
+      announcement_presets: "Messages rapides en un clic affichés dans la feuille d'annonces.",
     },
     titles: {
       edit_entity: "Modifier l'entité",
@@ -328,6 +342,8 @@ export default {
       hide_reorder_progress_toggle: "Masquer la progression de réorganisation",
       always_collapsed: "Toujours réduit",
       disable_mini_menu: "Désactiver les mini menus en grille",
+      menu_style: "Style du menu",
+      menu_quick_bar: "Favoris de la barre rapide",
       expand_on_search: "Agrandir en recherche",
       script_var: "Variable script (yamp_entity)",
       use_ma_template: "Utiliser modèle MA",
@@ -414,6 +430,9 @@ export default {
       lyrics_background_fade: "Fondu d'arrière-plan des paroles (%)",
       background_fade: "Fondu d'arrière-plan (%)",
       queue_controls_style: "Style des commandes de file d'attente",
+      tts_entity: "Entité TTS",
+      announcement_presets: "Annonces rapides",
+      add_preset: "Ajouter un préréglage",
     },
     action_types: {
       menu: "Ouvrir un élément de menu",
@@ -519,6 +538,12 @@ export default {
       "bottom left": "Bas gauche",
       "bottom right": "Bas droite",
     },
+    menu_styles: {
+      hybrid: "Barre rapide + Tuiles",
+      grid: "Tuiles d'icônes",
+      grouped: "Liste catégorisée",
+      list: "Liste classique",
+    },
   },
   card: {
     sections: {
@@ -543,6 +568,8 @@ export default {
       more_info: "Plus d'infos",
       search: "Rechercher",
       source: "Source",
+      sound_mode: "Mode sonore",
+      announce: "Annoncer",
       remote_controls: "Télécommande",
       show_lyrics: "Paroles",
       hide_lyrics: "Masquer les paroles",
@@ -560,6 +587,10 @@ export default {
       active: "(Actif)",
       set_active_entity: "Définir comme entité active",
       active_entity: "Entité active",
+      section_media: "Média",
+      section_device: "Appareil",
+      section_display: "Affichage",
+      section_actions: "Actions",
     },
     remote: {
       title: "Télécommande",
@@ -572,6 +603,20 @@ export default {
       menu: "Menu",
       home: "Accueil",
       power: "Alimentation",
+    },
+    announce: {
+      title: "Annoncer",
+      placeholder: "Saisir une annonce...",
+      message_label: "Message d'annonce",
+      send: "Envoyer l'annonce",
+      sending: "Envoi en cours...",
+      sent: "Annonce envoyée",
+      error: "Échec de l'envoi de l'annonce",
+      targets: "Enceintes",
+      all_speakers: "Toutes les enceintes",
+      presets: "Messages rapides",
+      no_tts_entity:
+        "Aucune entité TTS trouvée. Configurez-en une dans l'onglet Comportement ou ajoutez une intégration TTS dans Home Assistant.",
     },
     grouping: {
       title: "Lecteurs",
