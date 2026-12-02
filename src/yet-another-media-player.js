@@ -127,15 +127,11 @@ const GESTURE_DOUBLE_TAP_IGNORE_NATIVE_DELAY = 500;
 const GESTURE_TAP_DELAY = 300;
 const GESTURE_SWIPE_THRESHOLD = 50;
 
-const KIOSK_INTERACTION_HOLD_TIMEOUT_MS = 60000;
 let cachedKioskDeviceName = "";
 let kioskDeviceInfoPromise = null;
-/** @type {Set<any>} */
-const activeKioskHoldCards = new Set();
 export function _resetKioskSatelliteCacheForTests() {
   cachedKioskDeviceName = "";
   kioskDeviceInfoPromise = null;
-  activeKioskHoldCards.clear();
 }
 
 window.customCards = window.customCards || [];
@@ -1275,14 +1271,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._searchQuery = "";
     this._searchLoading = false;
     this._kioskObscured = false;
-    this._kioskInteractionActive = false;
-    this._kioskHoldExpired = false;
-    /** @type {any} */
-    this._kioskInteractionTimer = null;
-    this._lastKioskActivityResetAt = 0;
     this._kioskDeviceName = "";
     this._kioskListenersAttached = false;
-    this._kioskActivityListenersAttached = false;
     this._searchResults = [];
     this._searchDisplaySortOverride = null;
     this._searchError = "";
@@ -5411,7 +5401,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         }, 500);
       }
     }
-    this._syncKioskInteractionHold();
 
     // Sync lock screen media controls (Web Media Session API)
     if (this._mediaSessionManager) {
@@ -9070,9 +9059,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   _initKioskSatellite() {
     this._kioskObscured = false;
-    this._kioskHoldExpired = false;
-    this._lastKioskActivityResetAt = 0;
-    this._releaseKioskInteractionHold();
 
     if (!isKioskSatellite()) return;
 
@@ -9135,15 +9121,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       window.addEventListener("kiosksatellite:kiosk-state", this._handleKioskState);
       this._kioskListenersAttached = true;
     }
-
-    if (!this._kioskActivityListenersAttached && typeof this.addEventListener === "function") {
-      this._handleKioskUserActivity = () => this._onKioskUserActivity();
-      this.addEventListener("pointerdown", this._handleKioskUserActivity, { passive: true });
-      this.addEventListener("keydown", this._handleKioskUserActivity, { passive: true });
-      this.addEventListener("input", this._handleKioskUserActivity, { passive: true });
-      this.addEventListener("wheel", this._handleKioskUserActivity, { passive: true });
-      this._kioskActivityListenersAttached = true;
-    }
   }
 
   _applyKioskState(state) {
@@ -9168,137 +9145,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     }
   }
 
-  _hasTransientMenuOpen() {
-    if (this._isTinyMode) {
-      return Boolean(this._tinyChipOverlayOpen);
-    }
-
-    const hasSubOverlay = Boolean(
-      this._showSourceList ||
-      this._showSoundModeList ||
-      this._showAnnounceSheet ||
-      this._showTransferQueue ||
-      this._showResolvedEntities ||
-      this._showSourceMenu ||
-      this._searchActiveOptionsItem ||
-      this._activeSearchRowMenuId ||
-      this._queueActionsMenuOpenId
-    );
-
-    if (this._cardType === "search" || this._cardType === "up_next") {
-      return Boolean(hasSubOverlay || this._showGrouping || this._showRemoteControl);
-    }
-
-    if (this._cardType === "group_players") {
-      return Boolean(hasSubOverlay || this._showSearchInSheet || this._showRemoteControl);
-    }
-
-    if (this._cardType === "remote_control") {
-      return Boolean(hasSubOverlay || this._showGrouping || this._showSearchInSheet);
-    }
-
-    // Idle screens (e.g. idle_screen: "search") are resting states, not active interactions
-    if (this._idleScreenApplied) {
-      return Boolean(hasSubOverlay || this._showGrouping || this._showRemoteControl);
-    }
-
-    return Boolean(
-      this._showEntityOptions ||
-      this._showGrouping ||
-      this._showSearchInSheet ||
-      this._showRemoteControl ||
-      hasSubOverlay
-    );
-  }
-
-  _shouldHoldKioskInteraction() {
-    // Only hold for transient user-opened menus or user-toggled full-screen override;
-    // static/template config full_screen, idle screens, and dedicated card_type resting views must not block screensavers.
-    return Boolean(this._hasTransientMenuOpen() || this._fullScreenOverride === true);
-  }
-
-  _clearKioskInteractionTimer() {
-    if (this._kioskInteractionTimer) {
-      clearTimeout(this._kioskInteractionTimer);
-      this._kioskInteractionTimer = null;
-    }
-  }
-
-  _scheduleKioskInteractionTimeout() {
-    this._clearKioskInteractionTimer();
-    this._lastKioskActivityResetAt = Date.now();
-    const rawTimeout = /** @type {any} */ (this)._kioskInteractionHoldTimeoutMs;
-    const timeoutMs =
-      typeof rawTimeout === "number" && Number.isFinite(rawTimeout) && rawTimeout > 0
-        ? rawTimeout
-        : KIOSK_INTERACTION_HOLD_TIMEOUT_MS;
-    this._kioskInteractionTimer = setTimeout(() => {
-      this._kioskInteractionTimer = null;
-      this._kioskHoldExpired = true;
-      this._releaseKioskInteractionHold();
-    }, timeoutMs);
-    if (typeof this._kioskInteractionTimer?.unref === "function") {
-      this._kioskInteractionTimer.unref();
-    }
-  }
-
-  _onKioskUserActivity() {
-    if (!this._kioskInteractionActive && !this._kioskHoldExpired) return;
-    if (this._kioskHoldExpired) {
-      this._kioskHoldExpired = false;
-      this._syncKioskInteractionHold();
-      return;
-    }
-    const now = Date.now();
-    if (now - (this._lastKioskActivityResetAt || 0) < 1000) return;
-    this._scheduleKioskInteractionTimeout();
-  }
-
-  _acquireKioskInteractionHold() {
-    if (this._kioskInteractionActive) return;
-    const wasEmpty = activeKioskHoldCards.size === 0;
-    activeKioskHoldCards.add(this);
-    this._kioskInteractionActive = true;
-    this._scheduleKioskInteractionTimeout();
-    if (wasEmpty) {
-      const ks = typeof window !== "undefined" ? /** @type {any} */ (window).kioskSatellite : null;
-      if (typeof ks?.setInteractionActive === "function") {
-        ks.setInteractionActive(true, "yamp");
-      } else if (typeof ks?.pauseScreensaver === "function") {
-        ks.pauseScreensaver(true);
-      }
-    }
-  }
-
-  _releaseKioskInteractionHold() {
-    this._clearKioskInteractionTimer();
-    const hadThis = activeKioskHoldCards.delete(this);
-    const wasActive = Boolean(this._kioskInteractionActive);
-    this._kioskInteractionActive = false;
-    if ((hadThis || wasActive) && activeKioskHoldCards.size === 0) {
-      const ks = typeof window !== "undefined" ? /** @type {any} */ (window).kioskSatellite : null;
-      if (typeof ks?.setInteractionActive === "function") {
-        ks.setInteractionActive(false, "yamp");
-      } else if (typeof ks?.pauseScreensaver === "function") {
-        ks.pauseScreensaver(false);
-      }
-    }
-  }
-
-  _syncKioskInteractionHold() {
-    if (!isKioskSatellite() || this._isEditorPreview) return;
-    const shouldHold = this._shouldHoldKioskInteraction();
-    if (!shouldHold) {
-      this._kioskHoldExpired = false;
-      if (this._kioskInteractionActive || activeKioskHoldCards.has(this)) {
-        this._releaseKioskInteractionHold();
-      }
-      return;
-    }
-    if (this._kioskHoldExpired) return;
-    this._acquireKioskInteractionHold();
-  }
-
   _cleanupKioskSatellite() {
     if (this._kioskListenersAttached && typeof window !== "undefined") {
       window.removeEventListener("kiosksatellite:screensaverstart", this._handleKioskScreensaverStart);
@@ -9308,17 +9154,6 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       window.removeEventListener("kiosksatellite:kiosk-state", this._handleKioskState);
       this._kioskListenersAttached = false;
     }
-
-    if (this._kioskActivityListenersAttached && typeof this.removeEventListener === "function") {
-      this.removeEventListener("pointerdown", this._handleKioskUserActivity);
-      this.removeEventListener("keydown", this._handleKioskUserActivity);
-      this.removeEventListener("input", this._handleKioskUserActivity);
-      this.removeEventListener("wheel", this._handleKioskUserActivity);
-      this._kioskActivityListenersAttached = false;
-    }
-
-    this._kioskHoldExpired = false;
-    this._releaseKioskInteractionHold();
   }
 
   // Helper method to apply closing animations

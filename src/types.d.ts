@@ -1219,22 +1219,8 @@ export interface YetAnotherMediaPlayerCard {
     preventAutoSelect?: boolean;
   }) => Promise<void>;
   _kioskObscured?: boolean;
-  _kioskInteractionActive?: boolean;
-  _kioskHoldExpired?: boolean;
-  _kioskInteractionTimer?: any;
-  _kioskInteractionHoldTimeoutMs?: number;
-  _lastKioskActivityResetAt?: number;
   _kioskDeviceName?: string;
   _kioskListenersAttached?: boolean;
-  _kioskActivityListenersAttached?: boolean;
-  _hasTransientMenuOpen?: () => boolean;
-  _shouldHoldKioskInteraction?: () => boolean;
-  _clearKioskInteractionTimer?: () => void;
-  _scheduleKioskInteractionTimeout?: () => void;
-  _onKioskUserActivity?: () => void;
-  _acquireKioskInteractionHold?: () => void;
-  _releaseKioskInteractionHold?: () => void;
-  _syncKioskInteractionHold?: () => void;
   _cleanupKioskSatellite?: () => void;
   [key: string]: any;
 }
