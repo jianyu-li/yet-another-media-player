@@ -559,6 +559,10 @@ export class YetAnotherMediaPlayerEditor extends LitElement {
     if (!Array.isArray(definedYaml.adaptive_text_targets)) {
       if (definedYaml.adaptive_text === false) {
         merged.adaptive_text_targets = [];
+      } else if (Array.isArray(templateBase.adaptive_text_targets)) {
+        merged.adaptive_text_targets = templateBase.adaptive_text_targets.filter((item) =>
+          ADAPTIVE_TEXT_SELECTOR_VALUES.includes(item)
+        );
       } else if (merged.adaptive_text === true) {
         merged.adaptive_text_targets = [...ADAPTIVE_TEXT_SELECTOR_VALUES];
       } else {

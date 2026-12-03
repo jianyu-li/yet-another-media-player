@@ -160,6 +160,7 @@ export const TEMPLATE_CONFIGS = Object.freeze({
   landscape: {
     card_layout: "landscape",
     control_layout: "modern",
+    extend_artwork: true,
     adaptive_text: true,
     adaptive_text_targets: ["details"],
     display_timestamps: true,

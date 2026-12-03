@@ -127,7 +127,9 @@ export function renderVisualTab() {
                       mode="jinja2"
                       autocomplete-entities
                       label="${localize("editor.fields.card_layout") || "Card Layout"}"
-                      .value=${this._config.card_layout ?? ""}
+                      .value=${
+                        typeof this._config.card_layout === "string" ? this._config.card_layout : ""
+                      }
                       @value-changed=${(e) => this._updateConfig("card_layout", e.detail.value)}
                     ></ha-code-editor>
                   </div>

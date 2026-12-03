@@ -133,6 +133,7 @@ describe("config-schema", () => {
       assert.equal(TEMPLATE_CONFIGS.huge_yamp.progress_bar_height, 48);
       assert.equal(TEMPLATE_CONFIGS.landscape.card_layout, "landscape");
       assert.equal(TEMPLATE_CONFIGS.landscape.control_layout, "modern");
+      assert.equal(TEMPLATE_CONFIGS.landscape.extend_artwork, true);
       assert.equal("card_height" in TEMPLATE_CONFIGS.landscape, false);
       assert.equal(TEMPLATE_CONFIGS.landscape.adaptive_text, true);
       assert.deepEqual(TEMPLATE_CONFIGS.landscape.adaptive_text_targets, ["details"]);
@@ -527,6 +528,7 @@ describe("config-schema", () => {
       const normalized = normalizeCardConfig({ template: "landscape" });
       assert.equal(normalized.card_layout, "landscape");
       assert.equal(normalized.control_layout, "modern");
+      assert.equal(normalized.extend_artwork, true);
       assert.equal(normalized.card_height, undefined);
       assert.equal(normalized.adaptive_text, true);
       assert.deepEqual(normalized.adaptive_text_targets, ["details"]);

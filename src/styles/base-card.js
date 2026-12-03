@@ -1619,6 +1619,9 @@ export const baseCardStyles = css`
       --yamp-computed-bottom-btn-size: clamp(30px, 11cqh, 40px);
       --yamp-computed-bottom-icon-size: clamp(18px, 6.8cqh, 24px);
       --yamp-computed-more-info-icon-size: clamp(18px, 6.8cqh, 24px);
+      --yamp-bottom-button-size-fullscreen: clamp(30px, 11cqh, 40px);
+      --yamp-bottom-icon-size-fullscreen: clamp(18px, 6.8cqh, 24px);
+      --yamp-more-info-icon-size-fullscreen: clamp(18px, 6.8cqh, 24px);
       --yamp-volume-row-padding: 2px 12px 0 12px;
     }
 
@@ -1665,6 +1668,10 @@ export const baseCardStyles = css`
       --yamp-computed-bottom-icon-size: clamp(18px, 3cqi, 22px);
       --yamp-computed-bottom-gap: clamp(4px, 1.2cqi, 8px);
       --yamp-computed-more-info-icon-size: clamp(18px, 3cqi, 22px);
+      --yamp-bottom-button-size-fullscreen: clamp(30px, 5cqi, 36px);
+      --yamp-bottom-icon-size-fullscreen: clamp(18px, 3cqi, 22px);
+      --yamp-bottom-gap-fullscreen: clamp(4px, 1.2cqi, 8px);
+      --yamp-more-info-icon-size-fullscreen: clamp(18px, 3cqi, 22px);
     }
 
     .card-lower-content.landscape .landscape-artwork-pane {
