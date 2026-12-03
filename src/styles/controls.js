@@ -90,6 +90,7 @@ export const controlsStyles = css`
     color: inherit;
     cursor: pointer;
     border-radius: 999px;
+    flex-shrink: 0;
     transition:
       background var(--transition-normal),
       transform 0.12s ease;
@@ -128,6 +129,10 @@ export const controlsStyles = css`
     --mdc-icon-size: var(--yamp-modern-small-icon-size, 24px);
     width: var(--yamp-modern-small-icon-size, 24px);
     height: var(--yamp-modern-small-icon-size, 24px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
   }
 
   .modern-button.medium ha-icon {

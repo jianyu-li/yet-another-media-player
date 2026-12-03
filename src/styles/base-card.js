@@ -1574,6 +1574,10 @@ export const baseCardStyles = css`
     padding-right: 12px;
   }
 
+  .card-lower-content.landscape .controls-row.modern .controls-center {
+    padding: 0 clamp(6px, 1.2cqi, 12px);
+  }
+
   .card-lower-content.landscape .controls-row.modern .controls-left,
   .card-lower-content.landscape .controls-row.modern .controls-right {
     gap: var(--yamp-modern-gap, 14px);
@@ -1591,7 +1595,42 @@ export const baseCardStyles = css`
     padding-bottom: 4px;
   }
 
-  @container (max-width: 479px) {
+  @container (max-width: 600px) {
+    .card-lower-content.landscape {
+      gap: clamp(10px, 2.2cqi, 16px);
+      padding: clamp(10px, 2cqi, 14px);
+      --yamp-modern-primary-size: clamp(42px, 8cqi, 56px);
+      --yamp-modern-primary-icon-size: clamp(22px, 4.2cqi, 28px);
+      --yamp-modern-medium-size: clamp(32px, 6cqi, 42px);
+      --yamp-modern-medium-icon-size: clamp(18px, 3.2cqi, 22px);
+      --yamp-modern-small-size: clamp(28px, 5.2cqi, 36px);
+      --yamp-modern-small-icon-size: clamp(16px, 2.8cqi, 20px);
+      --yamp-modern-gap: clamp(4px, 1.2cqi, 10px);
+      --yamp-computed-bottom-btn-size: clamp(30px, 5cqi, 36px);
+      --yamp-computed-bottom-icon-size: clamp(18px, 3cqi, 22px);
+      --yamp-computed-bottom-gap: clamp(4px, 1.2cqi, 8px);
+      --yamp-computed-more-info-icon-size: clamp(18px, 3cqi, 22px);
+    }
+
+    .card-lower-content.landscape .landscape-artwork-pane {
+      max-width: 42%;
+      min-width: min(110px, 36%);
+    }
+
+    .card-lower-content.landscape .controls-row.modern .controls-center {
+      padding: 0 clamp(4px, 1cqi, 8px);
+    }
+
+    .card-lower-content.landscape .details,
+    .card-lower-content.landscape .progress-bar-container,
+    .card-lower-content.landscape .controls-row,
+    .card-lower-content.landscape .volume-row {
+      padding-left: clamp(4px, 1.5cqi, 10px);
+      padding-right: clamp(4px, 1.5cqi, 10px);
+    }
+  }
+
+  @container (max-width: 359px) {
     .card-lower-content.landscape {
       flex-direction: column;
       align-items: stretch;
@@ -1614,8 +1653,9 @@ export const baseCardStyles = css`
 
     .card-lower-content.landscape .landscape-artwork-frame {
       width: auto;
-      height: 100%;
+      height: min(160px, 100%);
       max-width: 100%;
+      aspect-ratio: 1 / 1;
     }
 
     .card-lower-content.landscape .landscape-controls-pane {
