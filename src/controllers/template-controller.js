@@ -79,6 +79,11 @@ export class TemplateController {
     this.controlLayoutResolveCache = {};
 
     /** @type {Record<string, { template: string, resolved: string | null }>} */
+    this.cardLayoutTemplateValue = {};
+    /** @type {Record<string, { value: string, ts: number }>} */
+    this.cardLayoutResolveCache = {};
+
+    /** @type {Record<string, { template: string, resolved: string | null }>} */
     this.cardHeightTemplateValue = {};
     /** @type {Record<string, { value: string | number, ts: number }>} */
     this.cardHeightResolveCache = {};
@@ -172,6 +177,12 @@ export class TemplateController {
         cache: this.controlLayoutResolveCache,
       };
     }
+    if (type === "card_layout") {
+      return {
+        templateVals: this.cardLayoutTemplateValue,
+        cache: this.cardLayoutResolveCache,
+      };
+    }
     if (type === "card_height") {
       return { templateVals: this.cardHeightTemplateValue, cache: this.cardHeightResolveCache };
     }
@@ -263,6 +274,7 @@ export class TemplateController {
             } else if (
               type === "action_in_menu" ||
               type === "always_collapsed" ||
+              type === "card_layout" ||
               type === "control_layout" ||
               type === "card_height" ||
               type === "background_fade" ||
@@ -291,6 +303,7 @@ export class TemplateController {
             } else if (
               type === "action_in_menu" ||
               type === "always_collapsed" ||
+              type === "card_layout" ||
               type === "control_layout" ||
               type === "card_height" ||
               type === "background_fade" ||
@@ -626,6 +639,7 @@ export class TemplateController {
 
     if (
       type === "always_collapsed" ||
+      type === "card_layout" ||
       type === "control_layout" ||
       type === "card_height" ||
       type === "background_fade" ||

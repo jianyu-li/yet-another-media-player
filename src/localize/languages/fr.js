@@ -98,6 +98,11 @@ export default {
         description:
           "Barre de lecteur ultra-compacte sur une seule ligne avec illustration, titre, artiste et commandes rapides.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Une large disposition paysage à deux colonnes avec commandes modernes, horodatages et détails adaptatifs pour tablettes.",
+      },
     },
     placeholders: {
       search: "Rechercher de la musique...",
@@ -271,6 +276,8 @@ export default {
         "Spécifiez le nombre de colonnes à utiliser dans la vue carte. L'illustration s'adaptera automatiquement.",
       card_type:
         "Choisissez le mode de la carte. 'Par défaut' est le lecteur multimédia standard. 'Recherche dédiée' fait de la carte une interface de recherche permanente.",
+      card_layout:
+        "Choisissez entre la disposition empilée par défaut et une disposition paysage à deux colonnes pour les écrans larges et les tablettes.",
       always_show_lyrics:
         "Ouvrir automatiquement la vue des paroles lors du rafraîchissement de la page.",
       lyrics_source:
@@ -424,6 +431,7 @@ export default {
       search_view: "Vue des résultats de recherche",
       search_card_columns: "Nombre de colonnes",
       card_type: "Type de carte",
+      card_layout: "Disposition de la carte",
       appearance: "Apparence",
       no_artwork_option: "Pas d'illustration",
       details_alignment: "Alignement des détails",
@@ -498,6 +506,10 @@ export default {
       standard: "Standard",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Standard",
+      landscape: "Paysage",
     },
     appearance_options: {
       automatic: "Automatique",

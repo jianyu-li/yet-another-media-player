@@ -96,6 +96,11 @@ export default {
         description:
           "Ultra-kompaktna jednoredna traka plejera sa omotom, naslovom, izvođačem i brzim kontrolama.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Široki dvokolonični položeni raspored sa modernim kontrolama, vremenskim oznakama i prilagodljivim detaljima za tablete.",
+      },
     },
     placeholders: {
       search: "Pretraži muziku...",
@@ -272,6 +277,8 @@ export default {
         "Odredi koliko kolona da se koristi u kartičnom prikazu. Omot će se automatski skalirati.",
       card_type:
         "Izaberi režim kartice. 'Podrazumevano' je standardni medija plejer. 'Samostalna pretraga' čini karticu stalnim interfejsom za pretragu.",
+      card_layout:
+        "Izaberite između podrazumevanog naslaganog rasporeda i dvokoloničnog položenog rasporeda za široke ekrane i tablete.",
       queue_controls_style:
         "Izaberi između ručke za prevlačenje ili klasičnih dugmadi za pomeranje reda.",
       always_show_lyrics: "Automatski otvori prikaz teksta pesme kada se stranica osveži.",
@@ -422,6 +429,7 @@ export default {
       search_view: "Prikaz rezultata pretrage",
       search_card_columns: "Kolone kartice",
       card_type: "Tip kartice",
+      card_layout: "Raspored kartice",
       queue_controls_style: "Stil kontrola reda",
       appearance: "Izgled",
       no_artwork_option: "Bez omota",
@@ -491,6 +499,10 @@ export default {
       standard: "Standardno",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Standardno",
+      landscape: "Položeno",
     },
     queue_controls_style_options: {
       drag_handle: "Ručka za prevlačenje",

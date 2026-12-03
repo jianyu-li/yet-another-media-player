@@ -4,6 +4,7 @@ import {
   DEFAULT_BACKGROUND_FADE,
   DEFAULT_MENU_QUICK_BAR,
   normalizeCollapsedMode,
+  normalizeCardLayout,
   normalizeMenuQuickBar,
 } from "../../constants.js";
 import { getActionPlacement } from "../../yamp-utils.js";
@@ -23,6 +24,9 @@ export function renderVisualTab() {
     this._config.card_type === "tiny" ||
     this._config.card_type === "tiny_player" ||
     this._config.card_type === "tiny-player";
+  const cardTypeRaw = this._config.card_type ?? "default";
+  const isSpecializedCardType =
+    isCardTypeTiny || (cardTypeRaw !== "default" && cardTypeRaw !== "standard");
   const isAlwaysCollapsedTemplate =
     !isCardTypeTiny && this._isTemplateValue(this._config.always_collapsed);
   const collapsedMode = isCardTypeTiny
@@ -105,6 +109,83 @@ export function renderVisualTab() {
             @value-changed=${(e) => this._updateConfig("appearance", e.detail.value)}
           ></ha-selector>
           ${this._renderTemplateIndicator("appearance")}
+        </div>
+      </div>
+
+      <div class="form-row" data-search-keys="card_layout standard landscape horizontal tablet">
+        <div class="editor-field-wrapper">
+          ${
+            !isSpecializedCardType && this._isTemplateMode("card_layout", this._config.card_layout)
+              ? html`
+                  <div class="grow-children" style="flex-direction: column;">
+                    <span class="form-label"
+                      >${localize("editor.fields.card_layout") || "Card Layout"}</span
+                    >
+                    <ha-code-editor
+                      lint
+                      .hass=${this.hass}
+                      mode="jinja2"
+                      autocomplete-entities
+                      label="${localize("editor.fields.card_layout") || "Card Layout"}"
+                      .value=${this._config.card_layout ?? ""}
+                      @value-changed=${(e) => this._updateConfig("card_layout", e.detail.value)}
+                    ></ha-code-editor>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateIndicator("card_layout")}
+                    ${this._renderTemplateToggle("card_layout", this._config.card_layout, (v) =>
+                      this._updateConfig("card_layout", v)
+                    )}
+                  </div>
+                `
+              : html`
+                  <div class="grow-children">
+                    <ha-selector
+                      .hass=${this.hass}
+                      class="full-width"
+                      .selector=${{
+                        select: {
+                          mode: "dropdown",
+                          options: [
+                            {
+                              value: "standard",
+                              label: localize("editor.card_layout_options.standard") || "Standard",
+                            },
+                            {
+                              value: "landscape",
+                              label:
+                                localize("editor.card_layout_options.landscape") || "Landscape",
+                            },
+                          ],
+                        },
+                      }}
+                      .value=${
+                        isSpecializedCardType
+                          ? "standard"
+                          : normalizeCardLayout(this._config.card_layout)
+                      }
+                      .disabled=${isSpecializedCardType}
+                      label="${localize("editor.fields.card_layout") || "Card Layout"}"
+                      helper="${
+                        isCardTypeTiny
+                          ? localize("editor.subtitles.forced_by_card_type_tiny") ||
+                            "Controlled by Card Type: Tiny"
+                          : localize("editor.subtitles.card_layout") || ""
+                      }"
+                      @value-changed=${(e) => this._updateConfig("card_layout", e.detail.value)}
+                    ></ha-selector>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateIndicator("card_layout")}
+                    ${this._renderTemplateToggle(
+                      "card_layout",
+                      this._config.card_layout,
+                      (v) => this._updateConfig("card_layout", v),
+                      isSpecializedCardType
+                    )}
+                  </div>
+                `
+          }
         </div>
       </div>
 

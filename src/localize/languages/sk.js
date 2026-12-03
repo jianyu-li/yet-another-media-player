@@ -96,6 +96,11 @@ export default {
         description:
           "Ultrakompaktný jednoriadkový panel prehrávača s obalom, názvom, interpretom a rýchlym ovládaním.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Široké dvojstĺpcové rozloženie na šírku s moderným ovládaním, časovými značkami a adaptívnymi detailmi pre tablety.",
+      },
     },
     placeholders: {
       search: "Hľadať hudbu...",
@@ -279,6 +284,8 @@ export default {
         "Zadajte, koľko stĺpcov sa má použiť v zobrazení karty. Grafika sa automaticky prispôsobí.",
       card_type:
         "Vyberte režim karty. 'Predvolené' je štandardný prehrávač médií. 'Vyhradené vyhľadávanie' urobí z karty trvalé rozhranie na vyhľadávanie.",
+      card_layout:
+        "Vyberte si medzi predvoleným zvislým rozložením a dvojstĺpcovým rozložením na šírku pre širokouhlé obrazovky a tablety.",
       always_show_lyrics: "Automaticky otvoriť zobrazenie textov piesní pri obnovení stránky.",
       lyrics_source:
         "Music Assistant vyžaduje integráciu mass_queue na načítanie textov z jeho interného metadátového modulu.",
@@ -430,6 +437,7 @@ export default {
       search_view: "Zobrazenie výsledkov vyhľadávania",
       search_card_columns: "Stĺpce karty",
       card_type: "Typ karty",
+      card_layout: "Rozloženie karty",
       appearance: "Vzhľad",
       no_artwork_option: "Žiadny obrázok",
       details_alignment: "Zarovnanie detailov",
@@ -504,6 +512,10 @@ export default {
       standard: "Štandard",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Štandard",
+      landscape: "Na šírku",
     },
     appearance_options: {
       automatic: "Automaticky",

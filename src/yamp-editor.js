@@ -7,6 +7,7 @@ import {
   TEMPLATE_CONFIGS,
   getTemplatePresetDefaults,
   normalizeCollapsedMode,
+  normalizeCardLayout,
 } from "./constants.js";
 import { getActionPlacement, getEntityName, isValidArtworkUrl } from "./yamp-utils.js";
 import { normalizeImageSourceValue } from "./controllers/artwork-controller.js";
@@ -731,6 +732,9 @@ export class YetAnotherMediaPlayerEditor extends LitElement {
       if (newYaml.card_type === "default" || newYaml.card_type === "standard") {
         delete newYaml.card_type;
       }
+      if (newYaml.card_layout === "standard" || newYaml.card_layout === "default") {
+        delete newYaml.card_layout;
+      }
       if (
         newYaml.always_collapsed === "standard" ||
         newYaml.always_collapsed === "default" ||
@@ -829,6 +833,12 @@ export class YetAnotherMediaPlayerEditor extends LitElement {
       return (
         normalizeCollapsedMode(yamlVal) !== normalizeCollapsedMode(templateBase.always_collapsed)
       );
+    }
+    if (key === "card_layout") {
+      const yamlVal = this._yamlConfig.card_layout;
+      if (yamlVal === undefined || yamlVal === null) return false;
+      if (this._looksLikeTemplate(yamlVal)) return true;
+      return normalizeCardLayout(yamlVal) !== normalizeCardLayout(templateBase.card_layout);
     }
     if (key === "card_type") {
       const yamlVal = this._yamlConfig.card_type;

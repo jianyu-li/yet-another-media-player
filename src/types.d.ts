@@ -298,6 +298,7 @@ export interface YampCardConfig {
     | "remote_control"
     | "tiny"
     | string;
+  card_layout?: "standard" | "landscape" | string;
   control_layout?: "classic" | "modern" | "stacked" | string;
   hide_remote_buttons?: string[] | string;
   remote_platform?: string;
@@ -486,6 +487,8 @@ export declare class TemplateController {
   alwaysCollapsedResolveCache: Record<string, TemplateResolveCacheEntry<string | boolean>>;
   controlLayoutTemplateValue: Record<string, TemplateValueEntry>;
   controlLayoutResolveCache: Record<string, TemplateResolveCacheEntry>;
+  cardLayoutTemplateValue: Record<string, TemplateValueEntry>;
+  cardLayoutResolveCache: Record<string, TemplateResolveCacheEntry>;
   cardHeightTemplateValue: Record<string, TemplateValueEntry>;
   cardHeightResolveCache: Record<string, TemplateResolveCacheEntry<string | number>>;
   backgroundFadeTemplateValue: Record<string, TemplateValueEntry>;

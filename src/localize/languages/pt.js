@@ -97,6 +97,11 @@ export default {
         description:
           "Barra de reprodução ultracompacta de linha única com capa, título, artista e controlos rápidos.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Um layout horizontal amplo de duas colunas com controlos modernos, marcas de tempo e detalhes adaptativos para tablets.",
+      },
     },
     placeholders: {
       search: "Procurar música...",
@@ -262,6 +267,8 @@ export default {
         "Especifique quantas colunas usar na visualização de cartões. A capa será redimensionada automaticamente.",
       card_type:
         "Escolha o modo do cartão. 'Padrão' é o reprodutor de mídia padrão. 'Busca dedicada' torna o cartão uma interface de busca permanente.",
+      card_layout:
+        "Escolha entre o layout empilhado padrão e um layout horizontal de duas colunas para telas largas e tablets.",
       always_show_lyrics:
         "Abrir automaticamente a visualização de letras quando a página for atualizada.",
       lyrics_source:
@@ -416,6 +423,7 @@ export default {
       search_view: "Vista de resultados de pesquisa",
       search_card_columns: "Colunas de cartões",
       card_type: "Tipo de cartão",
+      card_layout: "Layout do cartão",
       appearance: "Aparência",
       no_artwork_option: "Sem imagem",
       details_alignment: "Alinhamento de detalhes",
@@ -490,6 +498,10 @@ export default {
       standard: "Padrão",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Padrão",
+      landscape: "Paisagem",
     },
     appearance_options: {
       automatic: "Automático",

@@ -98,6 +98,11 @@ export default {
         description:
           "Barra del lettore ultracompatta a riga singola con copertina, titolo, artista e controlli rapidi.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Un ampio layout orizzontale a due colonne con controlli moderni, timestamp e dettagli adattivi per tablet.",
+      },
     },
     placeholders: {
       search: "Cerca musica...",
@@ -264,6 +269,8 @@ export default {
         "Specifica quante colonne utilizzare nella vista a schede. La copertina si adatterà automaticamente.",
       card_type:
         "Scegli la modalità della scheda. 'Predefinito' è il lettore multimediale standard. 'Ricerca dedicata' rende la scheda un'interfaccia di ricerca permanente.",
+      card_layout:
+        "Scegli tra il layout impilato predefinito e un layout orizzontale a due colonne per schermi ampi e tablet.",
       always_show_lyrics:
         "Apri automaticamente la visualizzazione dei testi quando la pagina viene aggiornata.",
       lyrics_source:
@@ -417,6 +424,7 @@ export default {
       search_view: "Vista risultati ricerca",
       search_card_columns: "Colonne schede",
       card_type: "Tipo di scheda",
+      card_layout: "Layout della scheda",
       appearance: "Aspetto",
       no_artwork_option: "Nessuna copertina",
       details_alignment: "Allineamento dei dettagli",
@@ -491,6 +499,10 @@ export default {
       standard: "Standard",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Standard",
+      landscape: "Orizzontale",
     },
     appearance_options: {
       automatic: "Automatico",

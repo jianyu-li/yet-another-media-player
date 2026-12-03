@@ -13,6 +13,7 @@ import {
   TEMPLATE_SUPPORTED_FIELDS,
   isFieldTemplateSupported,
   normalizeCollapsedMode,
+  normalizeCardLayout,
   normalizeMenuStyle,
   normalizeMenuQuickBar,
   getTemplatePresetDefaults,
@@ -58,6 +59,7 @@ describe("config-schema", () => {
       assert.equal(CARD_CONFIG_DEFAULTS.template, "custom");
       assert.equal(CARD_CONFIG_DEFAULTS.appearance, "automatic");
       assert.equal(CARD_CONFIG_DEFAULTS.card_type, "standard");
+      assert.equal(CARD_CONFIG_DEFAULTS.card_layout, "standard");
       assert.equal(CARD_CONFIG_DEFAULTS.control_layout, "classic");
       assert.equal(CARD_CONFIG_DEFAULTS.volume_mode, "slider");
       assert.equal(CARD_CONFIG_DEFAULTS.volume_step, 0.05);
@@ -109,6 +111,7 @@ describe("config-schema", () => {
         "dedicated_grouping",
         "quick_and_easy",
         "huge_yamp",
+        "landscape",
       ];
       presets.forEach((preset) => {
         assert.ok(preset in TEMPLATE_CONFIGS, `Missing preset: ${preset}`);
@@ -128,6 +131,13 @@ describe("config-schema", () => {
       assert.equal(TEMPLATE_CONFIGS.dedicated_grouping.card_type, "group_players");
       assert.equal(TEMPLATE_CONFIGS.quick_and_easy.always_show_quick_group, true);
       assert.equal(TEMPLATE_CONFIGS.huge_yamp.progress_bar_height, 48);
+      assert.equal(TEMPLATE_CONFIGS.landscape.card_layout, "landscape");
+      assert.equal(TEMPLATE_CONFIGS.landscape.control_layout, "modern");
+      assert.equal(TEMPLATE_CONFIGS.landscape.card_height, 400);
+      assert.equal(TEMPLATE_CONFIGS.landscape.adaptive_text, true);
+      assert.deepEqual(TEMPLATE_CONFIGS.landscape.adaptive_text_targets, ["details"]);
+      assert.equal(TEMPLATE_CONFIGS.landscape.display_timestamps, true);
+      assert.equal(TEMPLATE_CONFIGS.landscape.disable_mass_queue, false);
     });
 
     it("configures adaptive_text_targets on large_modern and huge_yamp presets", () => {
@@ -230,6 +240,8 @@ describe("config-schema", () => {
       assert.equal(isFieldTemplateSupported("idle_image"), true);
       assert.equal(isFieldTemplateSupported("show_chip_row"), true);
       assert.equal(isFieldTemplateSupported("always_collapsed"), true);
+      assert.equal(isFieldTemplateSupported("card_layout"), true);
+      assert.equal(isFieldTemplateSupported("control_layout"), true);
       assert.equal(isFieldTemplateSupported("volume_step"), false);
       assert.equal(isFieldTemplateSupported("entities"), false);
       assert.equal(isFieldTemplateSupported("template"), false);
@@ -295,6 +307,25 @@ describe("config-schema", () => {
       assert.equal(normalizeCollapsedMode(/** @type {any} */ (123)), "standard");
       assert.equal(normalizeCollapsedMode(/** @type {any} */ ({})), "standard");
       assert.equal(normalizeCollapsedMode(/** @type {any} */ ([])), "standard");
+    });
+  });
+
+  describe("normalizeCardLayout", () => {
+    it("accepts standard and landscape values plus landscape aliases", () => {
+      assert.equal(normalizeCardLayout("standard"), "standard");
+      assert.equal(normalizeCardLayout("landscape"), "landscape");
+      assert.equal(normalizeCardLayout(" Landscape "), "landscape");
+      assert.equal(normalizeCardLayout("horizontal"), "landscape");
+      assert.equal(normalizeCardLayout("side_by_side"), "landscape");
+      assert.equal(normalizeCardLayout("side-by-side"), "landscape");
+    });
+
+    it("falls back to standard for empty, invalid, or non-string inputs", () => {
+      assert.equal(normalizeCardLayout(""), "standard");
+      assert.equal(normalizeCardLayout("portrait"), "standard");
+      assert.equal(normalizeCardLayout(null), "standard");
+      assert.equal(normalizeCardLayout(undefined), "standard");
+      assert.equal(normalizeCardLayout(/** @type {any} */ (42)), "standard");
     });
   });
 
@@ -490,6 +521,25 @@ describe("config-schema", () => {
       assert.deepEqual(normalized.adaptive_text_targets, ["details", "menu", "action_chips"]);
     });
 
+    it("applies landscape (Land Ho!) template defaults and land_ho alias", () => {
+      assert.deepEqual(getTemplatePresetDefaults("land_ho"), TEMPLATE_CONFIGS.landscape);
+      assert.deepEqual(getTemplatePresetDefaults("land-ho"), TEMPLATE_CONFIGS.landscape);
+      const normalized = normalizeCardConfig({ template: "landscape" });
+      assert.equal(normalized.card_layout, "landscape");
+      assert.equal(normalized.control_layout, "modern");
+      assert.equal(normalized.card_height, 400);
+      assert.equal(normalized.adaptive_text, true);
+      assert.deepEqual(normalized.adaptive_text_targets, ["details"]);
+      assert.equal(normalized.display_timestamps, true);
+      assert.equal(normalized.disable_mass_queue, false);
+
+      const disabledAdaptive = normalizeCardConfig({
+        template: "landscape",
+        adaptive_text: false,
+      });
+      assert.deepEqual(disabledAdaptive.adaptive_text_targets, []);
+    });
+
     it("sets adaptive_text_targets to empty array when adaptive_text is explicitly false under large_modern", () => {
       const normalized = normalizeCardConfig({
         template: "large_modern",
@@ -548,6 +598,23 @@ describe("config-schema", () => {
         normalizeCardConfig({ always_collapsed: jsTemplate }).always_collapsed,
         jsTemplate
       );
+    });
+
+    it("normalizes static card_layout values and preserves Jinja2/JS templates", () => {
+      assert.equal(normalizeCardConfig().card_layout, "standard");
+      assert.equal(normalizeCardConfig({ card_layout: "landscape" }).card_layout, "landscape");
+      assert.equal(normalizeCardConfig({ card_layout: "side-by-side" }).card_layout, "landscape");
+      assert.equal(normalizeCardConfig({ card_layout: "invalid" }).card_layout, "standard");
+
+      const jinjaExpr =
+        "{{ 'landscape' if is_state('input_boolean.tablet', 'on') else 'standard' }}";
+      const jinjaBlock =
+        "{% if is_state('input_boolean.tablet', 'on') %}landscape{% else %}standard{% endif %}";
+      const jsTemplate = "[[[ return is_playing ? 'landscape' : 'standard'; ]]]";
+
+      assert.equal(normalizeCardConfig({ card_layout: jinjaExpr }).card_layout, jinjaExpr);
+      assert.equal(normalizeCardConfig({ card_layout: jinjaBlock }).card_layout, jinjaBlock);
+      assert.equal(normalizeCardConfig({ card_layout: jsTemplate }).card_layout, jsTemplate);
     });
 
     it("normalizes card_type tiny_player and tiny-player aliases to tiny", () => {

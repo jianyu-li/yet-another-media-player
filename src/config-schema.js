@@ -157,6 +157,15 @@ export const TEMPLATE_CONFIGS = Object.freeze({
     search_card_columns: 2,
     show_volume_overlay: true,
   },
+  landscape: {
+    card_layout: "landscape",
+    control_layout: "modern",
+    card_height: 400,
+    adaptive_text: true,
+    adaptive_text_targets: ["details"],
+    display_timestamps: true,
+    disable_mass_queue: false,
+  },
 });
 
 /**
@@ -167,6 +176,7 @@ export const CARD_CONFIG_DEFAULTS = Object.freeze({
   template: "custom",
   appearance: "automatic",
   card_type: "standard",
+  card_layout: "standard",
   control_layout: "classic",
   volume_mode: "slider",
   volume_step: DEFAULT_VOLUME_STEP,
@@ -263,6 +273,7 @@ export const TEMPLATE_SUPPORTED_FIELDS = Object.freeze(
     "full_screen",
     "show_chip_row",
     "always_collapsed",
+    "card_layout",
     "control_layout",
     "music_assistant_entity",
     "volume_entity",
@@ -317,6 +328,27 @@ export function normalizeCollapsedMode(value) {
       return "standard";
     }
     return "standard";
+  }
+  return "standard";
+}
+
+const VALID_LANDSCAPE_LAYOUTS = new Set([
+  "landscape",
+  "horizontal",
+  "side_by_side",
+  "side-by-side",
+]);
+
+/**
+ * Normalize card_layout value to "standard" | "landscape"
+ * @param {any} value
+ * @returns {"standard" | "landscape"}
+ */
+export function normalizeCardLayout(value) {
+  if (typeof value !== "string") return "standard";
+  const normalized = value.trim().toLowerCase();
+  if (VALID_LANDSCAPE_LAYOUTS.has(normalized)) {
+    return "landscape";
   }
   return "standard";
 }
@@ -439,6 +471,9 @@ export function getTemplatePresetDefaults(templateName = "custom") {
   if (norm === "tiny" || norm === "tiny_player" || norm === "tiny-player") {
     return TEMPLATE_CONFIGS.tiny;
   }
+  if (norm === "land_ho" || norm === "landscape") {
+    return TEMPLATE_CONFIGS.landscape;
+  }
   return TEMPLATE_CONFIGS[norm] || TEMPLATE_CONFIGS[templateName] || {};
 }
 
@@ -486,6 +521,15 @@ export function normalizeCardConfig(rawConfig = {}) {
   if (!isCollapsedTemplate) {
     normalized.always_collapsed = normalizeCollapsedMode(collapsedVal);
   }
+  const cardLayoutVal = normalized.card_layout;
+  const isCardLayoutTemplate =
+    typeof cardLayoutVal === "string" &&
+    (cardLayoutVal.includes("{{") ||
+      cardLayoutVal.includes("{%") ||
+      cardLayoutVal.trim().startsWith("[[["));
+  if (!isCardLayoutTemplate) {
+    normalized.card_layout = normalizeCardLayout(cardLayoutVal);
+  }
   normalized.menu_style = normalizeMenuStyle(normalized.menu_style);
   normalized.menu_quick_bar =
     definedRaw.menu_quick_bar !== undefined
@@ -494,8 +538,11 @@ export function normalizeCardConfig(rawConfig = {}) {
   if (definedRaw.adaptive_text === false && !Array.isArray(definedRaw.adaptive_text_targets)) {
     normalized.adaptive_text_targets = [];
   } else if (!Array.isArray(definedRaw.adaptive_text_targets)) {
-    normalized.adaptive_text_targets =
-      normalized.adaptive_text === true ? [...DEFAULT_ADAPTIVE_TEXT_TARGETS] : [];
+    normalized.adaptive_text_targets = Array.isArray(templateBase.adaptive_text_targets)
+      ? [...templateBase.adaptive_text_targets]
+      : normalized.adaptive_text === true
+        ? [...DEFAULT_ADAPTIVE_TEXT_TARGETS]
+        : [];
   }
   if (typeof normalized.lrclib_url === "string") {
     normalized.lrclib_url = normalized.lrclib_url.trim();

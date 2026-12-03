@@ -106,6 +106,7 @@ import {
   GROUP_SELECTION_FEEDBACK_DURATION_MS,
   getTemplatePresetDefaults,
   normalizeCollapsedMode,
+  normalizeCardLayout,
   CANONICAL_MENU_OPTION_MAP,
   SESSION_STORAGE_PREFIX,
   SESSION_STORAGE_TTL_MS,
@@ -870,6 +871,34 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     }
   }
 
+  get _cardLayout() {
+    const raw = this.config?.card_layout;
+    let val = raw;
+    if (
+      typeof raw === "string" &&
+      (raw.includes("{{") || raw.includes("{%") || raw.trim().startsWith("[[["))
+    ) {
+      let resolved = this._cardLayoutResolveCache?.["card"]?.value;
+      if (resolved === undefined && raw.trim().startsWith("[[[")) {
+        try {
+          resolved = resolveStringTemplateSync(this.hass, raw, this._getTemplateContext());
+        } catch {
+          resolved = undefined;
+        }
+      }
+      if (resolved !== undefined && resolved !== null && resolved !== "") {
+        val = resolved;
+      } else {
+        return "standard";
+      }
+    }
+    return normalizeCardLayout(val);
+  }
+
+  get _isLandscapeLayout() {
+    return !this._isTinyMode && !this._isSpecializedCard && this._cardLayout === "landscape";
+  }
+
   get _controlLayout() {
     const raw = this.config?.control_layout;
     let val = raw;
@@ -1287,6 +1316,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._swapPauseForStop = false;
     this._controlLayoutTemplateValue = {};
     this._controlLayoutResolveCache = {};
+    this._cardLayoutTemplateValue = {};
+    this._cardLayoutResolveCache = {};
     // Search hierarchy tracking
     this._searchHierarchy = []; // Array of {type: 'artist'|'album', name: string, query: string}
     this._searchBreadcrumb = ""; // Display string for current search context
@@ -1440,6 +1471,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._disableAutoSelectResolveCache = this._templateController.disableAutoSelectResolveCache;
     this._controlLayoutTemplateValue = this._templateController.controlLayoutTemplateValue;
     this._controlLayoutResolveCache = this._templateController.controlLayoutResolveCache;
+    this._cardLayoutTemplateValue = this._templateController.cardLayoutTemplateValue;
+    this._cardLayoutResolveCache = this._templateController.cardLayoutResolveCache;
     this._cardHeightTemplateValue = this._templateController.cardHeightTemplateValue;
     this._cardHeightResolveCache = this._templateController.cardHeightResolveCache;
     this._backgroundFadeTemplateValue = this._templateController.backgroundFadeTemplateValue;
@@ -2354,7 +2387,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     const heightFactor = height / 360;
     const blended = (widthFactor * 0.8) + (heightFactor * 0.2);
     const scale = Math.max(0.85, Math.min(1.4, blended));
-    const detailScale = this._calculateDetailsScale(width, height);
+    const isLandscapeActive =
+      this._isLandscapeLayout && !this._lastRenderedCollapsed && width >= 480;
+    const rawDetailScale = this._calculateDetailsScale(
+      isLandscapeActive ? Math.round(width * 0.8) : width,
+      height
+    );
+    const detailScale = isLandscapeActive ? Math.min(1.85, rawDetailScale) : rawDetailScale;
     const textScaleChanged = this._currentTextScale === null || Math.abs(this._currentTextScale - scale) > 0.01;
     const detailScaleChanged = this._currentDetailsScale === null || Math.abs(this._currentDetailsScale - detailScale) > 0.02;
     if (!this._lyricsActive) {
@@ -5113,6 +5152,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     const currentContext = JSON.stringify(this._getTemplateContext());
     this._syncTemplateSubscriptions('action_in_menu', currentContext, this.config?.actions);
     this._syncTemplateSubscriptions('always_collapsed', currentContext, this.config?.always_collapsed);
+    this._syncTemplateSubscriptions('card_layout', currentContext, this.config?.card_layout);
     this._syncTemplateSubscriptions('control_layout', currentContext, this.config?.control_layout);
     this._syncTemplateSubscriptions('card_height', currentContext, this.config?.card_height);
     const bgFadeConfig = this.config?.background_fade ?? this.config?.lyrics_background_fade;
@@ -7460,8 +7500,10 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       : (!collapsed || meetsPersistentHeight);
 
     // Adjust offsets for compact layout
+    const isLandscape = this._isLandscapeLayout && !collapsed;
     const isCompact = hasCustomCardHeight && customCardHeight < 280;
-    const isCompactVolume = hasCustomCardHeight && customCardHeight < 320 && !this._alwaysCollapsed;
+    const isCompactVolume =
+      hasCustomCardHeight && customCardHeight < 320 && !this._alwaysCollapsed && !isLandscape;
     const shouldHideVolumeControls = hideControlsNow || this._showEntityOptions || isCompactVolume;
 
 
@@ -7537,17 +7579,35 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       backgroundSize = `${artworkSizePercentage}%`;
     }
 
-    const backgroundImageValue = (activeArtworkFit === "no_artwork")
+    const rawArtworkBgValue = (activeArtworkFit === "no_artwork")
       ? "none"
       : (idleImageUrl || isAlternateFit)
         ? (idleImageUrl ? `url('${idleImageUrl}')` : "none")
         : artworkUrl
           ? `url('${artworkUrl}')`
           : "none";
+    const useLandscapeBlurBg =
+      isLandscape &&
+      !isAlternateFit &&
+      activeArtworkFit !== "no_artwork" &&
+      this.config.blurred_artwork !== false;
+    const landscapeArtUrl = artworkUrl || idleImageUrl;
+    const backgroundImageValue = isLandscape
+      ? (useLandscapeBlurBg && landscapeArtUrl ? `url('${landscapeArtUrl}')` : "none")
+      : rawArtworkBgValue;
     const hasBackgroundImage = backgroundImageValue !== "none";
-    const backgroundFilter = (artworkUrl && (this.config.blurred_artwork === true || (this.config.blurred_artwork !== false && (collapsed || (useInsetArtwork && activeArtworkFit === "scaled-contain")))))
-      ? "blur(18px) brightness(0.7) saturate(1.15)"
-      : "none";
+    const isLandscapePlainBg = isLandscape && !hasCardBg && !hasBackgroundImage;
+    const backgroundFilter = isLandscape
+      ? (useLandscapeBlurBg && landscapeArtUrl
+          ? "blur(20px) brightness(0.62) saturate(1.2)"
+          : "none")
+      : (artworkUrl && (this.config.blurred_artwork === true || (this.config.blurred_artwork !== false && (collapsed || (useInsetArtwork && activeArtworkFit === "scaled-contain")))))
+        ? "blur(18px) brightness(0.7) saturate(1.15)"
+        : "none";
+    const landscapeArtworkPos =
+      (typeof artworkObjectPosition !== "undefined" ? artworkObjectPosition : null) ||
+      this.config.artwork_position ||
+      "center center";
     let artworkPos = (typeof artworkObjectPosition !== 'undefined' ? artworkObjectPosition : null) || this.config.artwork_position || "top center";
     if (artworkFullBleed) {
       // Offset artwork away from edges to account for the chip row / controls that overlay the artwork
@@ -7557,7 +7617,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
     const sharedBackgroundStyle = [
       `background-image: ${backgroundImageValue}`,
-      `background-size: ${useInsetArtwork ? "cover" : backgroundSize}`,
+      `background-size: ${(useInsetArtwork || (isLandscape && useLandscapeBlurBg)) ? "cover" : backgroundSize}`,
       `background-position: ${artworkPos}`,
       "background-repeat: no-repeat",
       `filter: ${backgroundFilter}`
@@ -7643,8 +7703,330 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     const lyricsBlurPx = lyricsFade === 0 ? 0 : Math.min(5, Number(((lyricsFade / 80) * 5).toFixed(1)));
     const lyricsBackdropFilter = lyricsBlurPx === 0 ? "none" : `blur(${lyricsBlurPx}px)`;
 
-    const shouldAdaptMenuIconColor = this._artworkGradientDisabled || (this._isIdle && !hasBackgroundImage && !artworkUrl && !idleImageUrl);
+    const shouldAdaptMenuIconColor =
+      this._artworkGradientDisabled ||
+      isLandscapePlainBg ||
+      (this._isIdle && !hasBackgroundImage && !artworkUrl && !idleImageUrl);
     const menuIconStyle = shouldAdaptMenuIconColor ? 'color: var(--yamp-icon-color, var(--primary-text, #444));' : '';
+
+    const renderLyricsView = (topOffset, bottomOffset) => html`
+      <yamp-lyrics-view
+        data-match-theme="${String(this.config.match_theme === true)}"
+        data-artwork-fit="${activeArtworkFit}"
+        data-playing="${String(this._isCurrentEntityPlaying())}"
+        .hass=${this.hass}
+        .lyrics=${this._lyricsController.lyrics}
+        .position=${pos}
+        .loading=${this._lyricsController.loading}
+        .error=${this._lyricsController.error}
+        .playing=${this._isCurrentEntityPlaying()}
+        .activeThemeColor=${this.config.match_theme === true ? "var(--custom-accent, var(--state-media_player-active-color, var(--primary-color, #ffffff)))" : "var(--custom-accent, #ffffff)"}
+        .mode=${this._isCurrentlyPlayingRadio() ? 'text' : (this.config.lyrics_mode || 'default')}
+        .preRoll=${this.config.lyrics_pre_roll ?? 0}
+        @pointerdown=${this._onTapAreaPointerDown}
+        @pointermove=${this._onTapAreaPointerMove}
+        @pointerup=${this._onTapAreaPointerUp}
+        @pointercancel=${this._onTapAreaPointerCancel}
+        style="${[
+          `--yamp-lyrics-top-offset: ${topOffset}px`,
+          `--yamp-lyrics-bottom-offset: ${bottomOffset}px`,
+          `--yamp-background-fade: ${backgroundFade}%`,
+          `--yamp-lyrics-fade: ${lyricsFade}%`,
+          `--yamp-lyrics-backdrop-filter: ${lyricsBackdropFilter}`,
+          this._getGestureStyles()
+        ].filter(Boolean).join('; ')}"
+      ></yamp-lyrics-view>
+    `;
+
+    const detailsBlock = this.config.details_alignment !== 'none' ? html`
+      <div class="details" 
+        @pointerdown=${this._onIdleTapAreaPointerDown}
+        @pointermove=${this._onIdleTapAreaPointerMove}
+        @pointerup=${this._onIdleTapAreaPointerUp}
+        @pointercancel=${this._onIdleTapAreaPointerCancel}
+        style="${isCompact && collapsed ? 'margin-top: -12px; padding-bottom: 2px; min-height: 0; gap: 1px;' : ''} ${(() => {
+          const detailStyleParts = [];
+          if (this._showEntityOptions) {
+            detailStyleParts.push('opacity:0');
+            detailStyleParts.push('pointer-events:none');
+          }
+          detailStyleParts.push(`min-height:${detailsMinHeight}px`);
+          if (!shouldShowDetails) detailStyleParts.push('opacity:0');
+          if (!isLandscape && !this._lastSpacerRendered) {
+            if (!this._lyricsActive) {
+              detailStyleParts.push('flex: 1');
+            } else {
+              detailStyleParts.push('margin-top: auto');
+            }
+            detailStyleParts.push('justify-content: flex-end');
+          }
+          const gestureStyles = this._getGestureStyles(this._isIdle);
+          if (gestureStyles && !this._showEntityOptions) {
+            detailStyleParts.push(gestureStyles);
+          }
+          return detailStyleParts.join(';');
+        })()}">
+        ${this._showMediaTitleOptions ? (() => {
+          const similarStatus = this._similarTracksStatus;
+          const similarIcon =
+            similarStatus === "loading"
+              ? "mdi:loading"
+              : similarStatus === "success"
+                ? "mdi:check"
+                : "mdi:radio";
+          const similarIconClass = similarStatus === "loading" ? "spin" : "";
+          const similarLabel =
+            similarStatus === "loading"
+              ? localize("search.similar_loading") || "Finding similar songs..."
+              : similarStatus === "success"
+                ? localize("search.similar_queued") || "Queued similar songs"
+                : localize("search.play_similar");
+          return html`
+          <div class="title track-options-row" style="display: flex; gap: 16px; align-items: center; cursor: pointer;">
+            ${this._massQueueAvailable ? html`
+              <div class="track-options-btn" @click=${(e) => { e.stopPropagation(); this._handleAddCurrentToPlaylist(); }} title="${localize('search.labels.add_to_playlist')}">
+                <ha-icon icon="mdi:playlist-plus"></ha-icon>
+                <span>${localize('search.add_to_playlist')}</span>
+              </div>
+            ` : nothing}
+            <div
+              class="track-options-btn"
+              @click=${(e) => {
+                e.stopPropagation();
+                if (this._similarTracksStatus === "loading") return;
+                this._handlePlaySimilar();
+              }}
+              title="${similarLabel}"
+            >
+              <ha-icon icon="${similarIcon}" class="${similarIconClass}"></ha-icon>
+              <span>${similarLabel}</span>
+            </div>
+            <div
+              class="track-options-btn track-options-close"
+              @click=${(e) => {
+                e.stopPropagation();
+                this._showMediaTitleOptions = false;
+                this._searchController?.clearSimilarStatus?.();
+                this._similarTracksStatus = null;
+              }}
+              title="${localize('common.close')}"
+            >
+              <ha-icon icon="mdi:close"></ha-icon>
+            </div>
+          </div>
+        `;
+        })() : (() => {
+          const canHoldTitle = shouldShowDetails && !!title && this._canUseVolumeHold(false, true);
+          const titleHoldHandlers = canHoldTitle ? this._volumeHoldController : null;
+          return html`
+            <div
+              class="title track-options-title ${titleHoldHandlers ? "track-title-holdable" : ""}"
+              @pointerdown=${(e) => {
+                if (titleHoldHandlers) {
+                  e.stopPropagation();
+                  titleHoldHandlers.onPointerDown(e);
+                }
+              }}
+              @pointermove=${titleHoldHandlers?.onPointerMove}
+              @pointerup=${(e) => {
+                if (titleHoldHandlers) {
+                  e.stopPropagation();
+                  titleHoldHandlers.onPointerUp(e);
+                }
+              }}
+              @pointercancel=${titleHoldHandlers?.onPointerCancel}
+              @lostpointercapture=${titleHoldHandlers?.onLostPointerCapture}
+              @contextmenu=${titleHoldHandlers?.onContextMenu}
+              @click=${(e) => {
+                if (titleHoldHandlers) {
+                  titleHoldHandlers.clickCapture.handleEvent(e);
+                  if (e.defaultPrevented) return;
+                }
+                if (!this._suppressMarqueeClick && shouldShowDetails && title) {
+                  e.stopPropagation();
+                  this._showMediaTitleOptions = true;
+                }
+              }}
+              style="${shouldShowDetails && title ? "cursor: pointer;" : ""}"
+              title="${shouldShowDetails && title ? localize("search.show_track_options") : ""}"
+            >
+              <span class="marquee-inner">${shouldShowDetails && title ? title : html`&nbsp;`}</span>
+            </div>
+          `;
+        })()}
+        <div class="artist">
+          <span class="marquee-inner">${shouldShowDetails ? (
+            artist && album ? html`
+              <span
+                class="artist-name ${hasSearchableArtist ? "clickable-artist" : ""}"
+                @click=${(e) => {
+                  if (this._suppressMarqueeClick) return;
+                  if (hasSearchableArtist) {
+                    e.stopPropagation();
+                    this._searchArtistFromNowPlaying();
+                  }
+                }}
+                title=${searchArtistTitle}
+              >${artist}</span><span class="artist-album-separator"> - </span><span
+                class="album-name clickable-album"
+                @click=${(e) => {
+                  if (this._suppressMarqueeClick) return;
+                  e.stopPropagation();
+                  this._searchAlbumFromNowPlaying();
+                }}
+                title=${searchAlbumTitle}
+              >${album}</span>
+            ` : artist ? html`
+              <span
+                class="artist-name ${hasSearchableArtist ? "clickable-artist" : ""}"
+                @click=${(e) => {
+                  if (this._suppressMarqueeClick) return;
+                  if (hasSearchableArtist) {
+                    e.stopPropagation();
+                    this._searchArtistFromNowPlaying();
+                  }
+                }}
+                title=${searchArtistTitle}
+              >${artist}</span>
+            ` : album ? html`
+              <span
+                class="album-name clickable-album"
+                @click=${(e) => {
+                  if (this._suppressMarqueeClick) return;
+                  e.stopPropagation();
+                  this._searchAlbumFromNowPlaying();
+                }}
+                title=${searchAlbumTitle}
+              >${album}</span>
+            ` : html`&nbsp;`
+          ) : html`&nbsp;`}</span>
+        </div>
+      </div>
+    ` : nothing;
+
+    const standardProgressBlock = (!collapsed && !this._alternateProgressBar)
+      ? (isPlaying && duration
+        ? renderProgressBar({
+          progress,
+          seekEnabled: true,
+          onSeek: (e) => this._onProgressBarClick(e),
+          collapsed: false,
+          style: this._showEntityOptions ? "visibility:hidden; opacity:0" : "",
+          displayTimestamps: this._displayTimestamps,
+          currentTime: pos,
+          duration: duration,
+          customHeight: this.config.progress_bar_height ?? DEFAULT_PROGRESS_BAR_HEIGHT
+        })
+        : renderProgressBar({
+          progress: 0,
+          seekEnabled: false,
+          collapsed: false,
+          style: "visibility:hidden; opacity:0",
+          displayTimestamps: this._displayTimestamps,
+          currentTime: 0,
+          duration: 0,
+          customHeight: this.config.progress_bar_height ?? DEFAULT_PROGRESS_BAR_HEIGHT
+        })
+      )
+      : nothing;
+
+    const alternateProgressBlock = (collapsed || this._alternateProgressBar)
+      ? (isPlaying && duration
+        ? renderProgressBar({
+          progress,
+          collapsed: true,
+          style: this._showEntityOptions ? "visibility:hidden; opacity:0" : "",
+          customHeight: this.config.progress_bar_height ?? DEFAULT_PROGRESS_BAR_HEIGHT
+        })
+        : renderProgressBar({
+          progress: 0,
+          collapsed: true,
+          style: "visibility:hidden; opacity:0",
+          customHeight: this.config.progress_bar_height ?? DEFAULT_PROGRESS_BAR_HEIGHT
+        })
+      )
+      : nothing;
+
+    const controlsBlock = html`
+      <div style="${hideControlsNow || this._showEntityOptions ? 'visibility:hidden; opacity:0; pointer-events:none;' : ''}">
+        ${renderControlsRow({
+          stateObj: playbackStateObj,
+          showStop: this._shouldShowStopButton(playbackStateObj),
+          showSkip: this._isPodcastOrAudiobookPlaying(playbackStateObj) && this._canSkipPlayback(playbackStateObj),
+          shuffleActive,
+          repeatActive,
+          onControlClick: (action) => this._onControlClick(action),
+          supportsFeature: (state, feature) => this._supportsFeature(state, feature),
+          showFavorite: showFavoriteButton,
+          favoriteActive,
+          hiddenControls: currentHiddenControls,
+          adaptiveControls: this._adaptiveControls,
+          controlLayout: this._controlLayout,
+          swapPauseForStop: this._controlLayout === "modern" && this._swapPauseForStop,
+          lockScreenState: this._isMediaSessionEnabled ? this._mediaSessionManager?.lockScreenState : null,
+        })}
+      </div>
+    `;
+
+    const volumeBlock = renderVolumeRow({
+      isRemoteVolumeEntity,
+      showSlider,
+      vol: this._volumeHoldController?.active ? this._volumeHoldController.value : vol,
+      isDragging: this._volumeDraggingEntity === 'main',
+      dragVol: this._dragVolume,
+      holdHandlers: this._canUseVolumeHold() ? this._volumeHoldController : null,
+      isMuted: this.currentVolumeStateObj?.attributes?.is_volume_muted ?? false,
+      supportsMute: this.currentVolumeStateObj ? this._supportsFeature(this.currentVolumeStateObj, SUPPORT_VOLUME_MUTE) : false,
+      onVolumeDragStart: (e) => this._onVolumeDragStart(e),
+      onVolumeDragEnd: (e) => this._onVolumeDragEnd(e),
+      onVolumeInput: (e) => this._onVolumeInput(e),
+      onVolumeChange: (e) => this._onVolumeChange(e),
+      onVolumeStep: (dir) => this._onVolumeStep(dir),
+      onMuteToggle: () => this._onMuteToggle(),
+      leadingControlTemplate: shouldHideVolumeControls ? (leadingVolumeControl !== nothing ? html`<div style="visibility:hidden; opacity:0; pointer-events:none;">${leadingVolumeControl}</div>` : nothing) : leadingVolumeControl,
+      reserveLeadingControlSpace: this._controlLayout === "modern",
+      showRightPlaceholder: this._controlLayout === "modern",
+      rightSlotTemplate: shouldHideVolumeControls ? (rightSlotTemplate !== nothing ? html`<div style="visibility:hidden; opacity:0; pointer-events:none;">${rightSlotTemplate}</div>` : nothing) : rightSlotTemplate,
+      muteSlotTemplate: shouldHideVolumeControls ? (muteSlotTemplate !== nothing ? html`<div style="visibility:hidden; opacity:0; pointer-events:none;">${muteSlotTemplate}</div>` : nothing) : muteSlotTemplate,
+      hideVolume: isVolumeHidden,
+      collapseRow: volumeRowWillCollapse,
+      moreInfoMenu: (!this._showEntityOptions && !volumeRowWillCollapse) ? html`
+        <div class="more-info-menu">
+          <button class="volume-icon-btn more-info-btn" @click=${async () => await this._openEntityOptions()}>
+            <ha-icon class="more-info-icon" style="${menuIconStyle}" .icon=${"mdi:menu"}></ha-icon>
+          </button>
+        </div>
+      ` : nothing,
+    });
+
+    const collapsedMoreInfoBlock = (volumeRowWillCollapse && !this._showEntityOptions) ? html`
+      <div class="more-info-menu volume-collapsed">
+        <button class="volume-icon-btn more-info-btn" @click=${async () => await this._openEntityOptions()}>
+          <ha-icon class="more-info-icon" style="${menuIconStyle}" .icon=${"mdi:menu"}></ha-icon>
+        </button>
+      </div>
+    ` : nothing;
+
+    const bottomDynamicLabelBlock = this._renderBottomDynamicLabel({
+      showChipsInMenu,
+      activeChipName,
+    });
+
+    const landscapeImgFit =
+      activeArtworkFit === "contain" ||
+      activeArtworkFit === "scale-down" ||
+      activeArtworkFit === "scaled-contain" ||
+      activeArtworkFit === "scaled-contain-alternate"
+        ? "contain"
+        : activeArtworkFit === "fill"
+          ? "fill"
+          : activeArtworkFit === "none"
+            ? "none"
+            : "cover";
+
+    const landscapePlaceholderColor = isLandscapePlainBg
+      ? "color: var(--custom-accent, var(--primary-text, #ff9800));"
+      : (this.config.match_theme === true ? "color:#fff;" : "color: var(--custom-accent, #ff9800);");
 
     return html`
         <ha-card class="yamp-card" 
@@ -7656,6 +8038,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
             data-match-theme="${String(this.config.match_theme === true)}"
             data-has-font-color="${String(hasFontColor)}"
             data-artwork-fit="${activeArtworkFit}"
+            data-card-layout="${isLandscape ? "landscape" : "standard"}"
+            data-landscape-plain-bg="${String(isLandscapePlainBg)}"
             data-has-background-image="${String(hasCardBg)}"
             data-lyrics-active="${String(this._lyricsActive === true)}"
             data-options-active="${String(this._showEntityOptions === true)}"
@@ -7671,7 +8055,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       "compact-collapsed": isCompact && collapsed,
       "dim-idle": shouldDimIdle,
       "no-chip-dim": this.config.dim_chips_on_idle === false,
-      "collapsed": collapsed
+      "collapsed": collapsed,
+      "landscape": isLandscape
     })}
           >
             ${hasCardBg ? html`
@@ -7680,9 +8065,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
             ` : nothing}
             ${artworkFullBleed && hasBackgroundImage ? html`
               <div class="full-bleed-artwork-bg" style="${sharedBackgroundStyle}"></div>
-              ${!this._artworkGradientDisabled && !(dimIdleFrame || this._isIdle || this._lyricsActive || this._showEntityOptions) ? html`<div class="full-bleed-artwork-fade"></div>` : nothing}
+              ${!isLandscape && !this._artworkGradientDisabled && !(dimIdleFrame || this._isIdle || this._lyricsActive || this._showEntityOptions) ? html`<div class="full-bleed-artwork-fade"></div>` : nothing}
             ` : nothing}
-            ${(!useInsetArtwork && !artworkUrl && !idleImageUrl && !hasCardBg) ? html`
+            ${(!isLandscape && !useInsetArtwork && !artworkUrl && !idleImageUrl && !hasCardBg) ? html`
               <div class="media-artwork-placeholder"
                 @pointerdown=${this._onTapAreaPointerDown}
                 @pointermove=${this._onTapAreaPointerMove}
@@ -7701,34 +8086,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
                 </svg>
               </div>
             ` : nothing}
-            ${(this._lyricsActive && !this._isIdle) ? html`
-              <yamp-lyrics-view
-                data-match-theme="${String(this.config.match_theme === true)}"
-                data-artwork-fit="${activeArtworkFit}"
-                data-playing="${String(this._isCurrentEntityPlaying())}"
-                .hass=${this.hass}
-                .lyrics=${this._lyricsController.lyrics}
-                .position=${pos}
-                .loading=${this._lyricsController.loading}
-                .error=${this._lyricsController.error}
-                .playing=${this._isCurrentEntityPlaying()}
-                .activeThemeColor=${this.config.match_theme === true ? "var(--custom-accent, var(--state-media_player-active-color, var(--primary-color, #ffffff)))" : "var(--custom-accent, #ffffff)"}
-                .mode=${this._isCurrentlyPlayingRadio() ? 'text' : (this.config.lyrics_mode || 'default')}
-                .preRoll=${this.config.lyrics_pre_roll ?? 0}
-                @pointerdown=${this._onTapAreaPointerDown}
-                @pointermove=${this._onTapAreaPointerMove}
-                @pointerup=${this._onTapAreaPointerUp}
-                @pointercancel=${this._onTapAreaPointerCancel}
-                style="${[
-                  `--yamp-lyrics-top-offset: ${showChipsInline ? 48 : 0}px`,
-                  `--yamp-lyrics-bottom-offset: ${lyricsBottomOffset}px`,
-                  `--yamp-background-fade: ${backgroundFade}%`,
-                  `--yamp-lyrics-fade: ${lyricsFade}%`,
-                  `--yamp-lyrics-backdrop-filter: ${lyricsBackdropFilter}`,
-                  this._getGestureStyles()
-                ].filter(Boolean).join('; ')}"
-              ></yamp-lyrics-view>
-            ` : nothing}
+            ${(!isLandscape && this._lyricsActive && !this._isIdle) ? renderLyricsView(showChipsInline ? 48 : 0, lyricsBottomOffset) : nothing}
             ${chipsHiddenInline
         ? html`${this._renderInlineActionRow(rowActions)}${this._renderInlineChipRow(showChipsInline, chipsHiddenInline)}`
         : html`${this._renderInlineChipRow(showChipsInline, chipsHiddenInline)}${this._renderInlineActionRow(rowActions)}`}
@@ -7762,337 +8120,123 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         }
         styles.push(`min-height: ${collapsed
           ? (hideControlsNow ? `${this._collapsedBaselineHeight || 220}px` : '0px')
-          : (hasCustomCardHeight ? `${effectiveCustomLowerHeight}px` : '350px')}`);
+          : (hasCustomCardHeight ? `${effectiveCustomLowerHeight}px` : (isLandscape ? '220px' : '350px'))}`);
         styles.push('transition: min-height 0.4s cubic-bezier(0.6,0,0.4,1), background 0.4s');
         return styles.join('; ');
       })()}"
               ></div>
-              ${!this._artworkGradientDisabled && !(dimIdleFrame || this._isIdle || this._lyricsActive || this._showEntityOptions || (!artworkUrl && hasCardBg)) && (!useInsetArtwork || activeArtworkFit === "scaled-contain") ? html`<div class="card-lower-fade" style="--yamp-lyrics-bottom-offset: ${lyricsBottomOffset}px;"></div>` : nothing}
-              <div class="card-lower-content${collapsed ? ' collapsed transitioning' : ' transitioning'}${collapsed && artworkUrl && collapsedArtworkSize > 0 ? ' has-artwork' : ''}" style="${(() => {
+              ${!isLandscape && !this._artworkGradientDisabled && !(dimIdleFrame || this._isIdle || this._lyricsActive || this._showEntityOptions || (!artworkUrl && hasCardBg)) && (!useInsetArtwork || activeArtworkFit === "scaled-contain") ? html`<div class="card-lower-fade" style="--yamp-lyrics-bottom-offset: ${lyricsBottomOffset}px;"></div>` : nothing}
+              <div class="card-lower-content${collapsed ? ' collapsed transitioning' : ' transitioning'}${collapsed && artworkUrl && collapsedArtworkSize > 0 ? ' has-artwork' : ''}${isLandscape ? ' landscape' : ''}" style="${(() => {
         if (!hideControlsNow) return '';
         return collapsed
           ? `min-height: ${this._collapsedBaselineHeight || 220}px;`
-          : `min-height: ${hasCustomCardHeight ? `${effectiveCustomLowerHeight}px` : `${this._lastNonLyricsLowerContentHeight || 350}px`};`;
+          : `min-height: ${hasCustomCardHeight ? `${effectiveCustomLowerHeight}px` : `${this._lastNonLyricsLowerContentHeight || (isLandscape ? 220 : 350)}px`};`;
       })()}">
-                ${collapsed && artworkUrl && collapsedArtworkSize > 0 && isValidArtworkUrl(artworkUrl) ? html`
-                  <div
-                    class="collapsed-artwork-container"
-                    @pointerdown=${this._onTapAreaPointerDown}
-                    @pointermove=${this._onTapAreaPointerMove}
-                    @pointerup=${this._onTapAreaPointerUp}
-                    @pointercancel=${this._onTapAreaPointerCancel}
-                    style="${[
-          `background: linear-gradient(120deg, ${this._collapsedArtDominantColor}bb 60%, transparent 100%)`,
-          collapsedExtraSpace > 0 ? `width:${Math.round(collapsedArtworkSize + 8)}px` : '',
-          isCompact && collapsed ? 'top: -2px; height: auto !important; overflow: visible !important;' : '',
-          this._getGestureStyles()
-        ].filter(Boolean).join('; ')}"
-                  >
-                    <img
-                      class="collapsed-artwork"
-                      src="${artworkUrl}" 
-                      style="${[
-          this._getCollapsedArtworkStyle(),
-          collapsedExtraSpace > 0 ? `width:${Math.round(collapsedArtworkSize)}px; height:${Math.round(collapsedArtworkSize)}px;` : ''
-        ].filter(Boolean).join(' ')}" 
-                      onload="this.style.display='block'"
-                      onerror="this.style.display='none'" />
-                  </div>
-                ` : nothing}
-                ${this._lastSpacerRendered ? html`
-                  <div class="card-artwork-spacer${showCollapsedPlaceholder ? ' show-placeholder' : ''}"
-                    @pointerdown=${!this._lyricsActive ? this._onTapAreaPointerDown : nothing}
-                    @pointermove=${!this._lyricsActive ? this._onTapAreaPointerMove : nothing}
-                    @pointerup=${!this._lyricsActive ? this._onTapAreaPointerUp : nothing}
-                    @pointercancel=${!this._lyricsActive ? this._onTapAreaPointerCancel : nothing}
-                    style="${[
-                      this._lyricsActive ? 'pointer-events: none;' : '',
-                      this._getGestureStyles(!this._lyricsActive)
-                    ].filter(Boolean).join('; ')}"
-                  >
-                    ${useInsetArtwork && artworkUrl ? html`
-                      <div style="position: absolute; ${needsArtworkTopPadding ? 'top: 20px; right: 0; bottom: 0; left: 0;' : 'inset: 0;'} display: flex; align-items: center; justify-content: center; pointer-events: none; box-sizing: border-box; padding: 0 5px;">
-                        <img 
-                          class="inset-artwork"
-                          src="${artworkUrl}" 
-                          style="max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none;" 
-                          onload="this.style.display='block'"
-                          onerror="this.style.display='none'"
-                        />
-                      </div>
-                    ` : nothing}
-                  </div>
-                ` : nothing}
-                ${this.config.details_alignment !== 'none' ? html`
-                  <div class="details" 
-                    @pointerdown=${this._onIdleTapAreaPointerDown}
-                    @pointermove=${this._onIdleTapAreaPointerMove}
-                    @pointerup=${this._onIdleTapAreaPointerUp}
-                    @pointercancel=${this._onIdleTapAreaPointerCancel}
-                    style="${isCompact && collapsed ? 'margin-top: -12px; padding-bottom: 2px; min-height: 0; gap: 1px;' : ''} ${(() => {
-          const detailStyleParts = [];
-          if (this._showEntityOptions) {
-            detailStyleParts.push('opacity:0');
-            detailStyleParts.push('pointer-events:none');
-          }
-          detailStyleParts.push(`min-height:${detailsMinHeight}px`);
-          if (!shouldShowDetails) detailStyleParts.push('opacity:0');
-          if (!this._lastSpacerRendered) {
-            if (!this._lyricsActive) {
-              detailStyleParts.push('flex: 1');
-            } else {
-              detailStyleParts.push('margin-top: auto');
-            }
-            detailStyleParts.push('justify-content: flex-end');
-          }
-          const gestureStyles = this._getGestureStyles(this._isIdle);
-          if (gestureStyles && !this._showEntityOptions) {
-            detailStyleParts.push(gestureStyles);
-          }
-          return detailStyleParts.join(';');
-        })()}">
-                    ${this._showMediaTitleOptions ? (() => {
-                      const similarStatus = this._similarTracksStatus;
-                      const similarIcon =
-                        similarStatus === "loading"
-                          ? "mdi:loading"
-                          : similarStatus === "success"
-                            ? "mdi:check"
-                            : "mdi:radio";
-                      const similarIconClass = similarStatus === "loading" ? "spin" : "";
-                      const similarLabel =
-                        similarStatus === "loading"
-                          ? localize("search.similar_loading") || "Finding similar songs..."
-                          : similarStatus === "success"
-                            ? localize("search.similar_queued") || "Queued similar songs"
-                            : localize("search.play_similar");
-                      return html`
-                      <div class="title track-options-row" style="display: flex; gap: 16px; align-items: center; cursor: pointer;">
-                        ${this._massQueueAvailable ? html`
-                          <div class="track-options-btn" @click=${(e) => { e.stopPropagation(); this._handleAddCurrentToPlaylist(); }} title="${localize('search.labels.add_to_playlist')}">
-                            <ha-icon icon="mdi:playlist-plus"></ha-icon>
-                            <span>${localize('search.add_to_playlist')}</span>
+                ${isLandscape ? html`
+                  ${(activeArtworkFit !== "no_artwork" || (this._lyricsActive && !this._isIdle)) ? html`
+                    <div
+                      class="landscape-artwork-pane"
+                      @pointerdown=${!this._lyricsActive ? this._onTapAreaPointerDown : nothing}
+                      @pointermove=${!this._lyricsActive ? this._onTapAreaPointerMove : nothing}
+                      @pointerup=${!this._lyricsActive ? this._onTapAreaPointerUp : nothing}
+                      @pointercancel=${!this._lyricsActive ? this._onTapAreaPointerCancel : nothing}
+                      style="${this._getGestureStyles(!this._lyricsActive)}"
+                    >
+                      <div class="landscape-artwork-frame">
+                        ${(landscapeArtUrl && isValidArtworkUrl(landscapeArtUrl) && activeArtworkFit !== "no_artwork") ? html`
+                          <img
+                            class="landscape-artwork"
+                            src="${landscapeArtUrl}"
+                            style="object-fit: ${landscapeImgFit}; object-position: ${landscapeArtworkPos};"
+                            onload="this.style.display='block'"
+                            onerror="this.style.display='none'"
+                          />
+                        ` : html`
+                          <div class="landscape-artwork-placeholder">
+                            <svg
+                              viewBox="0 0 184 184"
+                              style="${landscapePlaceholderColor}"
+                              xmlns="http://www.w3.org/2000/svg">
+                              <rect x="36" y="86" width="22" height="62" rx="8" fill="currentColor"></rect>
+                              <rect x="68" y="58" width="22" height="90" rx="8" fill="currentColor"></rect>
+                              <rect x="100" y="34" width="22" height="114" rx="8" fill="currentColor"></rect>
+                              <rect x="132" y="74" width="22" height="74" rx="8" fill="currentColor"></rect>
+                            </svg>
                           </div>
-                        ` : nothing}
-                        <div
-                          class="track-options-btn"
-                          @click=${(e) => {
-                            e.stopPropagation();
-                            if (this._similarTracksStatus === "loading") return;
-                            this._handlePlaySimilar();
-                          }}
-                          title="${similarLabel}"
-                        >
-                          <ha-icon icon="${similarIcon}" class="${similarIconClass}"></ha-icon>
-                          <span>${similarLabel}</span>
-                        </div>
-                        <div
-                          class="track-options-btn track-options-close"
-                          @click=${(e) => {
-                            e.stopPropagation();
-                            this._showMediaTitleOptions = false;
-                            this._searchController?.clearSimilarStatus?.();
-                            this._similarTracksStatus = null;
-                          }}
-                          title="${localize('common.close')}"
-                        >
-                          <ha-icon icon="mdi:close"></ha-icon>
-                        </div>
+                        `}
                       </div>
-                    `;
-                    })() : (() => {
-                      const canHoldTitle = shouldShowDetails && !!title && this._canUseVolumeHold(false, true);
-                      const titleHoldHandlers = canHoldTitle ? this._volumeHoldController : null;
-                      return html`
-                        <div
-                          class="title track-options-title ${titleHoldHandlers ? "track-title-holdable" : ""}"
-                          @pointerdown=${(e) => {
-                            if (titleHoldHandlers) {
-                              e.stopPropagation();
-                              titleHoldHandlers.onPointerDown(e);
-                            }
-                          }}
-                          @pointermove=${titleHoldHandlers?.onPointerMove}
-                          @pointerup=${(e) => {
-                            if (titleHoldHandlers) {
-                              e.stopPropagation();
-                              titleHoldHandlers.onPointerUp(e);
-                            }
-                          }}
-                          @pointercancel=${titleHoldHandlers?.onPointerCancel}
-                          @lostpointercapture=${titleHoldHandlers?.onLostPointerCapture}
-                          @contextmenu=${titleHoldHandlers?.onContextMenu}
-                          @click=${(e) => {
-                            if (titleHoldHandlers) {
-                              titleHoldHandlers.clickCapture.handleEvent(e);
-                              if (e.defaultPrevented) return;
-                            }
-                            if (!this._suppressMarqueeClick && shouldShowDetails && title) {
-                              e.stopPropagation();
-                              this._showMediaTitleOptions = true;
-                            }
-                          }}
-                          style="${shouldShowDetails && title ? "cursor: pointer;" : ""}"
-                          title="${shouldShowDetails && title ? localize("search.show_track_options") : ""}"
-                        >
-                          <span class="marquee-inner">${shouldShowDetails && title ? title : html`&nbsp;`}</span>
-                        </div>
-                      `;
-                    })()}
-                    <div class="artist">
-                      <span class="marquee-inner">${shouldShowDetails ? (
-                        artist && album ? html`
-                          <span
-                            class="artist-name ${hasSearchableArtist ? "clickable-artist" : ""}"
-                            @click=${(e) => {
-                              if (this._suppressMarqueeClick) return;
-                              if (hasSearchableArtist) {
-                                e.stopPropagation();
-                                this._searchArtistFromNowPlaying();
-                              }
-                            }}
-                            title=${searchArtistTitle}
-                          >${artist}</span><span class="artist-album-separator"> - </span><span
-                            class="album-name clickable-album"
-                            @click=${(e) => {
-                              if (this._suppressMarqueeClick) return;
-                              e.stopPropagation();
-                              this._searchAlbumFromNowPlaying();
-                            }}
-                            title=${searchAlbumTitle}
-                          >${album}</span>
-                        ` : artist ? html`
-                          <span
-                            class="artist-name ${hasSearchableArtist ? "clickable-artist" : ""}"
-                            @click=${(e) => {
-                              if (this._suppressMarqueeClick) return;
-                              if (hasSearchableArtist) {
-                                e.stopPropagation();
-                                this._searchArtistFromNowPlaying();
-                              }
-                            }}
-                            title=${searchArtistTitle}
-                          >${artist}</span>
-                        ` : album ? html`
-                          <span
-                            class="album-name clickable-album"
-                            @click=${(e) => {
-                              if (this._suppressMarqueeClick) return;
-                              e.stopPropagation();
-                              this._searchAlbumFromNowPlaying();
-                            }}
-                            title=${searchAlbumTitle}
-                          >${album}</span>
-                        ` : html`&nbsp;`
-                      ) : html`&nbsp;`}</span>
+                      ${(this._lyricsActive && !this._isIdle) ? renderLyricsView(0, 0) : nothing}
                     </div>
+                  ` : nothing}
+                  <div class="landscape-controls-pane">
+                    ${detailsBlock}
+                    ${standardProgressBlock}
+                    ${controlsBlock}
+                    ${volumeBlock}
+                    ${collapsedMoreInfoBlock}
+                    ${bottomDynamicLabelBlock}
                   </div>
-                ` : nothing}
-                ${(!collapsed && !this._alternateProgressBar)
-        ? (isPlaying && duration
-          ? renderProgressBar({
-            progress,
-            seekEnabled: true,
-            onSeek: (e) => this._onProgressBarClick(e),
-            collapsed: false,
-            style: this._showEntityOptions ? "visibility:hidden; opacity:0" : "",
-            displayTimestamps: this._displayTimestamps,
-            currentTime: pos,
-            duration: duration,
-            customHeight: this.config.progress_bar_height ?? DEFAULT_PROGRESS_BAR_HEIGHT
-          })
-          : renderProgressBar({
-            progress: 0,
-            seekEnabled: false,
-            collapsed: false,
-            style: "visibility:hidden; opacity:0",
-            displayTimestamps: this._displayTimestamps,
-            currentTime: 0,
-            duration: 0,
-            customHeight: this.config.progress_bar_height ?? DEFAULT_PROGRESS_BAR_HEIGHT
-          })
-        )
-        : nothing
-      }
-                ${(collapsed || this._alternateProgressBar)
-        ? (isPlaying && duration
-          ? renderProgressBar({
-            progress,
-            collapsed: true,
-            style: this._showEntityOptions ? "visibility:hidden; opacity:0" : "",
-            customHeight: this.config.progress_bar_height ?? DEFAULT_PROGRESS_BAR_HEIGHT
-          })
-          : renderProgressBar({
-            progress: 0,
-            collapsed: true,
-            style: "visibility:hidden; opacity:0",
-            customHeight: this.config.progress_bar_height ?? DEFAULT_PROGRESS_BAR_HEIGHT
-          })
-        )
-        : nothing
-      }
-
-                <div style="${hideControlsNow || this._showEntityOptions ? 'visibility:hidden; opacity:0; pointer-events:none;' : ''}">
-                    ${renderControlsRow({
-        stateObj: playbackStateObj,
-        showStop: this._shouldShowStopButton(playbackStateObj),
-        showSkip: this._isPodcastOrAudiobookPlaying(playbackStateObj) && this._canSkipPlayback(playbackStateObj),
-        shuffleActive,
-        repeatActive,
-        onControlClick: (action) => this._onControlClick(action),
-        supportsFeature: (state, feature) => this._supportsFeature(state, feature),
-        showFavorite: showFavoriteButton,
-        favoriteActive,
-        hiddenControls: currentHiddenControls,
-        adaptiveControls: this._adaptiveControls,
-        controlLayout: this._controlLayout,
-        swapPauseForStop: this._controlLayout === "modern" && this._swapPauseForStop,
-        lockScreenState: this._isMediaSessionEnabled ? this._mediaSessionManager?.lockScreenState : null,
-      })}
-                </div>
-                ${renderVolumeRow({
-        isRemoteVolumeEntity,
-        showSlider,
-        vol: this._volumeHoldController?.active ? this._volumeHoldController.value : vol,
-        isDragging: this._volumeDraggingEntity === 'main',
-        dragVol: this._dragVolume,
-        holdHandlers: this._canUseVolumeHold() ? this._volumeHoldController : null,
-        isMuted: this.currentVolumeStateObj?.attributes?.is_volume_muted ?? false,
-        supportsMute: this.currentVolumeStateObj ? this._supportsFeature(this.currentVolumeStateObj, SUPPORT_VOLUME_MUTE) : false,
-        onVolumeDragStart: (e) => this._onVolumeDragStart(e),
-        onVolumeDragEnd: (e) => this._onVolumeDragEnd(e),
-        onVolumeInput: (e) => this._onVolumeInput(e),
-        onVolumeChange: (e) => this._onVolumeChange(e),
-        onVolumeStep: (dir) => this._onVolumeStep(dir),
-        onMuteToggle: () => this._onMuteToggle(),
-        leadingControlTemplate: shouldHideVolumeControls ? (leadingVolumeControl !== nothing ? html`<div style="visibility:hidden; opacity:0; pointer-events:none;">${leadingVolumeControl}</div>` : nothing) : leadingVolumeControl,
-        reserveLeadingControlSpace: this._controlLayout === "modern",
-        showRightPlaceholder: this._controlLayout === "modern",
-        rightSlotTemplate: shouldHideVolumeControls ? (rightSlotTemplate !== nothing ? html`<div style="visibility:hidden; opacity:0; pointer-events:none;">${rightSlotTemplate}</div>` : nothing) : rightSlotTemplate,
-        muteSlotTemplate: shouldHideVolumeControls ? (muteSlotTemplate !== nothing ? html`<div style="visibility:hidden; opacity:0; pointer-events:none;">${muteSlotTemplate}</div>` : nothing) : muteSlotTemplate,
-        hideVolume: isVolumeHidden,
-        collapseRow: volumeRowWillCollapse,
-        moreInfoMenu: (!this._showEntityOptions && !volumeRowWillCollapse) ? html`
-          <div class="more-info-menu">
-            <button class="volume-icon-btn more-info-btn" @click=${async () => await this._openEntityOptions()}>
-              <ha-icon class="more-info-icon" style="${menuIconStyle}" .icon=${"mdi:menu"}></ha-icon>
-            </button>
-          </div>
-        ` : nothing,
-      })}
-            ${(volumeRowWillCollapse && !this._showEntityOptions) ? html`
-              <div class="more-info-menu volume-collapsed">
-                <button class="volume-icon-btn more-info-btn" @click=${async () => await this._openEntityOptions()}>
-                  <ha-icon class="more-info-icon" style="${menuIconStyle}" .icon=${"mdi:menu"}></ha-icon>
-                </button>
+                  ${alternateProgressBlock}
+                ` : html`
+                  ${collapsed && artworkUrl && collapsedArtworkSize > 0 && isValidArtworkUrl(artworkUrl) ? html`
+                    <div
+                      class="collapsed-artwork-container"
+                      @pointerdown=${this._onTapAreaPointerDown}
+                      @pointermove=${this._onTapAreaPointerMove}
+                      @pointerup=${this._onTapAreaPointerUp}
+                      @pointercancel=${this._onTapAreaPointerCancel}
+                      style="${[
+            `background: linear-gradient(120deg, ${this._collapsedArtDominantColor}bb 60%, transparent 100%)`,
+            collapsedExtraSpace > 0 ? `width:${Math.round(collapsedArtworkSize + 8)}px` : '',
+            isCompact && collapsed ? 'top: -2px; height: auto !important; overflow: visible !important;' : '',
+            this._getGestureStyles()
+          ].filter(Boolean).join('; ')}"
+                    >
+                      <img
+                        class="collapsed-artwork"
+                        src="${artworkUrl}" 
+                        style="${[
+            this._getCollapsedArtworkStyle(),
+            collapsedExtraSpace > 0 ? `width:${Math.round(collapsedArtworkSize)}px; height:${Math.round(collapsedArtworkSize)}px;` : ''
+          ].filter(Boolean).join(' ')}" 
+                        onload="this.style.display='block'"
+                        onerror="this.style.display='none'" />
+                    </div>
+                  ` : nothing}
+                  ${this._lastSpacerRendered ? html`
+                    <div class="card-artwork-spacer${showCollapsedPlaceholder ? ' show-placeholder' : ''}"
+                      @pointerdown=${!this._lyricsActive ? this._onTapAreaPointerDown : nothing}
+                      @pointermove=${!this._lyricsActive ? this._onTapAreaPointerMove : nothing}
+                      @pointerup=${!this._lyricsActive ? this._onTapAreaPointerUp : nothing}
+                      @pointercancel=${!this._lyricsActive ? this._onTapAreaPointerCancel : nothing}
+                      style="${[
+                        this._lyricsActive ? 'pointer-events: none;' : '',
+                        this._getGestureStyles(!this._lyricsActive)
+                      ].filter(Boolean).join('; ')}"
+                    >
+                      ${useInsetArtwork && artworkUrl ? html`
+                        <div style="position: absolute; ${needsArtworkTopPadding ? 'top: 20px; right: 0; bottom: 0; left: 0;' : 'inset: 0;'} display: flex; align-items: center; justify-content: center; pointer-events: none; box-sizing: border-box; padding: 0 5px;">
+                          <img 
+                            class="inset-artwork"
+                            src="${artworkUrl}" 
+                            style="max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none;" 
+                            onload="this.style.display='block'"
+                            onerror="this.style.display='none'"
+                          />
+                        </div>
+                      ` : nothing}
+                    </div>
+                  ` : nothing}
+                  ${detailsBlock}
+                  ${standardProgressBlock}
+                  ${alternateProgressBlock}
+                  ${controlsBlock}
+                  ${volumeBlock}
+                  ${collapsedMoreInfoBlock}
+                  ${bottomDynamicLabelBlock}
+                `}
               </div>
-            ` : nothing}
-            ${this._renderBottomDynamicLabel({
-              showChipsInMenu,
-              activeChipName,
-            })}
-          </div>
-        </div>
+            </div>
 
 
       ${this._showEntityOptions ? this._renderOptionsOverlay({
@@ -8287,6 +8431,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     host.setAttribute("data-extend-artwork", String(this._extendArtwork));
     host.setAttribute("data-disable-artwork-gradient", String(this._artworkGradientDisabled));
     host.setAttribute("data-menu-artwork-gradient", String(this._menuArtworkGradient));
+    host.setAttribute("data-card-layout", this._cardLayout || "standard");
     host.setAttribute("data-control-layout", this._controlLayout || "classic");
     host.setAttribute("data-details-alignment", config.details_alignment || "left");
 
@@ -8572,6 +8717,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     }
 
     const minRows = collapsed ? 2 : 4;
+
+    if (this._isLandscapeLayout && !collapsed) {
+      return {
+        min_rows: 4,
+        columns: 24,
+      };
+    }
 
     return {
       min_rows: minRows,
