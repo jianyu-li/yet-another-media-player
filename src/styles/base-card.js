@@ -1444,6 +1444,11 @@ export const baseCardStyles = css`
   }
 
   /* Landscape two-column layout */
+  :host([data-has-custom-height="true"]) .yamp-card-inner.landscape,
+  :host([fullscreen]) .yamp-card-inner.landscape {
+    container-type: size;
+  }
+
   .card-lower-content.landscape {
     display: flex;
     flex-direction: row;
@@ -1483,6 +1488,12 @@ export const baseCardStyles = css`
     height: 100%;
     max-width: 50%;
     aspect-ratio: 1 / 1;
+  }
+
+  :host(:not([data-has-custom-height="true"]):not([fullscreen])) .landscape-artwork-pane {
+    height: auto;
+    width: clamp(160px, 38cqi, 420px);
+    aspect-ratio: auto;
   }
 
   .landscape-artwork-frame {
@@ -1540,6 +1551,7 @@ export const baseCardStyles = css`
     display: flex;
     flex-direction: column;
     justify-content: center;
+    justify-content: safe center;
     gap: clamp(8px, 2.2cqi, 24px);
     position: relative;
     z-index: ${Z_LAYERS.FLOATING_ELEMENT};
@@ -1595,6 +1607,49 @@ export const baseCardStyles = css`
     padding-bottom: 4px;
   }
 
+  @container (max-height: 360px) {
+    .card-lower-content.landscape {
+      padding: clamp(8px, 3cqh, 16px) clamp(12px, 2.2cqi, 24px);
+      --yamp-modern-primary-size: clamp(44px, 20cqh, 66px);
+      --yamp-modern-primary-icon-size: clamp(24px, 10.5cqh, 34px);
+      --yamp-modern-medium-size: clamp(36px, 15cqh, 48px);
+      --yamp-modern-medium-icon-size: clamp(20px, 8cqh, 26px);
+      --yamp-modern-small-size: clamp(32px, 13cqh, 40px);
+      --yamp-modern-small-icon-size: clamp(18px, 7cqh, 22px);
+      --yamp-computed-bottom-btn-size: clamp(30px, 11cqh, 40px);
+      --yamp-computed-bottom-icon-size: clamp(18px, 6.8cqh, 24px);
+      --yamp-computed-more-info-icon-size: clamp(18px, 6.8cqh, 24px);
+      --yamp-volume-row-padding: 2px 12px 0 12px;
+    }
+
+    .card-lower-content.landscape .landscape-controls-pane {
+      gap: clamp(2px, 2.2cqh, 10px);
+    }
+
+    .card-lower-content.landscape .details {
+      font-size: calc(clamp(12px, 5cqh, 17px) * var(--yamp-details-scale, 1));
+      min-height: 0 !important;
+      padding-bottom: 2px;
+      gap: 2px;
+    }
+
+    .card-lower-content.landscape .details .title {
+      padding-top: 0;
+      padding-bottom: 0;
+      margin-bottom: 0;
+    }
+
+    .card-lower-content.landscape .controls-row {
+      padding-top: 2px;
+      padding-bottom: 2px;
+    }
+
+    .card-lower-content.landscape .volume-row {
+      padding-top: 2px;
+      padding-bottom: 0;
+    }
+  }
+
   @container (max-width: 600px) {
     .card-lower-content.landscape {
       gap: clamp(10px, 2.2cqi, 16px);
@@ -1615,6 +1670,12 @@ export const baseCardStyles = css`
     .card-lower-content.landscape .landscape-artwork-pane {
       max-width: 42%;
       min-width: min(110px, 36%);
+    }
+
+    :host(:not([data-has-custom-height="true"]):not([fullscreen]))
+      .card-lower-content.landscape
+      .landscape-artwork-pane {
+      width: clamp(120px, 38cqi, 220px);
     }
 
     .card-lower-content.landscape .controls-row.modern .controls-center {
@@ -1641,7 +1702,10 @@ export const baseCardStyles = css`
       font-size: calc(1em * var(--yamp-details-scale, 1));
     }
 
-    .card-lower-content.landscape .landscape-artwork-pane {
+    .card-lower-content.landscape .landscape-artwork-pane,
+    :host(:not([data-has-custom-height="true"]):not([fullscreen]))
+      .card-lower-content.landscape
+      .landscape-artwork-pane {
       width: 100%;
       min-width: 0;
       max-width: none;

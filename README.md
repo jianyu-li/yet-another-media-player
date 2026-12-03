@@ -896,7 +896,7 @@ entities:
 - **`dedicated_grouping`** (or **`players`**, **`group_players`**): A standalone player grouping card (forces `card_type: group_players`).
 - **`quick_and_easy`**: Designed for high accessibility and fast control, featuring a persistent entity chip row, volume overlays, and always-active quick grouping mode.
 - **`huge_yamp`**: Maximized controls, large text, and a massive progress bar designed for across-the-room viewing.
-- **`landscape`** (or **`land_ho`** — *"Land Ho!"*): Wide two-column landscape layout for tablets with modern controls, timestamps, `400px` height, and adaptive `details` text (`card_layout: landscape`, `control_layout: modern`, `card_height: 400`, `adaptive_text_targets: [details]`, `display_timestamps: true`, `disable_mass_queue: false`).
+- **`landscape`** (or **`land_ho`** — *"Land Ho!"*): Wide two-column landscape layout for tablets with modern controls, timestamps, and adaptive `details` text (`card_layout: landscape`, `control_layout: modern`, `adaptive_text_targets: [details]`, `display_timestamps: true`, `disable_mass_queue: false`).
 
 ---
 
