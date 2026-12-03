@@ -96,6 +96,11 @@ export default {
         description:
           "Ultracompacte spelerbalk van één rij met artwork, titel, artiest en snelle bediening.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Een brede liggende indeling met twee kolommen, moderne bediening, tijdstempels en adaptieve details voor tablets.",
+      },
     },
     placeholders: {
       search: "Zoek muziek...",
@@ -287,6 +292,8 @@ export default {
         "Geef aan hoeveel kolommen er gebruikt moeten worden in de kaartweergave. De afbeelding wordt automatisch aangepast.",
       card_type:
         "Kies de kaartmodus. 'Standaard' is de standaard mediaspeler. 'Speciale zoekopdracht' maakt van de kaart een permanente zoekinterface.",
+      card_layout:
+        "Kies tussen de gestapelde standaardindeling en een liggende indeling met twee kolommen voor brede schermen en tablets.",
       always_show_lyrics:
         "Open automatisch de songtekstweergave wanneer de pagina wordt vernieuwd.",
       lyrics_source:
@@ -442,6 +449,7 @@ export default {
       search_view: "Zoekresultaten weergave",
       search_card_columns: "Aantal kolommen",
       card_type: "Kaarttype",
+      card_layout: "Kaartindeling",
       appearance: "Uiterlijk",
       no_artwork_option: "Geen afbeelding",
       details_alignment: "Details uitlijning",
@@ -515,6 +523,10 @@ export default {
       standard: "Standaard",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Standaard",
+      landscape: "Liggend",
     },
     appearance_options: {
       automatic: "Automatisch",

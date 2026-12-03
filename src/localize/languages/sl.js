@@ -97,6 +97,11 @@ export default {
         description:
           "Izjemno kompaktna enovrstična vrstica predvajalnika z grafiko, naslovom, izvajalcem in hitrimi kontrolniki.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Široka dvostolpčna ležeča postavitev s sodobnimi kontrolniki, časovnimi žigi in prilagodljivimi podrobnostmi za tablice.",
+      },
     },
     placeholders: {
       search: "Išči glasbo...",
@@ -262,6 +267,8 @@ export default {
         "Določite število stolpcev v pogledu kartic. Grafika se bo samodejno prilagodila.",
       card_type:
         "Izberite način kartice. 'Privzeto' je standardni medijski predvajalnik. 'Namensko iskanje' spremeni kartico v trajen iskalni vmesnik.",
+      card_layout:
+        "Izberite med privzeto navpično postavitvijo in dvostolpčno ležečo postavitvijo za široke zaslone ter tablice.",
       always_show_lyrics: "Samodejno odprite pogled besedila, ko se stran osveži.",
       lyrics_source:
         "Music Assistant zahteva integracijo mass_queue za pridobivanje besedil iz svojega notranjega mehanizma metapodatkov.",
@@ -413,6 +420,7 @@ export default {
       search_view: "Pogled rezultatov iskanja",
       search_card_columns: "Stolpci kartic",
       card_type: "Vrsta kartice",
+      card_layout: "Postavitev kartice",
       appearance: "Videz",
       no_artwork_option: "Brez grafike",
       details_alignment: "Poravnava podrobnosti",
@@ -487,6 +495,10 @@ export default {
       standard: "Standardno",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Standardno",
+      landscape: "Ležeče",
     },
     appearance_options: {
       automatic: "Samodejno",

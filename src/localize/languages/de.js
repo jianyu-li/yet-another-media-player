@@ -96,6 +96,11 @@ export default {
         description:
           "Ultrakompakte einzeilige Player-Leiste mit Artwork, Titel, Interpret und Schnellsteuerung.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Ein breites zweispaltiges Querformat-Layout mit moderner Steuerung, Zeitstempeln und adaptiven Details für Tablets.",
+      },
     },
     placeholders: {
       search: "Musik suchen...",
@@ -279,6 +284,8 @@ export default {
         "Geben Sie an, wie viele Spalten in der Kartenansicht verwendet werden sollen. Das Artwork wird automatisch skaliert.",
       card_type:
         "Wählen Sie den Kartenmodus. 'Standard' ist der normale Mediaplayer. 'Dedizierte Suche' macht die Karte zu einer permanenten Suchoberfläche.",
+      card_layout:
+        "Wählen Sie zwischen dem gestapelten Standardlayout und einem zweispaltigen Querformat-Layout für breite Bildschirme und Tablets.",
       always_show_lyrics: "Liedtextansicht bei Seitenaktualisierung automatisch öffnen.",
       lyrics_source:
         "Music Assistant benötigt die mass_queue-Integration, um Liedtexte von seiner internen Metadaten-Engine abzurufen.",
@@ -432,6 +439,7 @@ export default {
       search_view: "Suchergebnis-Ansicht",
       search_card_columns: "Spaltenanzahl",
       card_type: "Kartentyp",
+      card_layout: "Karten-Layout",
       appearance: "Erscheinungsbild",
       no_artwork_option: "Kein Artwork",
       details_alignment: "Detail-Ausrichtung",
@@ -505,6 +513,10 @@ export default {
       standard: "Standard",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Standard",
+      landscape: "Querformat",
     },
     appearance_options: {
       automatic: "Automatisch",

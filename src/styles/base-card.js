@@ -217,6 +217,9 @@ export const baseCardStyles = css`
     ),
   ha-card.yamp-card:has(
       > .yamp-card-inner[data-has-background-image="false"][data-artwork-fit="scaled-contain-alternate"]
+    ),
+  ha-card.yamp-card:has(
+      > .yamp-card-inner[data-has-background-image="false"][data-card-layout="landscape"]
     ) {
     background: var(--card-bg);
   }
@@ -911,13 +914,31 @@ export const baseCardStyles = css`
   .yamp-card-inner[data-artwork-fit="scaled-contain-alternate"] .volume-icon-btn ha-icon,
   .yamp-card-inner[data-artwork-fit="scaled-contain-alternate"] .radio-mode-button,
   .yamp-card-inner[data-artwork-fit="scaled-contain-alternate"] .volume-slider-icon,
-  .yamp-card-inner[data-artwork-fit="scaled-contain-alternate"] .timestamps-container {
+  .yamp-card-inner[data-artwork-fit="scaled-contain-alternate"] .timestamps-container,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .details,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .title,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .artist,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .source-menu-btn,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .source-selected,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .controls-row,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .button,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .modern-button,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .vol-stepper,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .vol-stepper span,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .vol-label,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .more-info-btn ha-icon,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .volume-icon-btn,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .volume-icon-btn ha-icon,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .radio-mode-button,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .volume-slider-icon,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .timestamps-container {
     color: var(--primary-text);
   }
 
   .yamp-card-inner[data-has-font-color="true"] .modern-button,
   .yamp-card-inner[data-lyrics-active="true"] .modern-button,
-  .yamp-card-inner[data-artwork-fit="scaled-contain-alternate"] .modern-button {
+  .yamp-card-inner[data-artwork-fit="scaled-contain-alternate"] .modern-button,
+  .yamp-card-inner[data-landscape-plain-bg="true"] .modern-button {
     background: color-mix(in srgb, var(--primary-text), transparent 85%);
     box-shadow: none; /* Cleaner look on card background */
   }
@@ -1420,5 +1441,297 @@ export const baseCardStyles = css`
   .dim-idle .tiny-controls {
     opacity: 0.28;
     transition: opacity 0.5s;
+  }
+
+  /* Landscape two-column layout */
+  :host([data-has-custom-height="true"]) .yamp-card-inner.landscape,
+  :host([fullscreen]) .yamp-card-inner.landscape {
+    container-type: size;
+  }
+
+  .card-lower-content.landscape {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: clamp(16px, 3cqi, 36px);
+    padding: clamp(12px, 2.2cqi, 28px);
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    --yamp-modern-primary-size: clamp(50px, 9.5cqi, 94px);
+    --yamp-modern-primary-icon-size: clamp(26px, 4.8cqi, 48px);
+    --yamp-modern-medium-size: clamp(40px, 6.8cqi, 68px);
+    --yamp-modern-medium-icon-size: clamp(22px, 3.6cqi, 36px);
+    --yamp-modern-small-size: clamp(36px, 5.6cqi, 56px);
+    --yamp-modern-small-icon-size: clamp(20px, 3cqi, 30px);
+    --yamp-modern-gap: clamp(10px, 2cqi, 24px);
+    --timestamp-size: clamp(11px, 1.5cqi, 15px);
+    --yamp-computed-bottom-btn-size: clamp(36px, 5.2cqi, 52px);
+    --yamp-computed-bottom-icon-size: clamp(22px, 3.2cqi, 32px);
+    --yamp-computed-bottom-gap: clamp(8px, 1.8cqi, 20px);
+    --yamp-computed-more-info-icon-size: clamp(22px, 3.2cqi, 32px);
+  }
+
+  :host(:not([data-has-custom-height="true"]):not([fullscreen])) .card-lower-content.landscape {
+    min-height: 220px;
+  }
+
+  .landscape-artwork-pane {
+    position: relative;
+    flex: 0 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: min(160px, 40%);
+    min-height: 0;
+    height: 100%;
+    max-width: 50%;
+    aspect-ratio: 1 / 1;
+  }
+
+  :host(:not([data-has-custom-height="true"]):not([fullscreen])) .landscape-artwork-pane {
+    height: auto;
+    width: clamp(160px, 38cqi, 420px);
+    aspect-ratio: auto;
+  }
+
+  .landscape-artwork-frame {
+    position: relative;
+    width: 100%;
+    max-height: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 12px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.2);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+
+  .yamp-card-inner[data-landscape-plain-bg="true"] .landscape-artwork-frame {
+    background: color-mix(in srgb, var(--primary-text), transparent 92%);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  }
+
+  .landscape-artwork {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+  }
+
+  .landscape-artwork-placeholder {
+    width: 55%;
+    max-width: 140px;
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .landscape-artwork-placeholder svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+    opacity: 0.85;
+    pointer-events: none;
+  }
+
+  .landscape-artwork-pane yamp-lyrics-view {
+    border-radius: 12px;
+  }
+
+  .landscape-controls-pane {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    justify-content: safe center;
+    gap: clamp(8px, 2.2cqi, 24px);
+    position: relative;
+    z-index: ${Z_LAYERS.FLOATING_ELEMENT};
+  }
+
+  .card-lower-content.landscape .details {
+    margin-top: 0;
+    padding-left: 12px;
+    padding-right: 12px;
+    font-size: calc(clamp(14px, 2cqi, 20px) * var(--yamp-details-scale, 1));
+  }
+
+  .card-lower-content.landscape .details .title {
+    font-size: 1.25em;
+  }
+
+  .card-lower-content.landscape .details .artist {
+    font-size: 0.88em;
+  }
+
+  .card-lower-content.landscape .progress-bar-container {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .card-lower-content.landscape .timestamps-container {
+    margin-top: 4px;
+  }
+
+  .card-lower-content.landscape .controls-row {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .card-lower-content.landscape .controls-row.modern .controls-center {
+    padding: 0 clamp(6px, 1.2cqi, 12px);
+  }
+
+  .card-lower-content.landscape .controls-row.modern .controls-left,
+  .card-lower-content.landscape .controls-row.modern .controls-right {
+    gap: var(--yamp-modern-gap, 14px);
+  }
+
+  .card-lower-content.landscape .controls-row:not(.modern) .button ha-icon {
+    --mdc-icon-size: clamp(24px, 3.6cqi, 38px);
+    width: clamp(24px, 3.6cqi, 38px);
+    height: clamp(24px, 3.6cqi, 38px);
+  }
+
+  .card-lower-content.landscape .volume-row {
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-bottom: 4px;
+  }
+
+  @container (max-height: 360px) {
+    .card-lower-content.landscape {
+      padding: clamp(8px, 3cqh, 16px) clamp(12px, 2.2cqi, 24px);
+      --yamp-modern-primary-size: clamp(44px, 20cqh, 66px);
+      --yamp-modern-primary-icon-size: clamp(24px, 10.5cqh, 34px);
+      --yamp-modern-medium-size: clamp(36px, 15cqh, 48px);
+      --yamp-modern-medium-icon-size: clamp(20px, 8cqh, 26px);
+      --yamp-modern-small-size: clamp(32px, 13cqh, 40px);
+      --yamp-modern-small-icon-size: clamp(18px, 7cqh, 22px);
+      --yamp-computed-bottom-btn-size: clamp(30px, 11cqh, 40px);
+      --yamp-computed-bottom-icon-size: clamp(18px, 6.8cqh, 24px);
+      --yamp-computed-more-info-icon-size: clamp(18px, 6.8cqh, 24px);
+      --yamp-bottom-button-size-fullscreen: clamp(30px, 11cqh, 40px);
+      --yamp-bottom-icon-size-fullscreen: clamp(18px, 6.8cqh, 24px);
+      --yamp-more-info-icon-size-fullscreen: clamp(18px, 6.8cqh, 24px);
+      --yamp-volume-row-padding: 2px 12px 0 12px;
+    }
+
+    .card-lower-content.landscape .landscape-controls-pane {
+      gap: clamp(2px, 2.2cqh, 10px);
+    }
+
+    .card-lower-content.landscape .details {
+      font-size: calc(clamp(12px, 5cqh, 17px) * var(--yamp-details-scale, 1));
+      min-height: 0 !important;
+      padding-bottom: 2px;
+      gap: 2px;
+    }
+
+    .card-lower-content.landscape .details .title {
+      padding-top: 0;
+      padding-bottom: 0;
+      margin-bottom: 0;
+    }
+
+    .card-lower-content.landscape .controls-row {
+      padding-top: 2px;
+      padding-bottom: 2px;
+    }
+
+    .card-lower-content.landscape .volume-row {
+      padding-top: 2px;
+      padding-bottom: 0;
+    }
+  }
+
+  @container (max-width: 600px) {
+    .card-lower-content.landscape {
+      gap: clamp(10px, 2.2cqi, 16px);
+      padding: clamp(10px, 2cqi, 14px);
+      --yamp-modern-primary-size: clamp(42px, 8cqi, 56px);
+      --yamp-modern-primary-icon-size: clamp(22px, 4.2cqi, 28px);
+      --yamp-modern-medium-size: clamp(32px, 6cqi, 42px);
+      --yamp-modern-medium-icon-size: clamp(18px, 3.2cqi, 22px);
+      --yamp-modern-small-size: clamp(28px, 5.2cqi, 36px);
+      --yamp-modern-small-icon-size: clamp(16px, 2.8cqi, 20px);
+      --yamp-modern-gap: clamp(4px, 1.2cqi, 10px);
+      --yamp-computed-bottom-btn-size: clamp(30px, 5cqi, 36px);
+      --yamp-computed-bottom-icon-size: clamp(18px, 3cqi, 22px);
+      --yamp-computed-bottom-gap: clamp(4px, 1.2cqi, 8px);
+      --yamp-computed-more-info-icon-size: clamp(18px, 3cqi, 22px);
+      --yamp-bottom-button-size-fullscreen: clamp(30px, 5cqi, 36px);
+      --yamp-bottom-icon-size-fullscreen: clamp(18px, 3cqi, 22px);
+      --yamp-bottom-gap-fullscreen: clamp(4px, 1.2cqi, 8px);
+      --yamp-more-info-icon-size-fullscreen: clamp(18px, 3cqi, 22px);
+    }
+
+    .card-lower-content.landscape .landscape-artwork-pane {
+      max-width: 42%;
+      min-width: min(110px, 36%);
+    }
+
+    :host(:not([data-has-custom-height="true"]):not([fullscreen]))
+      .card-lower-content.landscape
+      .landscape-artwork-pane {
+      width: clamp(120px, 38cqi, 220px);
+    }
+
+    .card-lower-content.landscape .controls-row.modern .controls-center {
+      padding: 0 clamp(4px, 1cqi, 8px);
+    }
+
+    .card-lower-content.landscape .details,
+    .card-lower-content.landscape .progress-bar-container,
+    .card-lower-content.landscape .controls-row,
+    .card-lower-content.landscape .volume-row {
+      padding-left: clamp(4px, 1.5cqi, 10px);
+      padding-right: clamp(4px, 1.5cqi, 10px);
+    }
+  }
+
+  @container (max-width: 359px) {
+    .card-lower-content.landscape {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+
+    .card-lower-content.landscape .details {
+      font-size: calc(1em * var(--yamp-details-scale, 1));
+    }
+
+    .card-lower-content.landscape .landscape-artwork-pane,
+    :host(:not([data-has-custom-height="true"]):not([fullscreen]))
+      .card-lower-content.landscape
+      .landscape-artwork-pane {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+      height: auto;
+      flex: 1 1 auto;
+      aspect-ratio: auto;
+      max-height: 55%;
+    }
+
+    .card-lower-content.landscape .landscape-artwork-frame {
+      width: auto;
+      height: min(160px, 100%);
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+    }
+
+    .card-lower-content.landscape .landscape-controls-pane {
+      flex: 0 0 auto;
+      justify-content: flex-end;
+    }
   }
 `;

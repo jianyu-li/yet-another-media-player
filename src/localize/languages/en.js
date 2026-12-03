@@ -93,6 +93,11 @@ export default {
         description:
           "Ultra-compact single-row player bar with artwork, title, artist, and quick controls.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "A wide two-column landscape layout with modern controls, timestamps, and adaptive details for tablets.",
+      },
     },
     placeholders: {
       search: "Search music...",
@@ -270,6 +275,8 @@ export default {
         "Specify how many columns to use in the card view. Artwork will scale automatically.",
       card_type:
         "Choose the card mode. 'Default' is the standard media player. 'Dedicated Search' makes the card a permanent search interface.",
+      card_layout:
+        "Choose between the default stacked layout and a two-column landscape layout for wide screens and tablets.",
       queue_controls_style:
         "Choose between a drag handle or classic movement buttons for the queue.",
       always_show_lyrics: "Automatically open the lyrics view when the page is refreshed.",
@@ -421,6 +428,7 @@ export default {
       search_view: "Search Result View",
       search_card_columns: "Card Columns",
       card_type: "Card Type",
+      card_layout: "Card Layout",
       queue_controls_style: "Queue Controls Style",
       appearance: "Appearance",
       no_artwork_option: "No Artwork",
@@ -490,6 +498,10 @@ export default {
       standard: "Standard",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Standard",
+      landscape: "Landscape",
     },
     queue_controls_style_options: {
       drag_handle: "Drag Handle",

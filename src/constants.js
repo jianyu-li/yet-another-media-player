@@ -63,6 +63,7 @@ export {
   normalizeCardConfig,
   normalizeEntityConfig,
   normalizeCollapsedMode,
+  normalizeCardLayout,
   normalizeMenuStyle,
   normalizeMenuQuickBar,
 } from "./config-schema.js";

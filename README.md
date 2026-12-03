@@ -103,6 +103,7 @@ Below you will find a list of all configuration options.
 |                                                                                                 |
 | **Look and Feel**          |              |              |             |                                                                                                 |
 | `template`                 | choice       | No           | `custom`    | Apply a predefined card layout template; see [Card Templates](#card-templates)                  |
+| `card_layout`              | choice       | No           | `standard`  | Choose `standard` (default stacked layout) or `landscape` (opt-in two-column layout with square artwork on the left and details/controls/volume on the right; best for larger displays such as tablets, desktops, and wide/full-screen panel views) ([Supports Templates](#template-support)) |
 | `match_theme`              | boolean      | No           | `false`     | Updates card accent colors to match your Home Assistant theme                                   |
 | `appearance`               | choice       | No           | `automatic` | Force the card into `light` or `dark` mode, or use `automatic` to follow system/theme settings |
 | `display_timestamps`       | boolean      | No           | `false`     | Display timestamps on the progress bar                                                          |
@@ -895,6 +896,7 @@ entities:
 - **`dedicated_grouping`** (or **`players`**, **`group_players`**): A standalone player grouping card (forces `card_type: group_players`).
 - **`quick_and_easy`**: Designed for high accessibility and fast control, featuring a persistent entity chip row, volume overlays, and always-active quick grouping mode.
 - **`huge_yamp`**: Maximized controls, large text, and a massive progress bar designed for across-the-room viewing.
+- **`landscape`** (or **`land_ho`** — *"Land Ho!"*): Wide two-column landscape layout best suited for larger displays (wall tablets, desktops, and panel/full-screen views), featuring an extended blurred backdrop, modern controls, timestamps, and adaptive `details` text (`card_layout: landscape`, `control_layout: modern`, `extend_artwork: true`, `adaptive_text_targets: [details]`, `display_timestamps: true`, `disable_mass_queue: false`).
 
 ---
 
@@ -940,6 +942,7 @@ The following configuration keys support templates:
 - **`lock_screen_controls`**: Dynamically enable or disable lock screen controls.
 - **`full_screen`**: Dynamically toggle full-screen dashboard overlay mode.
 - **`control_layout`**: Dynamically select the control layout style (`classic` or `modern`).
+- **`card_layout`**: Dynamically select the card layout (`standard` or `landscape`).
 - **`show_chip_row`**: Dynamically control chip row visibility mode (`auto`, `always`, `in_menu`, or `in_menu_on_idle`).
 - **`in_menu`**: Dynamically determine where an action is placed (`true`, `false`, or `hidden`).
 - **`lrclib_url`**: Dynamically resolve the LRCLIB lyrics API base URL.

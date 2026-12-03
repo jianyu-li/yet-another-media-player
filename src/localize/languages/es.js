@@ -99,6 +99,11 @@ export default {
         description:
           "Barra de reproductor ultracompacta de una sola fila con portada, título, artista y controles rápidos.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Un amplio diseño horizontal de dos columnas con controles modernos, marcas de tiempo y detalles adaptativos para tabletas.",
+      },
     },
     placeholders: {
       search: "Buscar música...",
@@ -267,6 +272,8 @@ export default {
         "Especifica cuántas columnas usar en la vista de tarjetas. El artwork se adaptará automáticamente.",
       card_type:
         "Elija el modo de tarjeta. 'Por defecto' es el reproductor de medios estándar. 'Búsqueda dedicada' convierte la tarjeta en una interfaz de búsqueda permanente.",
+      card_layout:
+        "Elige entre el diseño apilado predeterminado y un diseño horizontal de dos columnas para pantallas anchas y tabletas.",
       always_show_lyrics: "Abrir automáticamente la vista de letras al actualizar la página.",
       lyrics_source:
         "Music Assistant requiere la integración de mass_queue para obtener las letras de su motor de metadatos interno.",
@@ -421,6 +428,7 @@ export default {
       search_view: "Vista de resultados de búsqueda",
       search_card_columns: "Columnas de tarjetas",
       card_type: "Tipo de tarjeta",
+      card_layout: "Diseño de tarjeta",
       appearance: "Apariencia",
       no_artwork_option: "Sin imagen",
       details_alignment: "Alineación de detalles",
@@ -495,6 +503,10 @@ export default {
       standard: "Estándar",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Estándar",
+      landscape: "Horizontal",
     },
     appearance_options: {
       automatic: "Automático",
