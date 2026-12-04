@@ -88,6 +88,7 @@ import {
   isPodcastOrAudiobook,
   resolveSoundModeSource,
   resolveTtsEntity,
+  buildFontColorCssVars,
 } from "./yamp-utils.js";
 import { localize, setHassLanguage } from "./localize/localize.js";
 
@@ -8351,7 +8352,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
               `--yamp-background-fade: ${backgroundFade}%`,
               `--yamp-overlay-bg: color-mix(in srgb, var(--yamp-overlay-base, #000) ${backgroundFade}%, transparent)`,
               this._lyricsActive ? `--yamp-lyrics-fade: ${lyricsFade}%; --yamp-lyrics-backdrop-filter: ${lyricsBackdropFilter}` : null,
-              hasFontColor ? `--primary-text: ${cardFontColor}; --primary-text-color: ${cardFontColor}; --secondary-text: ${cardFontColor}; --secondary-text-color: ${cardFontColor}; --yamp-icon-color: ${cardFontColor};` : null
+              hasFontColor ? buildFontColorCssVars(cardFontColor) : null
             ].filter(Boolean).join('; ') || nothing}
             class=${classMap({
       "yamp-card-inner": true,
@@ -8679,24 +8680,26 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       return primaryContent;
     }
     return html`
-      <div class="yamp-dual-pane-container">
-        <div class="yamp-dual-pane-primary">
-          ${primaryContent}
+      <ha-card class="yamp-dual-pane-shell">
+        <div class="yamp-dual-pane-container">
+          <div class="yamp-dual-pane-primary">
+            ${primaryContent}
+          </div>
+          <div class="yamp-dual-pane-secondary">
+            <yet-another-media-player
+              dual-pane-secondary
+              .isDualPaneSecondary=${true}
+              .hass=${this.hass}
+              .dualPaneHost=${this}
+              .dualPaneConfig=${secondaryConfig}
+              .dualPaneSelectedIndex=${this._selectedIndex}
+              .dualPanePinnedIndex=${this._pinnedIndex}
+              .dualPaneSessionEntities=${this._sessionEntities}
+              .dualPaneAutoEntities=${this._autoEntities}
+            ></yet-another-media-player>
+          </div>
         </div>
-        <div class="yamp-dual-pane-secondary">
-          <yet-another-media-player
-            dual-pane-secondary
-            .isDualPaneSecondary=${true}
-            .hass=${this.hass}
-            .dualPaneHost=${this}
-            .dualPaneConfig=${secondaryConfig}
-            .dualPaneSelectedIndex=${this._selectedIndex}
-            .dualPanePinnedIndex=${this._pinnedIndex}
-            .dualPaneSessionEntities=${this._sessionEntities}
-            .dualPaneAutoEntities=${this._autoEntities}
-          ></yet-another-media-player>
-        </div>
-      </div>
+      </ha-card>
     `;
   }
 

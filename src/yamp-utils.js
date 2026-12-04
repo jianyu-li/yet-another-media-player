@@ -1923,3 +1923,33 @@ export function resolveTtsEntity(hass, configuredTtsEntity = "") {
   const availableId = ids.find((id) => hass?.states?.[id]?.state !== "unavailable");
   return availableId || ids[0];
 }
+
+/**
+ * Build inline CSS custom property declarations for a custom card font color.
+ * Ensures both main card elements and overlay/search/sheet elements honor `font_color`.
+ * @param {string | null | undefined} cardFontColor
+ * @returns {string | null}
+ */
+export function buildFontColorCssVars(cardFontColor) {
+  if (typeof cardFontColor !== "string" || cardFontColor.trim().length === 0) {
+    return null;
+  }
+  const color = cardFontColor.trim();
+  const secondaryColor = `color-mix(in srgb, ${color} 72%, transparent)`;
+  const placeholderIconColor = `color-mix(in srgb, ${color} 65%, transparent)`;
+  return (
+    [
+      `--primary-text: ${color}`,
+      `--primary-text-color: ${color}`,
+      `--secondary-text: ${color}`,
+      `--secondary-text-color: ${color}`,
+      `--yamp-icon-color: ${color}`,
+      `--yamp-overlay-text: ${color}`,
+      `--yamp-overlay-text-secondary: ${secondaryColor}`,
+      `--search-text: ${color}`,
+      `--search-text-secondary: ${secondaryColor}`,
+      `--search-input-text: ${color}`,
+      `--search-thumb-placeholder-icon: ${placeholderIconColor}`,
+    ].join("; ") + ";"
+  );
+}

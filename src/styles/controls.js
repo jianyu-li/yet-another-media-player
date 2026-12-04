@@ -208,6 +208,10 @@ export const controlsStyles = css`
   }
 
   /* Ensure active buttons still use the accent color */
+  .yamp-card-inner[data-has-font-color="true"] .button.active,
+  .yamp-card-inner[data-has-font-color="true"] .button.active ha-icon,
+  .yamp-card-inner[data-has-font-color="true"] .modern-button.active,
+  .yamp-card-inner[data-has-font-color="true"] .modern-button.active ha-icon,
   .yamp-card-inner[data-lyrics-active="true"] .button.active,
   .yamp-card-inner[data-lyrics-active="true"] .button.active ha-icon,
   .yamp-card-inner[data-lyrics-active="true"] .modern-button.active,

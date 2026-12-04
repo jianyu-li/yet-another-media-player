@@ -218,6 +218,7 @@ export const menusSheetsStyles = css`
   }
 
   :host([data-menu-artwork-gradient="true"]:not([data-disable-artwork-gradient="true"]))
+    .yamp-card-inner:not([data-has-font-color="true"])
     .persistent-media-controls {
     --yamp-overlay-text: #fff;
     --yamp-overlay-text-secondary: rgba(255, 255, 255, 0.7);
@@ -1199,6 +1200,12 @@ export const menusSheetsStyles = css`
     color: var(--yamp-overlay-text);
   }
 
+  /* Keep unselected chips readable against --yamp-chip-bg even when --yamp-overlay-text is overridden (e.g., font_color in light mode) */
+  .entity-options-sheet .chip:not([selected]),
+  .entity-options-sheet .chip:not([selected]) .chip-label {
+    color: var(--yamp-chip-text);
+  }
+
   /* Specific override to ensure selected/hovered chips keep their text color regardless of the global sheet rule above */
   .entity-options-sheet .chip[selected],
   .entity-options-sheet .chip[selected] * {
@@ -1669,6 +1676,7 @@ export const menusSheetsStyles = css`
   .announce-chip ha-icon {
     --mdc-icon-size: 16px;
     --ha-icon-size: 16px;
+    color: inherit;
   }
 
   .announce-chip.active {
@@ -2134,5 +2142,61 @@ export const menusSheetsStyles = css`
       background: var(--yamp-hover-bg, rgba(255, 255, 255, 0.08));
       color: var(--custom-accent, var(--primary-color, #ff9800));
     }
+  }
+
+  /* Dual Pane integrated secondary panel styles */
+  :host([dual-pane-secondary]) .entity-options-overlay-opening,
+  :host([dual-pane-secondary]) .entity-options-container-opening,
+  :host([dual-pane-secondary]) .entity-options-sheet-opening {
+    animation: none;
+  }
+
+  :host([dual-pane-secondary]) .entity-options-container {
+    margin: 0;
+    max-height: 100%;
+    height: 100%;
+  }
+
+  :host([dual-pane-secondary]) .entity-options-sheet {
+    padding: 12px 14px;
+    border-radius: 0;
+    overscroll-behavior: contain;
+  }
+
+  :host([dual-pane-secondary][data-card-type="remote_control"]) .remote-control-container {
+    justify-content: safe center !important;
+  }
+
+  .dual-pane-sheet-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 2px 4px 10px 4px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--yamp-overlay-divider, rgba(255, 255, 255, 0.14));
+    box-sizing: border-box;
+  }
+
+  .dual-pane-sheet-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.96em;
+    font-weight: 600;
+    color: var(--yamp-overlay-text, var(--primary-text));
+    min-width: 0;
+  }
+
+  .dual-pane-sheet-title ha-icon {
+    --mdc-icon-size: 18px;
+    --ha-icon-size: 18px;
+    color: var(--custom-accent, var(--primary-color, #ff9800));
+    flex-shrink: 0;
+  }
+
+  .dual-pane-sheet-header .search-results-count {
+    margin-inline-start: auto;
+    padding-top: 0 !important;
   }
 `;

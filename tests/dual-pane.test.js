@@ -754,6 +754,58 @@ describe("True Dual Pane Mode", () => {
       assert.equal(isolatedDefault.card_layout, "standard");
     });
 
+    it("enables ambient blurred_artwork and extend_artwork on shared overlay secondary panes unless overridden or isolated", () => {
+      for (const overlayType of ["search", "up_next", "group_players", "remote_control"]) {
+        const secondary = buildSecondaryPaneConfig({
+          entities: ["media_player.kitchen"],
+          blurred_artwork: false,
+          extend_artwork: false,
+          dual_pane: overlayType,
+        });
+        assert.ok(secondary);
+        assert.equal(secondary.blurred_artwork, true);
+        assert.equal(secondary.extend_artwork, true);
+      }
+
+      // Explicit false override wins
+      const overridden = buildSecondaryPaneConfig({
+        entities: ["media_player.kitchen"],
+        dual_pane: {
+          card_type: "up_next",
+          blurred_artwork: false,
+          extend_artwork: false,
+        },
+      });
+      assert.ok(overridden);
+      assert.equal(overridden.blurred_artwork, false);
+      assert.equal(overridden.extend_artwork, false);
+
+      // Non-overlay secondary preserves primary values
+      const playerSecondary = buildSecondaryPaneConfig({
+        entities: ["media_player.kitchen"],
+        blurred_artwork: false,
+        extend_artwork: false,
+        dual_pane: "default",
+      });
+      assert.ok(playerSecondary);
+      assert.equal(playerSecondary.blurred_artwork, false);
+      assert.equal(playerSecondary.extend_artwork, false);
+
+      // Isolated overlay preserves primary values
+      const isolatedOverlay = buildSecondaryPaneConfig({
+        entities: ["media_player.kitchen"],
+        blurred_artwork: false,
+        extend_artwork: false,
+        dual_pane: {
+          card_type: "search",
+          entities: ["media_player.patio"],
+        },
+      });
+      assert.ok(isolatedOverlay);
+      assert.equal(isolatedOverlay.blurred_artwork, false);
+      assert.equal(isolatedOverlay.extend_artwork, false);
+    });
+
     it("sets _dualPaneIsolatedEntities: true when overrides.entities is provided", () => {
       const secondary = buildSecondaryPaneConfig({
         entities: ["media_player.kitchen", "media_player.living_room"],
@@ -1428,18 +1480,20 @@ describe("True Dual Pane Mode", () => {
         };
         const templateResult = card.render();
         const htmlText = templateResult?.strings ? templateResult.strings.join("") : "";
+        assert.ok(!htmlText.includes("yamp-dual-pane-shell"));
         assert.ok(!htmlText.includes("yamp-dual-pane-container"));
         assert.ok(!htmlText.includes("yamp-dual-pane-primary"));
         assert.ok(!htmlText.includes("yamp-dual-pane-secondary"));
       });
 
-      it("wraps primary card in .yamp-dual-pane-container when dual pane is active", () => {
+      it("wraps primary card in .yamp-dual-pane-shell and .yamp-dual-pane-container when dual pane is active", () => {
         card.config = {
           entities: ["media_player.living_room"],
           dual_pane: "search",
         };
         const templateResult = card.render();
         const htmlText = templateResult?.strings ? templateResult.strings.join("") : "";
+        assert.ok(htmlText.includes("yamp-dual-pane-shell"));
         assert.ok(htmlText.includes("yamp-dual-pane-container"));
         assert.ok(htmlText.includes("yamp-dual-pane-primary"));
         assert.ok(htmlText.includes("yamp-dual-pane-secondary"));

@@ -4,6 +4,33 @@
  */
 import { localize } from "./localize/localize.js";
 
+/**
+ * Measures the viewport offset of the `position: fixed` containing block for elements
+ * appended to `root`. Normally `{ x: 0, y: 0 }`, but non-zero when an ancestor creates
+ * a containing block via CSS `transform`, `filter`, `perspective`, or `contain: layout`
+ * (such as `container-type: inline-size` on `.yamp-dual-pane-container`).
+ * @param {ShadowRoot | Element | null | undefined} root
+ * @returns {{ x: number, y: number }}
+ */
+export function getFixedContainingBlockOffset(root) {
+  if (!root || typeof document === "undefined" || typeof document.createElement !== "function") {
+    return { x: 0, y: 0 };
+  }
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "position: fixed; top: 0px; left: 0px; width: 0px; height: 0px; visibility: hidden; pointer-events: none;";
+  root.appendChild(probe);
+  try {
+    const rect = probe.getBoundingClientRect();
+    return {
+      x: Number.isFinite(rect?.left) ? rect.left : 0,
+      y: Number.isFinite(rect?.top) ? rect.top : 0,
+    };
+  } finally {
+    probe.remove();
+  }
+}
+
 export const QueueDragMixin = (superClass) =>
   class extends superClass {
     _findScrollParent(el) {
@@ -131,6 +158,7 @@ export const QueueDragMixin = (superClass) =>
       let floatingClone = null;
       let cloneOffsetY = 0;
       let cloneOffsetX = 0;
+      let fixedOffset = { x: 0, y: 0 };
 
       let scrollContainer = null;
       let scrollSpeed = 0;
@@ -226,6 +254,7 @@ export const QueueDragMixin = (superClass) =>
         this._queueDragIdx = dragIdx;
         this._queueDropTargetIdx = null;
         currentDropTargetIdx = null;
+        fixedOffset = getFixedContainingBlockOffset(this.renderRoot);
 
         // Measure the item height for translateY shifts
         const wrapperRect = wrapper.getBoundingClientRect();
@@ -270,10 +299,16 @@ export const QueueDragMixin = (superClass) =>
           // all positioning inline, position:fixed, appended to renderRoot
           const hostRect = this.getBoundingClientRect();
           const dropZoneHeight = Math.max(56, Math.round(hostRect.height * 0.1));
+          const dropZoneTop = hostRect.top - fixedOffset.y;
+          const dropZoneRadiusCss = this._isDualPaneSecondary
+            ? Math.abs(dropZoneTop) <= 2
+              ? "border-radius: 0; border-start-end-radius: var(--ha-card-border-radius, var(--border-radius, 16px));"
+              : "border-radius: 0;"
+            : "border-radius: var(--border-radius, 16px) var(--border-radius, 16px) 0 0;";
           dropZoneEl.style.cssText = `
             position: fixed;
-            top: ${hostRect.top}px;
-            left: ${hostRect.left}px;
+            top: ${dropZoneTop}px;
+            left: ${hostRect.left - fixedOffset.x}px;
             width: ${hostRect.width}px;
             height: ${dropZoneHeight}px;
             z-index: 99998;
@@ -286,7 +321,7 @@ export const QueueDragMixin = (superClass) =>
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
             border: 2px dashed var(--custom-accent, var(--accent-color, #ff9800));
-            border-radius: var(--border-radius, 16px) var(--border-radius, 16px) 0 0;
+            ${dropZoneRadiusCss}
             opacity: 0.95;
           `;
           this.renderRoot.appendChild(dropZoneEl);
@@ -309,8 +344,8 @@ export const QueueDragMixin = (superClass) =>
           floatingClone.classList.add("queue-drag-clone");
           floatingClone.style.cssText = `
             position: fixed;
-            left: ${rect.left}px;
-            top: ${rect.top}px;
+            left: ${rect.left - fixedOffset.x}px;
+            top: ${rect.top - fixedOffset.y}px;
             width: ${rect.width}px;
             height: ${rect.height}px;
             z-index: 99999;
@@ -373,8 +408,8 @@ export const QueueDragMixin = (superClass) =>
 
         // Move the floating clone to follow the pointer
         if (floatingClone) {
-          floatingClone.style.top = `${lastClientY - cloneOffsetY}px`;
-          floatingClone.style.left = `${lastClientX - cloneOffsetX}px`;
+          floatingClone.style.top = `${lastClientY - cloneOffsetY - fixedOffset.y}px`;
+          floatingClone.style.left = `${lastClientX - cloneOffsetX - fixedOffset.x}px`;
         }
 
         // Calculate scroll speed based on pointer position relative to scroll container

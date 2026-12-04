@@ -97,9 +97,9 @@ describe("Test Harness Verification", () => {
     );
     assert.ok(
       normalizedCss.includes(
-        ':host([data-menu-artwork-gradient="true"]:not([data-disable-artwork-gradient="true"])) .persistent-media-controls { --yamp-overlay-text: #fff;'
+        ':host([data-menu-artwork-gradient="true"]:not([data-disable-artwork-gradient="true"])) .yamp-card-inner:not([data-has-font-color="true"]) .persistent-media-controls { --yamp-overlay-text: #fff;'
       ),
-      "menusSheetsStyles should override --yamp-overlay-text to #fff on .persistent-media-controls when data-menu-artwork-gradient is true and data-disable-artwork-gradient is false"
+      "menusSheetsStyles should override --yamp-overlay-text to #fff on .persistent-media-controls when data-menu-artwork-gradient is true, data-disable-artwork-gradient is false, and custom font_color is not set"
     );
   });
 });

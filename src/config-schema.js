@@ -875,6 +875,14 @@ export function buildSecondaryPaneConfig(
     if (overrides.idle_screen === undefined) {
       result.idle_screen = "default";
     }
+    if (isOverlay) {
+      if (overrides.blurred_artwork === undefined) {
+        result.blurred_artwork = true;
+      }
+      if (overrides.extend_artwork === undefined) {
+        result.extend_artwork = true;
+      }
+    }
   } else {
     if (isOverlay && overrides.hide_menu_player === undefined) {
       result.hide_menu_player = true;

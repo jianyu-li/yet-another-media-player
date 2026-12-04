@@ -13,6 +13,24 @@ import { yampGrid } from "../yamp-grid-layout.js";
 export function renderSearchSubFilters(showSearchHeaders) {
   if (!showSearchHeaders || !this._usingMusicAssistant || this._searchLoading) return nothing;
 
+  if (this._cardType === "up_next" && this._isDualPaneSecondary && !this._searchHierarchy?.length) {
+    return html`
+      <div class="dual-pane-sheet-header">
+        <span class="dual-pane-sheet-title">
+          <ha-icon icon="mdi:playlist-music"></ha-icon>
+          <span>${localize("search.next_up")}</span>
+        </span>
+        ${
+          this._shouldShowSearchResultsCount()
+            ? html`
+                <span class="search-results-count">${this._getSearchResultsCountLabel()}</span>
+              `
+            : nothing
+        }
+      </div>
+    `;
+  }
+
   return html`
     <div
       class="search-sub-filters"
