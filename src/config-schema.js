@@ -849,6 +849,13 @@ export function buildSecondaryPaneConfig(
     result.disable_autofocus = true;
   }
 
+  if (
+    (resolvedDualPane.cardType === "search" || resolvedDualPane.cardType === "up_next") &&
+    overrides.dismiss_search_on_play === undefined
+  ) {
+    result.dismiss_search_on_play = false;
+  }
+
   if (!isIsolated) {
     if (overrides.show_chip_row === undefined) {
       result.show_chip_row = "hidden";

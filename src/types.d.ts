@@ -1182,6 +1182,8 @@ export interface YetAnotherMediaPlayerCard {
   };
   _getSecondaryPaneConfig?: () => Record<string, any> | null;
   _getPrimaryCardElement?: () => HTMLElement | null;
+  _getSecondaryPaneElement?: () => YetAnotherMediaPlayerCard | null;
+  _notifyCompanionQueueChanged?: (delayMs?: number) => void;
   _wrapWithDualPane?: (content: any) => any;
   templateController?: TemplateController;
   lyricsController?: LyricsController;

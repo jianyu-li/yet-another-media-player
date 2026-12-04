@@ -573,6 +573,9 @@ describe("True Dual Pane Mode", () => {
         assert.equal(secondary.hide_menu_player, true);
         assert.equal(secondary.disable_autofocus, true);
         assert.equal(secondary.always_collapsed, "standard");
+        if (cardType === "search" || cardType === "up_next") {
+          assert.equal(secondary.dismiss_search_on_play, false);
+        }
       }
     });
 
@@ -583,6 +586,7 @@ describe("True Dual Pane Mode", () => {
           card_type: "search",
           hide_menu_player: false,
           disable_autofocus: false,
+          dismiss_search_on_play: true,
           always_collapsed: "mini",
         },
       });
@@ -590,6 +594,7 @@ describe("True Dual Pane Mode", () => {
       assert.equal(secondary.card_type, "search");
       assert.equal(secondary.hide_menu_player, false);
       assert.equal(secondary.disable_autofocus, false);
+      assert.equal(secondary.dismiss_search_on_play, true);
       assert.equal(secondary.always_collapsed, "mini");
     });
 
@@ -1273,6 +1278,145 @@ describe("True Dual Pane Mode", () => {
         mockHost._dualPaneCompanionCardType = "up_next";
         idleCtrl.applyIdleScreen();
         assert.equal(mockHost._showSearchSheetInOptions.mock.callCount(), 1);
+      });
+
+      it("keeps secondary up_next pane open in upcoming queue when playing a track", async () => {
+        /** @type {any} */
+        const secondary = new YetAnotherMediaPlayerCard();
+        secondary.isDualPaneSecondary = true;
+        secondary.hass = createMockHass({
+          "media_player.living_room": {
+            entity_id: "media_player.living_room",
+            state: "playing",
+            attributes: { friendly_name: "Living Room", supported_features: 0 },
+          },
+        });
+        secondary.setConfig(
+          buildSecondaryPaneConfig({
+            entities: ["media_player.living_room"],
+            dual_pane: "up_next",
+          })
+        );
+        secondary._showEntityOptions = true;
+        secondary._showSearchInSheet = true;
+        secondary._upcomingFilterActive = true;
+        secondary._searchController.performSearchPlayback = mock.fn(async () => true);
+
+        await secondary._searchController.playMediaFromSearch({
+          title: "Next Track",
+          media_content_id: "library://track/1",
+          media_content_type: "track",
+          queue_item_id: "q-1",
+        });
+
+        assert.equal(secondary._showEntityOptions, true);
+        assert.equal(secondary._showSearchInSheet, true);
+        assert.equal(secondary._upcomingFilterActive, true);
+      });
+
+      it("restores upcoming filter when goBackInSearch empties hierarchy on up_next", () => {
+        /** @type {any} */
+        const secondary = new YetAnotherMediaPlayerCard();
+        secondary.isDualPaneSecondary = true;
+        secondary.hass = createMockHass();
+        secondary.setConfig(
+          buildSecondaryPaneConfig({
+            entities: ["media_player.living_room"],
+            dual_pane: "up_next",
+          })
+        );
+        secondary._searchHierarchy = [{ type: "artist", name: "Artist", query: "", filter: "all" }];
+        secondary._searchController.toggleUpcomingFilter = mock.fn();
+
+        secondary._searchController.goBackInSearch();
+
+        assert.equal(secondary._searchHierarchy.length, 0);
+        assert.equal(secondary._searchController.toggleUpcomingFilter.mock.callCount(), 1);
+        assert.deepEqual(secondary._searchController.toggleUpcomingFilter.mock.calls[0].arguments, [
+          true,
+        ]);
+      });
+
+      it("keeps up_next, search, and remote_control overlays open on _closeEntityOptions and _dismissWithAnimation", () => {
+        for (const cardType of ["up_next", "search", "remote_control"]) {
+          /** @type {any} */
+          const pane = new YetAnotherMediaPlayerCard();
+          pane.isDualPaneSecondary = true;
+          pane.hass = createMockHass();
+          pane.setConfig(
+            buildSecondaryPaneConfig({
+              entities: ["media_player.living_room"],
+              dual_pane: cardType,
+            })
+          );
+          pane._showEntityOptions = false;
+          pane._showSearchInSheet = false;
+          pane._showRemoteControl = false;
+          pane._showGrouping = true;
+
+          pane._closeEntityOptions();
+          assert.equal(pane._showEntityOptions, true);
+          assert.equal(pane._showGrouping, false);
+          if (cardType === "remote_control") {
+            assert.equal(pane._showRemoteControl, true);
+            assert.equal(pane._showSearchInSheet, false);
+          } else {
+            assert.equal(pane._showSearchInSheet, true);
+          }
+          if (cardType === "up_next") {
+            assert.equal(pane._upcomingFilterActive, true);
+          }
+
+          pane._showEntityOptions = false;
+          pane._showSearchInSheet = false;
+          pane._showRemoteControl = false;
+          pane._dismissWithAnimation();
+          assert.equal(pane._showEntityOptions, true);
+          if (cardType === "remote_control") {
+            assert.equal(pane._showRemoteControl, true);
+          } else {
+            assert.equal(pane._showSearchInSheet, true);
+          }
+          if (cardType === "up_next") {
+            assert.equal(pane._upcomingFilterActive, true);
+          }
+        }
+      });
+
+      it("routes Now Playing artist/album searches to companion search pane and refreshes companion up_next queue", async () => {
+        card.setConfig({
+          entities: ["media_player.living_room"],
+          dual_pane: "search",
+        });
+        /** @type {any} */
+        const mockSecondarySearch = {
+          _searchArtistFromNowPlaying: mock.fn(async () => "routed-artist"),
+          _searchAlbumFromNowPlaying: mock.fn(async () => "routed-album"),
+        };
+        card._getSecondaryPaneElement = () => mockSecondarySearch;
+
+        assert.equal(await card._searchArtistFromNowPlaying(), "routed-artist");
+        assert.equal(await card._searchAlbumFromNowPlaying(), "routed-album");
+        assert.equal(mockSecondarySearch._searchArtistFromNowPlaying.mock.callCount(), 1);
+        assert.equal(mockSecondarySearch._searchAlbumFromNowPlaying.mock.callCount(), 1);
+
+        card.setConfig({
+          entities: ["media_player.living_room"],
+          dual_pane: "up_next",
+        });
+        /** @type {any} */
+        const mockSecondaryUpNext = {
+          _queueController: {
+            refreshQueue: mock.fn(),
+          },
+        };
+        card._getSecondaryPaneElement = () => mockSecondaryUpNext;
+        card._notifyCompanionQueueChanged(150);
+        assert.equal(mockSecondaryUpNext._queueController.refreshQueue.mock.callCount(), 1);
+        assert.deepEqual(
+          mockSecondaryUpNext._queueController.refreshQueue.mock.calls[0].arguments,
+          [{ delayMs: 150 }]
+        );
       });
     });
 

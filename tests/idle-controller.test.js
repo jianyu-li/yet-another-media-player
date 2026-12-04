@@ -145,6 +145,27 @@ describe("IdleController & Pure Idle Helpers", () => {
       assert.deepStrictEqual(result, { shouldDismiss: false, shouldReset: false });
     });
 
+    it("returns dismiss: false, reset: false for up_next mode regardless of dismiss_search_on_play", () => {
+      assert.deepStrictEqual(getSearchDismissBehavior({}, "up_next"), {
+        shouldDismiss: false,
+        shouldReset: false,
+      });
+      assert.deepStrictEqual(
+        getSearchDismissBehavior({ dismiss_search_on_play: true }, "up_next"),
+        {
+          shouldDismiss: false,
+          shouldReset: false,
+        }
+      );
+      assert.deepStrictEqual(
+        getSearchDismissBehavior({ dismiss_search_on_play: false }, "up_next"),
+        {
+          shouldDismiss: false,
+          shouldReset: false,
+        }
+      );
+    });
+
     it("handles null or undefined config safely", () => {
       assert.deepStrictEqual(getSearchDismissBehavior(null, "standard"), {
         shouldDismiss: true,

@@ -1174,6 +1174,31 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     );
   }
 
+  _getSecondaryPaneElement() {
+    if (!this._isDualPaneEnabled || this._dualPaneResolved?.overrides?.entities) {
+      return null;
+    }
+    return /** @type {any} */ (
+      this.renderRoot?.querySelector?.(".yamp-dual-pane-secondary > yet-another-media-player") ||
+        null
+    );
+  }
+
+  _notifyCompanionQueueChanged(delayMs = 350) {
+    if (!this._isDualPaneSecondary && this._dualPaneCompanionCardType === "up_next") {
+      const secondary = this._getSecondaryPaneElement();
+      secondary?._queueController?.refreshQueue?.({ delayMs });
+      return;
+    }
+    if (
+      this._isDualPaneSecondary &&
+      !this.config?._dualPaneIsolatedEntities &&
+      this.dualPaneHost?._cardType === "up_next"
+    ) {
+      this.dualPaneHost._queueController?.refreshQueue?.({ delayMs });
+    }
+  }
+
   get _cardType() {
     let type = this.config?.card_type;
     const templateCardType = this.config?.template
@@ -1860,6 +1885,12 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   async _searchArtistFromNowPlaying() {
+    if (!this._isDualPaneSecondary && this._dualPaneCompanionCardType === "search") {
+      const secondary = this._getSecondaryPaneElement();
+      if (secondary && typeof secondary._searchArtistFromNowPlaying === "function") {
+        return secondary._searchArtistFromNowPlaying();
+      }
+    }
     return this._searchController.searchArtistFromNowPlaying();
   }
 
@@ -1880,6 +1911,12 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   async _searchAlbumFromNowPlaying() {
+    if (!this._isDualPaneSecondary && this._dualPaneCompanionCardType === "search") {
+      const secondary = this._getSecondaryPaneElement();
+      if (secondary && typeof secondary._searchAlbumFromNowPlaying === "function") {
+        return secondary._searchAlbumFromNowPlaying();
+      }
+    }
     return this._searchController.searchAlbumFromNowPlaying();
   }
 
@@ -9677,6 +9714,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       // Keep search open — re-show it
       this._showEntityOptions = true;
       this._showSearchInSheet = true;
+      if (this._cardType === "up_next" && !this._searchHierarchy?.length) {
+        this._upcomingFilterActive = true;
+      }
       this._quickMenuInvoke = false;
       this.requestUpdate();
       return;
@@ -9695,6 +9735,24 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._transferQueueStatus = null;
       this._showEntityOptions = true;
       this._showGrouping = true;
+      this._quickMenuInvoke = false;
+      this.requestUpdate();
+      return;
+    }
+    if (this._cardType === "remote_control") {
+      this._showGrouping = false;
+      this._showSourceList = false;
+      this._showSoundModeList = false;
+      this._showAnnounceSheet = false;
+      this._showSearchInSheet = false;
+      this._showResolvedEntities = false;
+      this._showTransferQueue = false;
+      this._activeSearchRowMenuId = null;
+      this._searchActiveOptionsItem = null;
+      this._transferQueuePendingTarget = null;
+      this._transferQueueStatus = null;
+      this._showEntityOptions = true;
+      this._showRemoteControl = true;
       this._quickMenuInvoke = false;
       this.requestUpdate();
       return;
@@ -9751,6 +9809,11 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._transferQueuePendingTarget = null;
       this._transferQueueStatus = null;
       this._showResolvedEntities = false;
+      this._showEntityOptions = true;
+      this._showSearchInSheet = true;
+      if (this._cardType === "up_next" && !this._searchHierarchy?.length) {
+        this._upcomingFilterActive = true;
+      }
       this.requestUpdate();
       return;
     }
@@ -9768,6 +9831,23 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._showResolvedEntities = false;
       this._showEntityOptions = true;
       this._showGrouping = true;
+      this.requestUpdate();
+      return;
+    }
+    if (this._cardType === "remote_control") {
+      this._showGrouping = false;
+      this._showSourceList = false;
+      this._showSoundModeList = false;
+      this._showAnnounceSheet = false;
+      this._showSearchInSheet = false;
+      this._showTransferQueue = false;
+      this._activeSearchRowMenuId = null;
+      this._searchActiveOptionsItem = null;
+      this._transferQueuePendingTarget = null;
+      this._transferQueueStatus = null;
+      this._showResolvedEntities = false;
+      this._showEntityOptions = true;
+      this._showRemoteControl = true;
       this.requestUpdate();
       return;
     }

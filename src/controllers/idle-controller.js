@@ -38,6 +38,12 @@ export function parseIdleTimeoutMs(value, defaultValue = 60000) {
  * @returns {{ shouldDismiss: boolean; shouldReset: boolean }}
  */
 export function getSearchDismissBehavior(config, cardType) {
+  if (cardType === "up_next") {
+    return {
+      shouldDismiss: false,
+      shouldReset: false,
+    };
+  }
   const cardDismissSetting = config?.dismiss_search_on_play !== false;
   const isSearchMode = cardType === "search";
   return {
