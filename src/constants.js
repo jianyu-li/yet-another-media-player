@@ -66,4 +66,10 @@ export {
   normalizeCardLayout,
   normalizeMenuStyle,
   normalizeMenuQuickBar,
+  normalizeCardType,
+  isOverlayCardType,
+  isPlayerCardType,
+  getDualPaneHiddenMenuOptions,
+  resolveDualPaneConfig,
+  buildSecondaryPaneConfig,
 } from "./config-schema.js";

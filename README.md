@@ -10,6 +10,7 @@ YAMP is a full-featured Home Assistant media card for controlling multiple entit
 ## Features
 
 - **Multi-Player Control** — Switch between media players in a single card with chip-based selection. Control volume individually or as a group
+- **True Dual Pane Mode** — Embed a synchronized secondary search, player grouping, queue, remote control, or tiny card side-by-side with shared state, auto-synchronized selection, and responsive stacking
 - **Dynamic & Session Players** — Automatically surface unconfigured players while they're actively playing, search and add players to your active session on the fly, and pin them to persist across page refreshes
 - **Lock Screen Controls (Experimental)** — Pause, skip tracks, scrub through songs, and see live album artwork right from your phone's lock screen, notification shade, or desktop media keys.
 - **Quick Grouping Mode** — Double-click any player chip to enter quick grouping mode, allowing you to quickly join or unjoin entities from the active group without opening menus.
@@ -44,7 +45,9 @@ Below you will find a list of all configuration options.
 |----------------------------|--------------|--------------|-------------|-------------------------------------------------------------------------------------------------|
 | **Entities**               |              |              |             |                                                                                                 |
 | `type`                     | string       | Yes          | —           | `custom:yet-another-media-player`                                                               |
-| `card_type`               | choice       | No           | `default`   | Card interface mode: `default` (or `standard`) for standard player, `tiny` (or `tiny_player`) for ultra-compact single-row player bar, `search` for search card, `players` (or `group_players`) for players management, `up_next` for upcoming queue, or `remote_control` for remote pad |
+| `card_type`               | choice       | No           | `default`   | Card interface mode: `default` (or `standard`) for standard player, `tiny` (or `tiny_player`) for ultra-compact single-row player bar, `search` for search card, `players` (or `group_players`) for players management, `up_next` for upcoming queue, or `remote_control` for remote pad (see [Dual Pane Mode](#dual-pane-mode)) |
+| `dual_pane`               | boolean/string/object | No  | `false`     | Embed a synchronized secondary card side-by-side in a responsive dual-pane layout. Accepts a boolean, target card type string (e.g. `search`), or full override object (see [Dual Pane Mode](#dual-pane-mode)) |
+| `dual_pane_card_type`     | string       | No           | `""`        | Secondary pane card type when `dual_pane: true` is configured (`search`, `players`/`group_players`, `up_next`, `remote_control`, `tiny`, `default`) (see [Dual Pane Mode](#dual-pane-mode)) |
 | `entities`                 | string/array | Yes          | —           | List of your media player entities                                                              |
 | `volume_entity`            | string       | No           | —           | Separate entity for volume control ([Supports Templates](#template-support)) |
 | `remote_entity`            | string       | No           | —           | Explicit remote entity for remote controls overlay ([Supports Templates](#template-support)) |
@@ -814,7 +817,7 @@ You can add tracks to your Music Assistant playlists directly from the search re
 
 ### Dedicated Search Mode
 
-Set `card_type: search` to turn YAMP into a permanent search interface for your dashboard. Configure two YAMPs side by side for maximum flexibility.
+Set `card_type: search` to turn YAMP into a permanent search interface for your dashboard. Configure two YAMPs side by side for maximum flexibility, or use [Dual Pane Mode](#dual-pane-mode) (`dual_pane: search`) to embed search directly alongside your primary player in a single card.
 
 ![Dedicated search preview](preview/dedicated_search_preview.png)
 
@@ -828,7 +831,7 @@ Set `card_type: search` to turn YAMP into a permanent search interface for your 
 
 ### Dedicated Players Mode
 
-Set `template: players` (or `template: group_players` / `template: dedicated_grouping`), or `card_type: players` (or `card_type: group_players`) to lock YAMP to the Players menu. 
+Set `template: players` (or `template: group_players` / `template: dedicated_grouping`), or `card_type: players` (or `card_type: group_players`) to lock YAMP to the Players menu. Can also be paired side-by-side with your primary player via [Dual Pane Mode](#dual-pane-mode) (`dual_pane: group_players`).
 
 **Dedicated Mode Behavior:**
 - **Permanent View**: The Players menu is always visible as the primary view.
@@ -837,11 +840,11 @@ Set `template: players` (or `template: group_players` / `template: dedicated_gro
 
 ### Dedicated Up Next Mode
 
-Set `card_type: up_next` to turn YAMP into a permanent upcoming tracks queue card.
+Set `card_type: up_next` to turn YAMP into a permanent upcoming tracks queue card. Can also be paired side-by-side with your primary player using [Dual Pane Mode](#dual-pane-mode) (`dual_pane: up_next`).
 
 ### Dedicated Remote Control Mode
 
-Set `card_type: remote_control` to lock YAMP to the remote control pad.
+Set `card_type: remote_control` to lock YAMP to the remote control pad. Can also be paired side-by-side with your primary player using [Dual Pane Mode](#dual-pane-mode) (`dual_pane: remote_control`).
 
 ### Tiny Mode (card_type: tiny)
 
@@ -869,6 +872,87 @@ entities:
 - **Auto-Dismiss on Selection**: Tapping any player chip immediately switches active playback to that player and **automatically dismisses the overlay**.
 - **Quick Dismiss**: The overlay can also be dismissed at any time by tapping the close button (`mdi:close`), pressing the **Escape** key (`Esc`), or clicking anywhere outside the card.
 - When only a single entity is configured (or if custom tap gestures are defined via `tap_action`), tapping the artwork or track details triggers standard tap actions instead.
+
+### Dual Pane Mode
+
+True Dual Pane mode embeds a synchronized secondary YAMP interface directly alongside your primary player in a unified, responsive side-by-side layout within a single card configuration. Rather than configuring two separate cards and writing custom scripts or helpers to synchronize player selection, True Dual Pane handles layout, state synchronization, and sizing automatically.
+
+#### Quick Start
+
+Add `dual_pane: <card_type>` to your card configuration:
+
+```yaml
+type: custom:yet-another-media-player
+entities:
+  - media_player.living_room_speaker
+  - media_player.kitchen_speaker
+  - media_player.patio_speaker
+dual_pane: search
+```
+
+You can also use the boolean toggle syntax paired with `dual_pane_card_type`:
+
+```yaml
+type: custom:yet-another-media-player
+entities:
+  - media_player.living_room_speaker
+  - media_player.kitchen_speaker
+dual_pane: true
+dual_pane_card_type: group_players
+```
+
+#### Object Configuration & Overrides
+
+For complete control over the secondary pane's behavior, pass a configuration object to `dual_pane`. The secondary pane inherits all top-level settings from the primary card by default, but any key inside `dual_pane` acts as a direct override:
+
+```yaml
+type: custom:yet-another-media-player
+entities:
+  - media_player.living_room_speaker
+  - media_player.kitchen_speaker
+dual_pane:
+  card_type: search
+  search_view: list
+  hide_menu_player: false
+  show_chip_row: in_menu
+```
+
+#### Supported Secondary Card Types
+
+The secondary pane supports all canonical YAMP `card_type` interfaces:
+
+| Secondary `card_type` | Aliases / Equivalents | Description |
+|-----------------------|-----------------------|-------------|
+| `search` | `dedicated_search` | Dedicated search and Music Assistant library browsing interface |
+| `group_players` | `players`, `player`, `grouping`, `dedicated_grouping` | Speaker grouping, volume sliders, queue transfer, and player discovery |
+| `up_next` | `queue`, `transfer_queue`, `dedicated_transfer_queue` | Upcoming tracks queue sheet with drag-and-drop reordering |
+| `remote_control` | `remote`, `remote_controls` | Media and TV directional pad and remote control buttons |
+| `tiny` | `tiny_player` | Ultra-compact single-row player bar |
+| `default` | `standard` | Full secondary player interface |
+
+#### How True Dual Pane Works Automatically
+
+- **Equal Height & Width Grid**: Panes render in an identical side-by-side CSS Grid (`minmax(0, 1fr) minmax(0, 1fr)`). The secondary pane automatically expands or contracts to match the height of your primary player.
+- **Shared Active Player & Session State**: Switching the active entity on either the primary or secondary pane instantly updates both panes. Pinned entities, dynamic session players, and auto-discovered playing entities are automatically shared without requiring helper entities or `sync_selected_entity` actions.
+- **Cross-Pane Deduplication**: When both panes share the same entity list (the default), YAMP automatically eliminates duplicate UI elements across panes:
+  - **Menu & Quick Bar**: Companion pane views (`search`, `group_players`, `remote_control`) are automatically hidden from the other pane's options menu and Quick Bar.
+  - **Chip Row & Action Chips**: The secondary pane hides duplicate player chip rows (`show_chip_row: hidden`) and omits inherited custom `actions`. When the secondary pane is `group_players` (Players), the primary pane also hides its redundant player chip row (unless `show_chip_row: always` is explicitly set) and displays the active player name in the bottom dynamic label.
+  - **Persistent Mini-Player Bar**: Embedded overlay panes (`search`, `group_players`, `up_next`, `remote_control`) hide `hide_menu_player: true` by default; if an overlay card is used as the primary pane alongside a `default` or `tiny` secondary pane, the primary pane also suppresses its duplicate mini-player bar unless `hide_menu_player` is explicitly configured.
+  - **Search & Controls**: The Modern layout's quick-search magnifying glass button is hidden on the player pane when paired with a `search` pane; the `Next Up` filter button in Search is hidden when paired with an `up_next` pane; and `card_layout` defaults to `standard` on the secondary pane.
+  - **Overlays & Idle Behavior**: Secondary panes disable duplicate `show_volume_overlay`, `always_show_lyrics`, `disable_autofocus` (for overlay modes), and `idle_screen` triggers, and the primary pane skips redundant `idle_screen` overlays already displayed by the companion pane.
+  - All deduplication defaults can be explicitly overridden inside the `dual_pane` configuration object, and entity-isolated configurations (`dual_pane: { entities: [...] }`) keep both panes independent.
+- **Dashboard Sections & 24-Column Sizing**: When added to modern Home Assistant Sections or Grid dashboards, YAMP's `getGridOptions()` automatically reports double the standard column footprint (`columns: 24`), seamlessly spanning two standard grid sections.
+- **Responsive Narrow-Viewport Stacking**: Built using CSS Container Queries (`@container yamp-dual-pane (max-width: 460px)`). If the card is rendered in a narrow column or viewed on a phone below 460px container width, the layout automatically switches from side-by-side columns to a stacked column, with the secondary pane positioned neatly below the primary card.
+- **Entity Isolation (Optional)**: If you want the secondary pane to control a completely different entity or set of players independently from the primary pane, provide an explicit `entities` array within the `dual_pane` configuration object (e.g., `dual_pane: { card_type: search, entities: [media_player.patio] }`).
+
+#### Styling & CSS Customization
+
+You can customize the gap between panes or the minimum stacked height using CSS variables:
+
+| CSS Variable | Default | Description |
+|--------------|---------|-------------|
+| `--yamp-dual-pane-gap` | `var(--grid-card-gap, 8px)` | Gap spacing between the primary and secondary panes |
+| `--yamp-dual-pane-stacked-min-height` | `280px` | Minimum height of the secondary pane when stacked in narrow viewports (&le; 460px) |
 
 # Look and Feel
 
@@ -1772,6 +1856,7 @@ idle_image: camera.family_slideshow
 idle_timeout_ms: 30000
 collapse_on_idle: true
 always_collapsed: mini # standard, mini, or tiny (booleans true/false also supported)
+# dual_pane: search # optional side-by-side secondary card (search, players, up_next, remote_control, tiny)
 expand_on_search: true
 hide_menu_player: false  
 hide_reorder_progress: false  

@@ -271,6 +271,10 @@ export default {
         "Scegli la modalità della scheda. 'Predefinito' è il lettore multimediale standard. 'Ricerca dedicata' rende la scheda un'interfaccia di ricerca permanente.",
       card_layout:
         "Scegli tra il layout impilato predefinito e un layout orizzontale a due colonne per schermi ampi e tablet.",
+      dual_pane:
+        "Mostra un secondo pannello di dimensioni identiche a destra della scheda utilizzando qualsiasi tipo di scheda",
+      dual_pane_same_type:
+        "Entrambi i pannelli usano attualmente lo stesso tipo di scheda. Scegli un tipo di scheda secondaria diverso o configura entità separate in YAML.",
       always_show_lyrics:
         "Apri automaticamente la visualizzazione dei testi quando la pagina viene aggiornata.",
       lyrics_source:
@@ -425,6 +429,7 @@ export default {
       search_card_columns: "Colonne schede",
       card_type: "Tipo di scheda",
       card_layout: "Layout della scheda",
+      dual_pane: "Doppio pannello",
       appearance: "Aspetto",
       no_artwork_option: "Nessuna copertina",
       details_alignment: "Allineamento dei dettagli",
@@ -494,6 +499,9 @@ export default {
       up_next: "In coda",
       remote_control: "Telecomando",
       tiny: "Tiny",
+    },
+    dual_pane_options: {
+      none: "Nessuno (pannello singolo)",
     },
     always_collapsed_options: {
       standard: "Standard",

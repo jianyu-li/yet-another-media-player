@@ -269,6 +269,10 @@ export default {
         "Izberite način kartice. 'Privzeto' je standardni medijski predvajalnik. 'Namensko iskanje' spremeni kartico v trajen iskalni vmesnik.",
       card_layout:
         "Izberite med privzeto navpično postavitvijo in dvostolpčno ležečo postavitvijo za široke zaslone ter tablice.",
+      dual_pane:
+        "Prikaži drugo podokno enake velikosti na desni strani kartice s poljubno vrsto kartice",
+      dual_pane_same_type:
+        "Obe podokni trenutno uporabljata isto vrsto kartice. Izberite drugo sekundarno vrsto kartice ali nastavite ločene entitete v YAML.",
       always_show_lyrics: "Samodejno odprite pogled besedila, ko se stran osveži.",
       lyrics_source:
         "Music Assistant zahteva integracijo mass_queue za pridobivanje besedil iz svojega notranjega mehanizma metapodatkov.",
@@ -421,6 +425,7 @@ export default {
       search_card_columns: "Stolpci kartic",
       card_type: "Vrsta kartice",
       card_layout: "Postavitev kartice",
+      dual_pane: "Dvojno podokno",
       appearance: "Videz",
       no_artwork_option: "Brez grafike",
       details_alignment: "Poravnava podrobnosti",
@@ -490,6 +495,9 @@ export default {
       up_next: "Sledi",
       remote_control: "Daljinski upravljalnik",
       tiny: "Tiny",
+    },
+    dual_pane_options: {
+      none: "Brez (eno podokno)",
     },
     always_collapsed_options: {
       standard: "Standardno",

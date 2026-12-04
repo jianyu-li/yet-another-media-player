@@ -286,6 +286,10 @@ export default {
         "Vyberte režim karty. 'Predvolené' je štandardný prehrávač médií. 'Vyhradené vyhľadávanie' urobí z karty trvalé rozhranie na vyhľadávanie.",
       card_layout:
         "Vyberte si medzi predvoleným zvislým rozložením a dvojstĺpcovým rozložením na šírku pre širokouhlé obrazovky a tablety.",
+      dual_pane:
+        "Zobraziť druhý panel rovnakej veľkosti napravo od karty pomocou ľubovoľného typu karty",
+      dual_pane_same_type:
+        "Oba panely momentálne používajú rovnaký typ karty. Vyberte iný sekundárny typ karty alebo nastavte samostatné entity v YAML.",
       always_show_lyrics: "Automaticky otvoriť zobrazenie textov piesní pri obnovení stránky.",
       lyrics_source:
         "Music Assistant vyžaduje integráciu mass_queue na načítanie textov z jeho interného metadátového modulu.",
@@ -438,6 +442,7 @@ export default {
       search_card_columns: "Stĺpce karty",
       card_type: "Typ karty",
       card_layout: "Rozloženie karty",
+      dual_pane: "Duálny panel",
       appearance: "Vzhľad",
       no_artwork_option: "Žiadny obrázok",
       details_alignment: "Zarovnanie detailov",
@@ -507,6 +512,9 @@ export default {
       up_next: "Nasleduje",
       remote_control: "Diaľkové ovládanie",
       tiny: "Tiny",
+    },
+    dual_pane_options: {
+      none: "Žiadny (jeden panel)",
     },
     always_collapsed_options: {
       standard: "Štandard",

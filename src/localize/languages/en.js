@@ -277,6 +277,10 @@ export default {
         "Choose the card mode. 'Default' is the standard media player. 'Dedicated Search' makes the card a permanent search interface.",
       card_layout:
         "Choose between the default stacked layout and a two-column landscape layout for wide screens and tablets.",
+      dual_pane:
+        "Show a second identically sized pane to the right of the card using any card type",
+      dual_pane_same_type:
+        "Both panes currently use the same card type. Choose a different secondary card type or configure separate entities in YAML.",
       queue_controls_style:
         "Choose between a drag handle or classic movement buttons for the queue.",
       always_show_lyrics: "Automatically open the lyrics view when the page is refreshed.",
@@ -429,6 +433,7 @@ export default {
       search_card_columns: "Card Columns",
       card_type: "Card Type",
       card_layout: "Card Layout",
+      dual_pane: "Dual Pane",
       queue_controls_style: "Queue Controls Style",
       appearance: "Appearance",
       no_artwork_option: "No Artwork",
@@ -493,6 +498,9 @@ export default {
       up_next: "Up Next",
       remote_control: "Remote Control",
       tiny: "Tiny",
+    },
+    dual_pane_options: {
+      none: "None (Single Pane)",
     },
     always_collapsed_options: {
       standard: "Standard",

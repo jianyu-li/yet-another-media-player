@@ -145,6 +145,14 @@ export class IdleController {
     )
       return;
     const mode = this.host._idleScreen || "default";
+    const companionCardType = this.host._dualPaneCompanionCardType;
+    if (
+      ((mode === "search" || mode === "search-recently-played") &&
+        companionCardType === "search") ||
+      (mode === "search-next-up" && companionCardType === "up_next")
+    ) {
+      return;
+    }
     const searchFilter = IDLE_SCREEN_SEARCH_FILTER_MAP[mode];
     if (!searchFilter) return;
     this.host._showEntityOptions = true;

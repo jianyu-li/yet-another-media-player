@@ -1734,4 +1734,105 @@ export const baseCardStyles = css`
       justify-content: flex-end;
     }
   }
+
+  /* Dual Pane mode styles */
+  :host([data-dual-pane="true"]),
+  :host([dual-pane-secondary]) {
+    box-shadow: none;
+  }
+
+  :host([dual-pane-secondary]) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    border-radius: var(--border-radius);
+  }
+
+  :host([dual-pane-secondary]) ha-card.yamp-card {
+    width: 100%;
+    height: 100%;
+  }
+
+  .yamp-dual-pane-container {
+    container: yamp-dual-pane / inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--yamp-dual-pane-gap, var(--grid-card-gap, 8px));
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .yamp-dual-pane-primary,
+  .yamp-dual-pane-secondary {
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+  }
+
+  .yamp-dual-pane-primary {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .yamp-dual-pane-primary > ha-card.yamp-card {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  .yamp-dual-pane-secondary > yet-another-media-player {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  :host([fullscreen][data-dual-pane="true"]) .yamp-dual-pane-container {
+    width: 100vw;
+    height: 100vh;
+    box-sizing: border-box;
+  }
+
+  :host([fullscreen][data-dual-pane="true"]) .yamp-dual-pane-primary > ha-card.yamp-card {
+    position: relative !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    background: var(--ha-card-background, var(--card-background-color, #111)) !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  :host([fullscreen][data-dual-pane="true"]) .yamp-dual-pane-primary .yamp-card-inner {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+  }
+
+  @container yamp-dual-pane (max-width: 460px) {
+    .yamp-dual-pane-container {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .yamp-dual-pane-secondary > yet-another-media-player {
+      position: relative;
+      inset: auto;
+      width: 100%;
+      height: auto;
+      min-height: var(--yamp-dual-pane-stacked-min-height, 280px);
+    }
+
+    :host([fullscreen][data-dual-pane="true"]) .yamp-dual-pane-container {
+      overflow-y: auto;
+    }
+  }
 `;

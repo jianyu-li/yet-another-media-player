@@ -278,6 +278,13 @@ export interface YampEntityConfig {
 
 export type YampEntityEntry = string | YampEntityConfig;
 
+export interface DualPaneConfig {
+  enabled?: boolean;
+  card_type?: string;
+  type?: string;
+  [key: string]: any;
+}
+
 export interface YampCardConfig {
   card_id?: string;
   type: "custom:yet-another-media-player";
@@ -286,6 +293,8 @@ export interface YampCardConfig {
   template?: string;
   entities: YampEntityEntry[];
   card_height?: string;
+  dual_pane?: boolean | string | DualPaneConfig;
+  dual_pane_card_type?: string;
   appearance?:
     "automatic" | "glassmorphism" | "minimal" | "flat" | "transparent" | "custom" | string;
   card_type?:
@@ -431,6 +440,23 @@ export interface LyricsLine {
 export function normalizeCollapsedMode(value?: any): "standard" | "mini" | "tiny";
 export function normalizeMenuStyle(value?: any): "hybrid" | "grid" | "grouped" | "list";
 export function normalizeMenuQuickBar(value?: any): string[];
+export function normalizeCardType(type?: any): string;
+export function isOverlayCardType(cardType?: any): boolean;
+export function isPlayerCardType(cardType?: any): boolean;
+export function getDualPaneHiddenMenuOptions(companionCardType?: any): string[];
+export function resolveDualPaneConfig(config?: any): {
+  enabled: boolean;
+  cardType: string | null;
+  overrides: Record<string, any>;
+};
+export function buildSecondaryPaneConfig(
+  primaryConfig?: any,
+  resolvedDualPane?: {
+    enabled: boolean;
+    cardType: string | null;
+    overrides: Record<string, any>;
+  }
+): Record<string, any> | null;
 export function getEntityName(
   hass?: HomeAssistant | null,
   stateOrEntityId?: HassEntity | string | null
@@ -1135,6 +1161,28 @@ export interface YetAnotherMediaPlayerCard {
     sourceLetters: string[],
     availableSourceFirstLetters: Set<string>
   ) => any;
+  isDualPaneSecondary?: boolean;
+  dualPaneHost?: YetAnotherMediaPlayerCard | null;
+  dualPaneConfig?: Record<string, any> | null;
+  dualPaneSelectedIndex?: number;
+  dualPanePinnedIndex?: number | null;
+  dualPaneSessionEntities?: string[];
+  dualPaneAutoEntities?: string[];
+  _isDualPaneSecondary?: boolean;
+  _isDualPaneEnabled?: boolean;
+  _dualPaneCompanionCardType?: string | null;
+  _shouldSuppressMenuPlayerForDualPane?: boolean;
+  _explicitShowChipRow?: any;
+  _explicitHideMenuPlayer?: boolean;
+  _getEffectiveShowChipRow?: () => string;
+  _dualPaneResolved?: {
+    enabled: boolean;
+    cardType: string | null;
+    overrides: Record<string, any>;
+  };
+  _getSecondaryPaneConfig?: () => Record<string, any> | null;
+  _getPrimaryCardElement?: () => HTMLElement | null;
+  _wrapWithDualPane?: (content: any) => any;
   templateController?: TemplateController;
   lyricsController?: LyricsController;
   artworkController?: ArtworkController;

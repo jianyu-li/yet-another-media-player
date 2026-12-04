@@ -279,6 +279,10 @@ export default {
         "Izaberi režim kartice. 'Podrazumevano' je standardni medija plejer. 'Samostalna pretraga' čini karticu stalnim interfejsom za pretragu.",
       card_layout:
         "Izaberite između podrazumevanog naslaganog rasporeda i dvokoloničnog položenog rasporeda za široke ekrane i tablete.",
+      dual_pane:
+        "Prikaži drugi panel iste veličine desno od kartice koristeći bilo koji tip kartice",
+      dual_pane_same_type:
+        "Oba panela trenutno koriste isti tip kartice. Izaberite drugi sekundarni tip kartice ili konfigurišite odvojene entitete u YAML-u.",
       queue_controls_style:
         "Izaberi između ručke za prevlačenje ili klasičnih dugmadi za pomeranje reda.",
       always_show_lyrics: "Automatski otvori prikaz teksta pesme kada se stranica osveži.",
@@ -430,6 +434,7 @@ export default {
       search_card_columns: "Kolone kartice",
       card_type: "Tip kartice",
       card_layout: "Raspored kartice",
+      dual_pane: "Dvostruki panel",
       queue_controls_style: "Stil kontrola reda",
       appearance: "Izgled",
       no_artwork_option: "Bez omota",
@@ -494,6 +499,9 @@ export default {
       up_next: "Sledeće",
       remote_control: "Daljinska kontrola",
       tiny: "Tiny",
+    },
+    dual_pane_options: {
+      none: "Nema (jedan panel)",
     },
     always_collapsed_options: {
       standard: "Standardno",

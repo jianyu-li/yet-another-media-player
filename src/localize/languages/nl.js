@@ -294,6 +294,10 @@ export default {
         "Kies de kaartmodus. 'Standaard' is de standaard mediaspeler. 'Speciale zoekopdracht' maakt van de kaart een permanente zoekinterface.",
       card_layout:
         "Kies tussen de gestapelde standaardindeling en een liggende indeling met twee kolommen voor brede schermen en tablets.",
+      dual_pane:
+        "Toon een tweede paneel van dezelfde grootte rechts van de kaart met behulp van elk kaarttype",
+      dual_pane_same_type:
+        "Beide panelen gebruiken momenteel hetzelfde kaarttype. Kies een ander secundair kaarttype of configureer afzonderlijke entiteiten in YAML.",
       always_show_lyrics:
         "Open automatisch de songtekstweergave wanneer de pagina wordt vernieuwd.",
       lyrics_source:
@@ -450,6 +454,7 @@ export default {
       search_card_columns: "Aantal kolommen",
       card_type: "Kaarttype",
       card_layout: "Kaartindeling",
+      dual_pane: "Dubbel paneel",
       appearance: "Uiterlijk",
       no_artwork_option: "Geen afbeelding",
       details_alignment: "Details uitlijning",
@@ -518,6 +523,9 @@ export default {
       up_next: "Hierna",
       remote_control: "Afstandsbediening",
       tiny: "Tiny",
+    },
+    dual_pane_options: {
+      none: "Geen (enkel paneel)",
     },
     always_collapsed_options: {
       standard: "Standaard",

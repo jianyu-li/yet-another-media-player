@@ -177,6 +177,8 @@ export const CARD_CONFIG_DEFAULTS = Object.freeze({
   appearance: "automatic",
   card_type: "standard",
   card_layout: "standard",
+  dual_pane: false,
+  dual_pane_card_type: "",
   control_layout: "classic",
   volume_mode: "slider",
   volume_step: DEFAULT_VOLUME_STEP,
@@ -581,4 +583,303 @@ export function normalizeEntityConfig(entry) {
     ...ENTITY_CONFIG_DEFAULTS,
     ...entry,
   };
+}
+
+const DUAL_PANE_DISABLED_VALUES = new Set(["none", "off", "false", "0", "no", "disabled"]);
+const DUAL_PANE_BOOLEAN_TRUE_VALUES = new Set(["true", "1", "on", "yes"]);
+
+/**
+ * Normalize card_type / secondary pane card type.
+ * @param {any} type
+ * @returns {string}
+ */
+export function normalizeCardType(type) {
+  if (typeof type !== "string") return "default";
+  const s = type
+    .toLowerCase()
+    .trim()
+    .replace(/[-\s]+/g, "_");
+  if (!s) return "default";
+  if (s === "standard" || s === "default") {
+    return "default";
+  }
+  if (
+    s === "players" ||
+    s === "player" ||
+    s === "group_players" ||
+    s === "grouping" ||
+    s === "dedicated_players" ||
+    s === "dedicated_grouping"
+  ) {
+    return "group_players";
+  }
+  if (
+    s === "up_next" ||
+    s === "queue" ||
+    s === "transfer_queue" ||
+    s === "dedicated_transfer_queue"
+  ) {
+    return "up_next";
+  }
+  if (s === "remote_control" || s === "remote" || s === "remote_controls") {
+    return "remote_control";
+  }
+  if (s === "tiny" || s === "tiny_player" || s === "tiny-player") {
+    return "tiny";
+  }
+  if (s === "search" || s === "dedicated_search") {
+    return "search";
+  }
+  return s;
+}
+
+const OVERLAY_CARD_TYPES = new Set(["search", "up_next", "group_players", "remote_control"]);
+const PLAYER_CARD_TYPES = new Set(["default", "tiny"]);
+
+/**
+ * Return true if the normalized card type is a dedicated overlay interface.
+ * @param {any} cardType
+ * @returns {boolean}
+ */
+export function isOverlayCardType(cardType) {
+  return OVERLAY_CARD_TYPES.has(normalizeCardType(cardType));
+}
+
+/**
+ * Return true if the normalized card type is a player interface ("default" or "tiny").
+ * @param {any} cardType
+ * @returns {boolean}
+ */
+export function isPlayerCardType(cardType) {
+  return PLAYER_CARD_TYPES.has(normalizeCardType(cardType));
+}
+
+/**
+ * Return canonical menu option IDs duplicated by a companion dual-pane card type.
+ * @param {any} companionCardType
+ * @returns {string[]}
+ */
+export function getDualPaneHiddenMenuOptions(companionCardType) {
+  if (!companionCardType) return [];
+  const normalized = normalizeCardType(companionCardType);
+  if (normalized === "search") return ["search"];
+  if (normalized === "group_players") return ["group_players"];
+  if (normalized === "remote_control") return ["remote_controls"];
+  return [];
+}
+
+/**
+ * Resolve dual pane configuration options to a canonical structure.
+ * @param {Record<string, any>} [config]
+ * @returns {{ enabled: boolean, cardType: string | null, overrides: Record<string, any> }}
+ */
+export function resolveDualPaneConfig(config = {}) {
+  const isDualPaneDisabledString = (val) =>
+    typeof val === "string" && DUAL_PANE_DISABLED_VALUES.has(val.toLowerCase().trim());
+  const isDualPaneTrueString = (val) =>
+    typeof val === "string" && DUAL_PANE_BOOLEAN_TRUE_VALUES.has(val.toLowerCase().trim());
+
+  const resolveDpCardType = (rawType) => {
+    if (
+      typeof rawType === "string" &&
+      rawType.trim() !== "" &&
+      !isDualPaneDisabledString(rawType)
+    ) {
+      return normalizeCardType(rawType);
+    }
+    return null;
+  };
+
+  const dp = config?.dual_pane;
+
+  // Case 1: Object config.dual_pane (non-null, non-array)
+  if (dp && typeof dp === "object" && !Array.isArray(dp)) {
+    if (dp.enabled === false) {
+      return { enabled: false, cardType: null, overrides: {} };
+    }
+    const rawType =
+      dp.card_type ??
+      dp.type ??
+      config?.dual_pane_card_type ??
+      (dp.enabled === true ? "default" : null);
+    if (rawType === undefined || rawType === null || rawType === false || rawType === "") {
+      return { enabled: false, cardType: null, overrides: {} };
+    }
+    if (typeof rawType === "string" && isDualPaneDisabledString(rawType)) {
+      return { enabled: false, cardType: null, overrides: {} };
+    }
+
+    const omitKeys = new Set([
+      "enabled",
+      "type",
+      "dual_pane",
+      "dual_pane_card_type",
+      "card_id",
+      "id",
+    ]);
+    const overrides = {};
+    for (const [key, val] of Object.entries(dp)) {
+      if (!omitKeys.has(key) && val !== undefined) {
+        overrides[key] = val;
+      }
+    }
+    return {
+      enabled: true,
+      cardType: normalizeCardType(String(rawType)),
+      overrides,
+    };
+  }
+
+  // Case 2: String config.dual_pane
+  if (typeof dp === "string") {
+    const trimmed = dp.trim();
+    if (!trimmed || isDualPaneDisabledString(trimmed)) {
+      return { enabled: false, cardType: null, overrides: {} };
+    }
+    if (isDualPaneTrueString(trimmed)) {
+      const typeFromProp = resolveDpCardType(config?.dual_pane_card_type);
+      return {
+        enabled: true,
+        cardType: typeFromProp ?? "default",
+        overrides: {},
+      };
+    }
+    return {
+      enabled: true,
+      cardType: normalizeCardType(trimmed),
+      overrides: {},
+    };
+  }
+
+  // Case 3: Boolean config.dual_pane === true
+  if (dp === true) {
+    const typeFromProp = resolveDpCardType(config?.dual_pane_card_type);
+    return {
+      enabled: true,
+      cardType: typeFromProp ?? "default",
+      overrides: {},
+    };
+  }
+
+  // Case 4: Boolean config.dual_pane === false
+  if (dp === false) {
+    return { enabled: false, cardType: null, overrides: {} };
+  }
+
+  // Case 5: config.dual_pane === undefined || config.dual_pane === null
+  if (dp === undefined || dp === null) {
+    const typeFromProp = resolveDpCardType(config?.dual_pane_card_type);
+    if (typeFromProp !== null) {
+      return {
+        enabled: true,
+        cardType: typeFromProp,
+        overrides: {},
+      };
+    }
+    return { enabled: false, cardType: null, overrides: {} };
+  }
+
+  return { enabled: false, cardType: null, overrides: {} };
+}
+
+/**
+ * Build configuration for the secondary dual pane player instance.
+ * @param {Record<string, any>} [primaryConfig]
+ * @param {{ enabled: boolean, cardType: string | null, overrides: Record<string, any> }} [resolvedDualPane]
+ * @returns {Record<string, any> | null}
+ */
+export function buildSecondaryPaneConfig(
+  primaryConfig = {},
+  resolvedDualPane = resolveDualPaneConfig(primaryConfig)
+) {
+  if (!resolvedDualPane?.enabled || !resolvedDualPane.cardType) {
+    return null;
+  }
+
+  const overrides = resolvedDualPane.overrides || {};
+  const isIsolated = overrides.entities !== undefined;
+  const result = /** @type {Record<string, any>} */ ({});
+
+  for (const [key, val] of Object.entries(primaryConfig || {})) {
+    if (val !== undefined) {
+      result[key] = val;
+    }
+  }
+  for (const [key, val] of Object.entries(overrides)) {
+    if (val !== undefined) {
+      result[key] = val;
+    }
+  }
+
+  if (isIsolated) {
+    result._dualPaneIsolatedEntities = true;
+  } else if (overrides.selected_entity === undefined) {
+    delete result.selected_entity;
+  }
+
+  result.template = overrides.template || "custom";
+  result.card_type = resolvedDualPane.cardType;
+  result.dual_pane = false;
+  result.dual_pane_card_type = "";
+  result.full_screen = false;
+  result.lock_screen_controls = false;
+  result.auto_add_playing_entities = false;
+
+  if (overrides.card_layout === undefined) {
+    result.card_layout = "standard";
+  }
+
+  delete result.card_id;
+  delete result.id;
+
+  const isOverlay = isOverlayCardType(resolvedDualPane.cardType);
+
+  if (resolvedDualPane.cardType === "tiny") {
+    result.always_collapsed = "tiny";
+  } else if (isOverlay && overrides.always_collapsed === undefined) {
+    result.always_collapsed = "standard";
+  } else if (
+    normalizeCollapsedMode(primaryConfig.always_collapsed) === "tiny" &&
+    overrides.always_collapsed === undefined
+  ) {
+    result.always_collapsed = "standard";
+  }
+
+  if (isOverlay && overrides.disable_autofocus === undefined) {
+    result.disable_autofocus = true;
+  }
+
+  if (!isIsolated) {
+    if (overrides.show_chip_row === undefined) {
+      result.show_chip_row = "hidden";
+    }
+    if (overrides.actions === undefined) {
+      result.actions = [];
+    }
+    if (overrides.hide_menu_player === undefined) {
+      result.hide_menu_player = true;
+    }
+    if (overrides.show_volume_overlay === undefined) {
+      result.show_volume_overlay = false;
+    }
+    if (overrides.always_show_lyrics === undefined) {
+      result.always_show_lyrics = false;
+    }
+    if (overrides.idle_screen === undefined) {
+      result.idle_screen = "default";
+    }
+  } else {
+    if (isOverlay && overrides.hide_menu_player === undefined) {
+      result.hide_menu_player = true;
+    }
+    if (Array.isArray(result.actions) && overrides.actions === undefined) {
+      result.actions = result.actions.filter((a) => {
+        if (!a || typeof a !== "object") return true;
+        const act = a.action || a.action_type;
+        return act !== "sync_selected_entity" && act !== "select_entity";
+      });
+    }
+  }
+
+  return result;
 }

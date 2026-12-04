@@ -274,6 +274,10 @@ export default {
         "Elija el modo de tarjeta. 'Por defecto' es el reproductor de medios estándar. 'Búsqueda dedicada' convierte la tarjeta en una interfaz de búsqueda permanente.",
       card_layout:
         "Elige entre el diseño apilado predeterminado y un diseño horizontal de dos columnas para pantallas anchas y tabletas.",
+      dual_pane:
+        "Muestra un segundo panel de idéntico tamaño a la derecha de la tarjeta usando cualquier tipo de tarjeta",
+      dual_pane_same_type:
+        "Ambos paneles usan actualmente el mismo tipo de tarjeta. Elige un tipo secundario diferente o configura entidades separadas en YAML.",
       always_show_lyrics: "Abrir automáticamente la vista de letras al actualizar la página.",
       lyrics_source:
         "Music Assistant requiere la integración de mass_queue para obtener las letras de su motor de metadatos interno.",
@@ -429,6 +433,7 @@ export default {
       search_card_columns: "Columnas de tarjetas",
       card_type: "Tipo de tarjeta",
       card_layout: "Diseño de tarjeta",
+      dual_pane: "Panel dual",
       appearance: "Apariencia",
       no_artwork_option: "Sin imagen",
       details_alignment: "Alineación de detalles",
@@ -498,6 +503,9 @@ export default {
       up_next: "A continuación",
       remote_control: "Control remoto",
       tiny: "Tiny",
+    },
+    dual_pane_options: {
+      none: "Ninguno (panel único)",
     },
     always_collapsed_options: {
       standard: "Estándar",
