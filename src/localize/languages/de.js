@@ -101,6 +101,11 @@ export default {
         description:
           "Ein breites zweispaltiges Querformat-Layout mit moderner Steuerung, Zeitstempeln und adaptiven Details für Tablets.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Ein Dual-Pane-Layout, das einen modernen Player mit einer nebeneinanderliegenden Music-Assistant-Suchkarte, skaliertem Artwork und zentrierten Details kombiniert.",
+      },
     },
     placeholders: {
       search: "Musik suchen...",

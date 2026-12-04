@@ -103,6 +103,11 @@ export default {
         description:
           "Un ampio layout orizzontale a due colonne con controlli moderni, timestamp e dettagli adattivi per tablet.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Un layout a doppio pannello che abbina un lettore moderno a una scheda di ricerca Music Assistant affiancata, con copertina ridimensionata e dettagli centrati.",
+      },
     },
     placeholders: {
       search: "Cerca musica...",

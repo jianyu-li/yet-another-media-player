@@ -104,6 +104,11 @@ export default {
         description:
           "Un amplio diseño horizontal de dos columnas con controles modernos, marcas de tiempo y detalles adaptativos para tabletas.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Un diseño de doble panel que combina un reproductor moderno con una tarjeta de búsqueda de Music Assistant lado a lado, carátula escalada y detalles centrados.",
+      },
     },
     placeholders: {
       search: "Buscar música...",

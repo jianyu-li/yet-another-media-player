@@ -101,6 +101,11 @@ export default {
         description:
           "Široké dvojstĺpcové rozloženie na šírku s moderným ovládaním, časovými značkami a adaptívnymi detailmi pre tablety.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Rozloženie s dvoma panelmi, ktoré spája moderný prehrávač s vedľajšou vyhľadávacou kartou Music Assistant, prispôsobeným obalom a vycentrovanými detailmi.",
+      },
     },
     placeholders: {
       search: "Hľadať hudbu...",

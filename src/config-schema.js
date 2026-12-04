@@ -166,6 +166,29 @@ export const TEMPLATE_CONFIGS = Object.freeze({
     display_timestamps: true,
     disable_mass_queue: false,
   },
+  i_challenge_you_to: {
+    disable_mass_queue: false,
+    dual_pane: "search",
+    background_fade: 75,
+    extend_artwork: true,
+    hold_to_pin: true,
+    appearance: "automatic",
+    control_layout: "modern",
+    alternate_progress_bar: true,
+    search_view: "card",
+    show_chip_row: "in_menu",
+    artwork_object_fit: "scaled-contain",
+    disable_autofocus: true,
+    menu_artwork_gradient: false,
+    disable_artwork_gradient: false,
+    details_alignment: "center",
+    card_type: "default",
+    match_theme: true,
+    card_layout: "standard",
+    search_card_columns: 4,
+    always_collapsed: "standard",
+    card_height: 500,
+  },
 });
 
 /**
@@ -475,6 +498,14 @@ export function getTemplatePresetDefaults(templateName = "custom") {
   }
   if (norm === "land_ho" || norm === "landscape") {
     return TEMPLATE_CONFIGS.landscape;
+  }
+  const normNoEllipsis = norm.replace(/\.+$/, "");
+  if (
+    normNoEllipsis === "i_challenge_you_to" ||
+    normNoEllipsis === "i_challenge_you" ||
+    norm === "dual_pane"
+  ) {
+    return TEMPLATE_CONFIGS.i_challenge_you_to;
   }
   return TEMPLATE_CONFIGS[norm] || TEMPLATE_CONFIGS[templateName] || {};
 }

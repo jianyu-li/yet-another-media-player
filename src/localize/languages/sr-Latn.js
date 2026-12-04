@@ -101,6 +101,11 @@ export default {
         description:
           "Široki dvokolonični položeni raspored sa modernim kontrolama, vremenskim oznakama i prilagodljivim detaljima za tablete.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Dvodelni raspored koji spaja moderan plejer sa uporednom karticom za pretragu Music Assistant-a, skaliranim omotom i centriranim detaljima.",
+      },
     },
     placeholders: {
       search: "Pretraži muziku...",

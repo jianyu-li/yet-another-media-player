@@ -112,6 +112,7 @@ describe("config-schema", () => {
         "quick_and_easy",
         "huge_yamp",
         "landscape",
+        "i_challenge_you_to",
       ];
       presets.forEach((preset) => {
         assert.ok(preset in TEMPLATE_CONFIGS, `Missing preset: ${preset}`);
@@ -540,6 +541,59 @@ describe("config-schema", () => {
         adaptive_text: false,
       });
       assert.deepEqual(disabledAdaptive.adaptive_text_targets, []);
+    });
+
+    it("applies i_challenge_you_to (I Challenge You To...) template defaults and aliases", () => {
+      const aliases = [
+        "i_challenge_you_to",
+        "I Challenge You To...",
+        "i-challenge-you-to",
+        "i_challenge_you",
+        "dual_pane",
+      ];
+      for (const alias of aliases) {
+        assert.deepEqual(
+          getTemplatePresetDefaults(alias),
+          TEMPLATE_CONFIGS.i_challenge_you_to,
+          `Expected alias '${alias}' to resolve to TEMPLATE_CONFIGS.i_challenge_you_to`
+        );
+      }
+
+      assert.equal("entities" in TEMPLATE_CONFIGS.i_challenge_you_to, false);
+      assert.equal("grid_options" in TEMPLATE_CONFIGS.i_challenge_you_to, false);
+      assert.equal("idle_image" in TEMPLATE_CONFIGS.i_challenge_you_to, false);
+
+      const normalized = normalizeCardConfig({ template: "i_challenge_you_to" });
+      assert.equal(normalized.disable_mass_queue, false);
+      assert.equal(normalized.dual_pane, "search");
+      assert.equal(normalized.background_fade, 75);
+      assert.equal(normalized.extend_artwork, true);
+      assert.equal(normalized.hold_to_pin, true);
+      assert.equal(normalized.appearance, "automatic");
+      assert.equal(normalized.control_layout, "modern");
+      assert.equal(normalized.alternate_progress_bar, true);
+      assert.equal(normalized.search_view, "card");
+      assert.equal(normalized.show_chip_row, "in_menu");
+      assert.equal(normalized.artwork_object_fit, "scaled-contain");
+      assert.equal(normalized.disable_autofocus, true);
+      assert.equal(normalized.menu_artwork_gradient, false);
+      assert.equal(normalized.disable_artwork_gradient, false);
+      assert.equal(normalized.details_alignment, "center");
+      assert.equal(normalized.card_type, "default");
+      assert.equal(normalized.match_theme, true);
+      assert.equal(normalized.card_layout, "standard");
+      assert.equal(normalized.search_card_columns, 4);
+      assert.equal(normalized.always_collapsed, "standard");
+      assert.equal(normalized.card_height, 500);
+
+      const overridden = normalizeCardConfig({
+        template: "i_challenge_you_to",
+        card_height: 600,
+        dual_pane: "up_next",
+      });
+      assert.equal(overridden.card_height, 600);
+      assert.equal(overridden.dual_pane, "up_next");
+      assert.equal(overridden.control_layout, "modern");
     });
 
     it("sets adaptive_text_targets to empty array when adaptive_text is explicitly false under large_modern", () => {

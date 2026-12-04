@@ -103,6 +103,11 @@ export default {
         description:
           "Une large disposition paysage à deux colonnes avec commandes modernes, horodatages et détails adaptatifs pour tablettes.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Une disposition à double volet associant un lecteur moderne à une carte de recherche Music Assistant côte à côte, avec pochette ajustée et détails centrés.",
+      },
     },
     placeholders: {
       search: "Rechercher de la musique...",

@@ -102,6 +102,11 @@ export default {
         description:
           "Um layout horizontal amplo de duas colunas com controlos modernos, marcas de tempo e detalhes adaptativos para tablets.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Um layout de painel duplo que combina um reprodutor moderno com um cartão de busca do Music Assistant lado a lado, arte redimensionada e detalhes centralizados.",
+      },
     },
     placeholders: {
       search: "Procurar música...",

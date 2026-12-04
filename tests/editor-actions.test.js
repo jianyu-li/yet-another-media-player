@@ -487,6 +487,18 @@ describe("YetAnotherMediaPlayerEditor - Template Indicators and Reset", () => {
           `Expected alias ${alias} to normalize to tiny`
         );
       }
+
+      for (const alias of ["I Challenge You To...", "i_challenge_you", "dual_pane"]) {
+        editor.setConfig({
+          entities: ["media_player.living_room"],
+          template: alias,
+        });
+        assert.equal(
+          editor._getEffectiveTemplate(),
+          "i_challenge_you_to",
+          `Expected alias ${alias} to normalize to i_challenge_you_to`
+        );
+      }
     });
   });
 

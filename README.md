@@ -817,13 +817,13 @@ You can add tracks to your Music Assistant playlists directly from the search re
 
 ### Dedicated Search Mode
 
-Set `card_type: search` to turn YAMP into a permanent search interface for your dashboard. Configure two YAMPs side by side for maximum flexibility, or use [Dual Pane Mode](#dual-pane-mode) (`dual_pane: search`) to embed search directly alongside your primary player in a single card.
+Set `card_type: search` to turn YAMP into a standalone permanent search interface for your dashboard. If you want search side-by-side with your primary player, **[Dual Pane Mode](#dual-pane-mode)** (`dual_pane: search`) is the preferred approach.
 
 ![Dedicated search preview](preview/dedicated_search_preview.png)
 
 **Use-Cases:**
 - **Dedicated Search Page**: Create a full-page dashboard view solely for browsing your Music Assistant library.
-- **Sidebar Search**: Configured next to another YAMP card to Keep a search card always available in a sidebar.
+- **Sidebar Search**: Place a standalone search card in a dashboard sidebar to keep Music Assistant browsing always available.
 
 **Dedicated Mode Behavior:**
 - **Permanent View**: The search interface is always visible and cannot be dismissed.
@@ -982,6 +982,7 @@ entities:
 - **`quick_and_easy`**: Designed for high accessibility and fast control, featuring a persistent entity chip row, volume overlays, and always-active quick grouping mode.
 - **`huge_yamp`**: Maximized controls, large text, and a massive progress bar designed for across-the-room viewing.
 - **`landscape`** (or **`land_ho`** — *"Land Ho!"*): Wide two-column landscape layout best suited for larger displays (wall tablets, desktops, and panel/full-screen views), featuring an extended blurred backdrop, modern controls, timestamps, and adaptive `details` text (`card_layout: landscape`, `control_layout: modern`, `extend_artwork: true`, `adaptive_text_targets: [details]`, `display_timestamps: true`, `disable_mass_queue: false`).
+- **`i_challenge_you_to`** (or **`dual_pane`** — *"I Challenge You To..."*): Dual-pane layout pairing a modern player with a side-by-side Music Assistant search card, scaled-contain artwork, centered details, and card progress bar (`dual_pane: search`, `control_layout: modern`, `alternate_progress_bar: true`, `artwork_object_fit: scaled-contain`, `extend_artwork: true`, `details_alignment: center`, `show_chip_row: in_menu`, `search_view: card`, `search_card_columns: 4`, `card_height: 500`, `match_theme: true`, `disable_mass_queue: false`).
 
 ---
 
@@ -1662,9 +1663,30 @@ actions:
 > [!NOTE]
 > Like **Sync Selected Entity**, placement is automatically set to `hidden` and triggers are disabled — this action runs in the background.
 
-### Syncing Two YAMP Cards
+### Syncing Two YAMP Cards *(Deprecated)*
 
-By combining `sync_selected_entity` and `select_entity` on both cards, you can keep two YAMP instances perfectly in sync. When you select a chip on either card, the other card follows automatically.
+> [!WARNING]
+> **Deprecated for side-by-side layouts:** Manually syncing two separate YAMP cards with `input_text` helpers is deprecated in favor of **[Dual Pane Mode](#dual-pane-mode)** (`dual_pane: search`, `dual_pane: up_next`, `dual_pane: group_players`, `dual_pane: remote_control`, or `dual_pane: tiny`). Dual Pane Mode embeds both views inside a single unified card with automatic state synchronization and no helper entities required.
+>
+> Existing two-card sync configurations remain fully supported for backwards compatibility, and `sync_selected_entity` / `select_entity` remain available for Home Assistant automations or syncing across separate dashboard views or devices.
+
+#### Preferred Replacement (Dual Pane Mode)
+
+```yaml
+type: custom:yet-another-media-player
+entities:
+  - entity_id: media_player.office_homepod_2
+  - entity_id: media_player.kitchen_homepod_2
+dual_pane:
+  card_type: search
+  control_layout: modern
+  search_view: card_minimal
+```
+
+<details>
+<summary>Legacy Two-Card Sync Configuration (Deprecated)</summary>
+
+By combining `sync_selected_entity` and `select_entity` on both cards, you can keep two YAMP instances in sync. When you select a chip on either card, the other card follows automatically.
 
 First, create an `input_text` helper in Home Assistant (e.g., `input_text.current_yamp_entity`). Then add both actions to each card:
 
@@ -1713,7 +1735,9 @@ actions:
 This configuration:
 - **Main card** syncs its selected chip to the helper and listens for changes from the search card
 - **Search card** syncs its selected chip to the helper and listens for changes from the main card
-- Selecting a chip on either card instantly updates the other
+- Selecting a chip on either card updates the other
+
+</details>
 
 ### Passing Current Entity to a Script
 

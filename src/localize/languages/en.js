@@ -98,6 +98,11 @@ export default {
         description:
           "A wide two-column landscape layout with modern controls, timestamps, and adaptive details for tablets.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "A dual-pane layout pairing a modern player with a side-by-side Music Assistant search card, scaled-contain artwork, and centered details.",
+      },
     },
     placeholders: {
       search: "Search music...",

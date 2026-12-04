@@ -102,6 +102,11 @@ export default {
         description:
           "Široka dvostolpčna ležeča postavitev s sodobnimi kontrolniki, časovnimi žigi in prilagodljivimi podrobnostmi za tablice.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Postavitev z dvema podoknoma, ki združuje sodoben predvajalnik z vzporedno iskalno kartico Music Assistant, prilagojeno naslovnico in sredinsko poravnanimi podrobnostmi.",
+      },
     },
     placeholders: {
       search: "Išči glasbo...",

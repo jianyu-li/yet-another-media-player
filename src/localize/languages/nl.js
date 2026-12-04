@@ -101,6 +101,11 @@ export default {
         description:
           "Een brede liggende indeling met twee kolommen, moderne bediening, tijdstempels en adaptieve details voor tablets.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Een dual-pane-indeling die een moderne speler combineert met een Music Assistant-zoekkaart naast elkaar, geschaalde hoesafbeelding en gecentreerde details.",
+      },
     },
     placeholders: {
       search: "Zoek muziek...",

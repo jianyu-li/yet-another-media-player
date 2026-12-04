@@ -799,6 +799,17 @@ export class YetAnotherMediaPlayerEditor extends LitElement {
     if (norm === "tiny" || norm === "tiny_player") {
       return "tiny";
     }
+    if (norm === "land_ho" || norm === "landscape") {
+      return "landscape";
+    }
+    const normNoEllipsis = norm.replace(/\.+$/, "");
+    if (
+      normNoEllipsis === "i_challenge_you_to" ||
+      normNoEllipsis === "i_challenge_you" ||
+      norm === "dual_pane"
+    ) {
+      return "i_challenge_you_to";
+    }
     return raw;
   }
 
