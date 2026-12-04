@@ -474,6 +474,11 @@ export function getCachedSecureThumbnail(url?: string | null): string | null;
 export function clearSecureThumbnailCache(url?: string): void;
 export function resolveSecureThumbnailUrl(hass?: any, url?: string | null): Promise<string | null>;
 export function applyHostnameToUrl(url?: string | null, hostname?: string): string | null;
+export function buildFontColorCssVars(cardFontColor?: string | null): string | null;
+export function getFixedContainingBlockOffset(root?: ShadowRoot | Element | null): {
+  x: number;
+  y: number;
+};
 export function getLrclibBaseUrl(configUrl?: string | null): string;
 export function resolveTemplateAtActionTime(
   hass?: any,
@@ -1185,6 +1190,13 @@ export interface YetAnotherMediaPlayerCard {
   _getSecondaryPaneElement?: () => YetAnotherMediaPlayerCard | null;
   _notifyCompanionQueueChanged?: (delayMs?: number) => void;
   _wrapWithDualPane?: (content: any) => any;
+  _dualPaneInitialSynced?: boolean;
+  _dualPanePendingSelectionSync?: boolean;
+  _lastAppliedDualPaneConfig?: Record<string, any> | null;
+  _lastAppliedDualPaneConfigKey?: string;
+  _dualPaneSecondaryConfigFor?: Record<string, any> | null;
+  _syncDualPaneSecondaryProps?: (changedProps: Map<string | number | symbol, unknown>) => void;
+  _resetDedicatedOverlaySheet?: (options?: { resetQuickMenu?: boolean }) => boolean;
   templateController?: TemplateController;
   lyricsController?: LyricsController;
   artworkController?: ArtworkController;

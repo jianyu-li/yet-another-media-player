@@ -733,6 +733,9 @@ export class YetAnotherMediaPlayerEditor extends LitElement {
         delete newYaml.adaptive_text;
         delete newYaml.adaptive_text_targets;
       }
+      if ("dual_pane" in templateBase) {
+        delete newYaml.dual_pane_card_type;
+      }
       if (newYaml.card_type === "default" || newYaml.card_type === "standard") {
         delete newYaml.card_type;
       }

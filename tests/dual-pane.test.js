@@ -1473,6 +1473,177 @@ describe("True Dual Pane Mode", () => {
     });
 
     describe("render() container wrapping", () => {
+      it("forwards hass to secondary element when primary shouldUpdate skips isolated secondary entity updates", () => {
+        card.setConfig({
+          entities: ["media_player.living_room"],
+          dual_pane: {
+            card_type: "default",
+            entities: ["media_player.patio"],
+          },
+        });
+        const oldHass = createMockHass({
+          "media_player.living_room": { state: "playing", attributes: { friendly_name: "LR" } },
+          "media_player.patio": { state: "idle", attributes: { friendly_name: "Patio" } },
+        });
+        const newHass = {
+          ...oldHass,
+          states: {
+            ...oldHass.states,
+            "media_player.patio": { state: "playing", attributes: { friendly_name: "Patio" } },
+          },
+        };
+        /** @type {any} */
+        const mockSecondary = { hass: oldHass };
+        card.hass = newHass;
+        Object.defineProperty(card, "renderRoot", {
+          value: {
+            querySelector: (/** @type {string} */ sel) =>
+              sel === ".yamp-dual-pane-secondary > yet-another-media-player" ? mockSecondary : null,
+            querySelectorAll: () => [],
+          },
+          configurable: true,
+        });
+
+        const shouldRender = card.shouldUpdate(new Map([["hass", oldHass]]));
+        assert.equal(shouldRender, false);
+        assert.equal(mockSecondary.hass, newHass);
+      });
+
+      it("ingests templated dualPaneConfig once across willUpdate + updated and refreshes search Next Up on selection change", () => {
+        /** @type {any} */
+        const secondary = new YetAnotherMediaPlayerCard();
+        secondary.isDualPaneSecondary = true;
+        secondary.hass = createMockHass();
+
+        const origSetConfig = secondary.setConfig.bind(secondary);
+        const setConfigSpy = mock.fn((/** @type {any} */ cfg) => origSetConfig(cfg));
+        secondary.setConfig = setConfigSpy;
+
+        const secondaryConfig = buildSecondaryPaneConfig({
+          entities: ["media_player.living_room", "media_player.kitchen"],
+          dual_pane: {
+            card_type: "search",
+            template: "large_modern",
+          },
+        });
+        secondary.dualPaneConfig = secondaryConfig;
+        secondary.dualPaneSelectedIndex = 0;
+
+        const initialProps = new Map(
+          /** @type {Array<[string, any]>} */ ([
+            ["dualPaneConfig", null],
+            ["dualPaneSelectedIndex", undefined],
+          ])
+        );
+        secondary.willUpdate(initialProps);
+        secondary.updated(initialProps);
+
+        // Template preset defaults were merged into this.config, yet updated() must NOT call setConfig again
+        assert.equal(setConfigSpy.mock.callCount(), 1);
+        assert.equal(secondary.config.control_layout, "modern");
+
+        // Activate Next Up sub-filter inside the search card, then change host selection
+        secondary._showEntityOptions = true;
+        secondary._showSearchInSheet = true;
+        secondary._upcomingFilterActive = true;
+        secondary._refreshQueue = mock.fn();
+        secondary.dualPaneSelectedIndex = 1;
+
+        const selChanged = new Map([["dualPaneSelectedIndex", 0]]);
+        secondary.willUpdate(selChanged);
+        // Immediate selection update prior to render
+        assert.equal(secondary._selectedIndex, 1);
+        secondary.updated(selChanged);
+        assert.equal(secondary._refreshQueue.mock.callCount(), 1);
+        assert.deepEqual(secondary._refreshQueue.mock.calls[0].arguments, [{ delayMs: 50 }]);
+      });
+
+      it("notifies companion search pane queue refresh when Next Up filter is active", () => {
+        card.setConfig({
+          entities: ["media_player.living_room"],
+          dual_pane: "search",
+        });
+        /** @type {any} */
+        const mockSecondarySearch = {
+          _upcomingFilterActive: true,
+          _queueController: {
+            refreshQueue: mock.fn(),
+          },
+        };
+        card._getSecondaryPaneElement = () => mockSecondarySearch;
+
+        card._notifyCompanionQueueChanged(200);
+        assert.equal(mockSecondarySearch._queueController.refreshQueue.mock.callCount(), 1);
+        assert.deepEqual(
+          mockSecondarySearch._queueController.refreshQueue.mock.calls[0].arguments,
+          [{ delayMs: 200 }]
+        );
+
+        mockSecondarySearch._upcomingFilterActive = false;
+        card._notifyCompanionQueueChanged(200);
+        assert.equal(mockSecondarySearch._queueController.refreshQueue.mock.callCount(), 1);
+      });
+
+      it("caches _getSecondaryPaneConfig per config object reference and invalidates on setConfig", () => {
+        card.setConfig({
+          entities: ["media_player.living_room"],
+          dual_pane: "search",
+        });
+        const first = card._getSecondaryPaneConfig();
+        const second = card._getSecondaryPaneConfig();
+        assert.ok(first);
+        assert.equal(first, second);
+
+        card.setConfig({
+          entities: ["media_player.living_room"],
+          dual_pane: "up_next",
+        });
+        const third = card._getSecondaryPaneConfig();
+        assert.notEqual(third, first);
+        assert.equal(third.card_type, "up_next");
+      });
+
+      it("cancels overlay timers and increments announce token when resetting dedicated overlay sheets", () => {
+        /** @type {any} */
+        const pane = new YetAnotherMediaPlayerCard();
+        pane.isDualPaneSecondary = true;
+        pane.hass = createMockHass();
+        pane.setConfig(
+          buildSecondaryPaneConfig({
+            entities: ["media_player.living_room"],
+            dual_pane: "search",
+          })
+        );
+
+        let clearedTransfer = false;
+        let clearedAnnounce = false;
+        pane._transferQueueAutoCloseTimer = setTimeout(() => {
+          clearedTransfer = false;
+        }, 5000);
+        pane._announceStatusTimeout = setTimeout(() => {
+          clearedAnnounce = false;
+        }, 5000);
+        pane._announceRequestToken = 3;
+        pane._showTransferQueue = true;
+        pane._showAnnounceSheet = true;
+
+        pane._closeEntityOptions();
+        assert.equal(pane._transferQueueAutoCloseTimer, null);
+        assert.equal(pane._announceStatusTimeout, null);
+        assert.equal(pane._announceRequestToken, 4);
+        assert.equal(pane._showTransferQueue, false);
+        assert.equal(pane._showAnnounceSheet, false);
+        assert.equal(clearedTransfer, false);
+        assert.equal(clearedAnnounce, false);
+
+        pane._transferQueueAutoCloseTimer = setTimeout(() => {}, 5000);
+        pane._announceStatusTimeout = setTimeout(() => {}, 5000);
+        pane._dismissWithAnimation();
+        assert.equal(pane._transferQueueAutoCloseTimer, null);
+        assert.equal(pane._announceStatusTimeout, null);
+        assert.equal(pane._announceRequestToken, 5);
+      });
+
       it("renders single-pane ha-card directly without dual-pane container when dual pane is disabled", () => {
         card.config = {
           entities: ["media_player.living_room"],

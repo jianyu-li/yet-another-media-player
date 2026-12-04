@@ -880,24 +880,43 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       }
     }
 
+    // Even when the primary pane has no relevant changes, forward fresh `hass` to the
+    // secondary pane so isolated or secondary-only entities still receive state updates.
+    if (this._isDualPaneEnabled && changedProps.has("hass") && this.hass) {
+      const secondary = /** @type {any} */ (
+        this.renderRoot?.querySelector?.(".yamp-dual-pane-secondary > yet-another-media-player")
+      );
+      if (secondary && secondary.hass !== this.hass) {
+        secondary.hass = this.hass;
+      }
+    }
+
     // No relevant entities or settings changed - skip re-render!
     return false;
   }
 
-  willUpdate(changedProps) {
-    super.willUpdate?.(changedProps);
-    if (this._isDualPaneSecondary && this.dualPaneConfig && (!this.config || changedProps.has("dualPaneConfig"))) {
+  _syncDualPaneSecondaryProps(changedProps) {
+    if (!this._isDualPaneSecondary) return;
+    if (
+      this.dualPaneConfig &&
+      (!this.config || changedProps.has("dualPaneConfig")) &&
+      this._lastAppliedDualPaneConfig !== this.dualPaneConfig
+    ) {
       const newConfig = this.dualPaneConfig;
-      if (!this.config || JSON.stringify(newConfig) !== JSON.stringify(this.config)) {
+      const newKey = JSON.stringify(newConfig);
+      this._lastAppliedDualPaneConfig = newConfig;
+      if (!this.config || newKey !== this._lastAppliedDualPaneConfigKey) {
+        this._lastAppliedDualPaneConfigKey = newKey;
         this.setConfig(newConfig);
       }
     }
-    if (
-      this._isDualPaneSecondary &&
-      this.config &&
-      !this.config._dualPaneIsolatedEntities &&
-      !this._dualPaneInitialSynced
-    ) {
+    if (!this.config || this.config._dualPaneIsolatedEntities) {
+      return;
+    }
+    const arraysEqual = (a, b) =>
+      Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
+
+    if (!this._dualPaneInitialSynced) {
       this._dualPaneInitialSynced = true;
       this._sessionEntities = Array.isArray(this.dualPaneSessionEntities)
         ? [...this.dualPaneSessionEntities]
@@ -912,7 +931,50 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           Math.min(this.dualPaneSelectedIndex, Math.max(0, this.entityIds.length - 1))
         );
       }
+      return;
     }
+
+    let listChanged = false;
+    if (changedProps.has("dualPaneSessionEntities")) {
+      const nextSession = Array.isArray(this.dualPaneSessionEntities)
+        ? [...this.dualPaneSessionEntities]
+        : [];
+      if (!arraysEqual(this._sessionEntities, nextSession)) {
+        this._sessionEntities = nextSession;
+        listChanged = true;
+      }
+    }
+    if (changedProps.has("dualPaneAutoEntities")) {
+      const nextAuto = Array.isArray(this.dualPaneAutoEntities)
+        ? [...this.dualPaneAutoEntities]
+        : [];
+      if (!arraysEqual(this._autoEntities, nextAuto)) {
+        this._autoEntities = nextAuto;
+        listChanged = true;
+      }
+    }
+    if (changedProps.has("dualPanePinnedIndex")) {
+      this._pinnedIndex = this.dualPanePinnedIndex ?? null;
+    }
+    if (
+      changedProps.has("dualPaneSelectedIndex") ||
+      listChanged ||
+      changedProps.has("dualPaneConfig")
+    ) {
+      const clamped = Math.max(
+        0,
+        Math.min(this.dualPaneSelectedIndex ?? 0, Math.max(0, (this.entityIds?.length || 1) - 1))
+      );
+      if (clamped !== this._selectedIndex) {
+        this._selectedIndex = clamped;
+        this._dualPanePendingSelectionSync = true;
+      }
+    }
+  }
+
+  willUpdate(changedProps) {
+    super.willUpdate?.(changedProps);
+    this._syncDualPaneSecondaryProps(changedProps);
     if (!this._isDualPaneSecondary && this._sessionEntities?.length) {
       this._pruneMissingSessionEntities();
     }
@@ -1155,16 +1217,14 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   _getSecondaryPaneConfig() {
     if (!this._isDualPaneEnabled) return null;
-    const resolved = this._dualPaneResolved;
-    const rawSecondary = buildSecondaryPaneConfig(this.config || {}, resolved);
-    if (!rawSecondary) return null;
-    const key = JSON.stringify(rawSecondary);
-    if (this._dualPaneSecondaryConfigCache && this._dualPaneSecondaryConfigKey === key) {
+    if (this._dualPaneSecondaryConfigFor === this.config) {
       return this._dualPaneSecondaryConfigCache;
     }
-    this._dualPaneSecondaryConfigKey = key;
-    this._dualPaneSecondaryConfigCache = rawSecondary;
-    return rawSecondary;
+    const resolved = this._dualPaneResolved;
+    const rawSecondary = buildSecondaryPaneConfig(this.config || {}, resolved);
+    this._dualPaneSecondaryConfigFor = this.config;
+    this._dualPaneSecondaryConfigCache = rawSecondary || null;
+    return this._dualPaneSecondaryConfigCache;
   }
 
   _getPrimaryCardElement() {
@@ -1186,15 +1246,25 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   _notifyCompanionQueueChanged(delayMs = 350) {
-    if (!this._isDualPaneSecondary && this._dualPaneCompanionCardType === "up_next") {
-      const secondary = this._getSecondaryPaneElement();
-      secondary?._queueController?.refreshQueue?.({ delayMs });
-      return;
+    if (!this._isDualPaneSecondary) {
+      if (this._dualPaneCompanionCardType === "up_next") {
+        const secondary = this._getSecondaryPaneElement();
+        secondary?._queueController?.refreshQueue?.({ delayMs });
+        return;
+      }
+      if (this._dualPaneCompanionCardType === "search") {
+        const secondary = this._getSecondaryPaneElement();
+        if (secondary?._upcomingFilterActive) {
+          secondary._queueController?.refreshQueue?.({ delayMs });
+        }
+        return;
+      }
     }
     if (
       this._isDualPaneSecondary &&
       !this.config?._dualPaneIsolatedEntities &&
-      this.dualPaneHost?._cardType === "up_next"
+      (this.dualPaneHost?._cardType === "up_next" ||
+        (this.dualPaneHost?._cardType === "search" && this.dualPaneHost?._upcomingFilterActive))
     ) {
       this.dualPaneHost._queueController?.refreshQueue?.({ delayMs });
     }
@@ -1650,8 +1720,12 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this.dualPanePinnedIndex = null;
     this.dualPaneSessionEntities = [];
     this.dualPaneAutoEntities = [];
-    this._dualPaneSecondaryConfigKey = "";
+    this._dualPaneSecondaryConfigFor = null;
     this._dualPaneSecondaryConfigCache = null;
+    this._lastAppliedDualPaneConfig = null;
+    this._lastAppliedDualPaneConfigKey = "";
+    this._dualPaneInitialSynced = false;
+    this._dualPanePendingSelectionSync = false;
     this._explicitShowChipRow = null;
     this._explicitHideMenuPlayer = false;
   }
@@ -3303,6 +3377,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       config.dual_pane_card_type = "";
     }
     this.config = config;
+    this._dualPaneSecondaryConfigFor = null;
+    this._dualPaneSecondaryConfigCache = null;
     const configuredSet = new Set(
       (config.entities || [])
         .map((e) => (typeof e === "string" ? e : e?.entity_id || e?.entity))
@@ -5326,81 +5402,48 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._cachedEntityObjs = null;
     }
     if (this._isDualPaneSecondary) {
-      if (changedProps.has("dualPaneConfig") && this.dualPaneConfig) {
-        const newConfig = this.dualPaneConfig;
-        if (!this.config || JSON.stringify(newConfig) !== JSON.stringify(this.config)) {
-          this.setConfig(newConfig);
-        }
-      }
-      if (!this.config?._dualPaneIsolatedEntities) {
-        let listChanged = false;
-        if (changedProps.has("dualPaneSessionEntities")) {
-          this._sessionEntities = Array.isArray(this.dualPaneSessionEntities)
-            ? [...this.dualPaneSessionEntities]
-            : [];
-          listChanged = true;
-        }
-        if (changedProps.has("dualPaneAutoEntities")) {
-          this._autoEntities = Array.isArray(this.dualPaneAutoEntities)
-            ? [...this.dualPaneAutoEntities]
-            : [];
-          listChanged = true;
-        }
-        if (changedProps.has("dualPanePinnedIndex")) {
-          this._pinnedIndex = this.dualPanePinnedIndex ?? null;
-        }
-        if (
-          changedProps.has("dualPaneSelectedIndex") ||
-          listChanged ||
-          changedProps.has("dualPaneConfig")
-        ) {
-          const clamped = Math.max(
-            0,
-            Math.min(this.dualPaneSelectedIndex ?? 0, Math.max(0, (this.entityIds?.length || 1) - 1))
-          );
-          if (clamped !== this._selectedIndex) {
-            this._selectedIndex = clamped;
-            this._lastActiveEntityId = null;
-            this._lastMediaTitle = null;
-            this._searchResultsByType = {};
-            this._lastLyricsTrackId = null;
-            this._lastLyricsEntityId = null;
-            const currentContext = JSON.stringify(this._getTemplateContext());
-            this._syncTemplateSubscriptions?.("action_in_menu", currentContext, this.config?.actions);
-            this._syncTemplateSubscriptions?.("always_collapsed", currentContext, this.config?.always_collapsed);
-            this._syncTemplateSubscriptions?.("card_layout", currentContext, this.config?.card_layout);
-            this._syncTemplateSubscriptions?.("control_layout", currentContext, this.config?.control_layout);
-            this._syncTemplateSubscriptions?.("card_height", currentContext, this.config?.card_height);
-            const bgFadeConfig = this.config?.background_fade ?? this.config?.lyrics_background_fade;
-            this._syncTemplateSubscriptions?.("background_fade", currentContext, bgFadeConfig);
-            this._syncTemplateSubscriptions?.("lock_screen_controls", currentContext, this.config?.lock_screen_controls);
-            this._syncTemplateSubscriptions?.("full_screen", currentContext, this.config?.full_screen);
-            this._syncTemplateSubscriptions?.("show_chip_row", currentContext, this.config?.show_chip_row);
-            this._syncEntityTemplateSubscriptions?.("ma", currentContext);
-            this._syncEntityTemplateSubscriptions?.("vol", currentContext);
-            this._syncEntityTemplateSubscriptions?.("remote", currentContext);
-            this._syncEntityTemplateSubscriptions?.("hidden_controls", currentContext);
-            this._syncEntityTemplateSubscriptions?.("disable_auto_select", currentContext);
+      this._syncDualPaneSecondaryProps(changedProps);
+      if (this._dualPanePendingSelectionSync) {
+        this._dualPanePendingSelectionSync = false;
+        this._lastActiveEntityId = null;
+        this._lastMediaTitle = null;
+        this._searchResultsByType = {};
+        this._lastLyricsTrackId = null;
+        this._lastLyricsEntityId = null;
+        const currentContext = JSON.stringify(this._getTemplateContext());
+        this._syncTemplateSubscriptions?.("action_in_menu", currentContext, this.config?.actions);
+        this._syncTemplateSubscriptions?.("always_collapsed", currentContext, this.config?.always_collapsed);
+        this._syncTemplateSubscriptions?.("card_layout", currentContext, this.config?.card_layout);
+        this._syncTemplateSubscriptions?.("control_layout", currentContext, this.config?.control_layout);
+        this._syncTemplateSubscriptions?.("card_height", currentContext, this.config?.card_height);
+        const bgFadeConfig = this.config?.background_fade ?? this.config?.lyrics_background_fade;
+        this._syncTemplateSubscriptions?.("background_fade", currentContext, bgFadeConfig);
+        this._syncTemplateSubscriptions?.("lock_screen_controls", currentContext, this.config?.lock_screen_controls);
+        this._syncTemplateSubscriptions?.("full_screen", currentContext, this.config?.full_screen);
+        this._syncTemplateSubscriptions?.("show_chip_row", currentContext, this.config?.show_chip_row);
+        this._syncEntityTemplateSubscriptions?.("ma", currentContext);
+        this._syncEntityTemplateSubscriptions?.("vol", currentContext);
+        this._syncEntityTemplateSubscriptions?.("remote", currentContext);
+        this._syncEntityTemplateSubscriptions?.("hidden_controls", currentContext);
+        this._syncEntityTemplateSubscriptions?.("disable_auto_select", currentContext);
 
-            if (
-              this._cardType === "search" &&
-              this._showEntityOptions &&
-              this._showSearchInSheet &&
-              !this._upcomingFilterActive
-            ) {
-              if (!this._searchQuery && (!this._searchHierarchy || this._searchHierarchy.length === 0)) {
-                this._doSearch?.("");
-              }
-            } else if (
-              this._cardType === "up_next" &&
-              this._showEntityOptions &&
-              this._showSearchInSheet &&
-              this._upcomingFilterActive
-            ) {
-              this._searchResults = [];
-              this._refreshQueue({ delayMs: 50 });
-            }
+        if (
+          this._cardType === "search" &&
+          this._showEntityOptions &&
+          this._showSearchInSheet &&
+          !this._upcomingFilterActive
+        ) {
+          if (!this._searchQuery && (!this._searchHierarchy || this._searchHierarchy.length === 0)) {
+            this._doSearch?.("");
           }
+        } else if (
+          (this._cardType === "up_next" || this._cardType === "search") &&
+          this._showEntityOptions &&
+          this._showSearchInSheet &&
+          this._upcomingFilterActive
+        ) {
+          this._searchResults = [];
+          this._refreshQueue({ delayMs: 50 });
         }
       }
     }
@@ -9700,64 +9743,62 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   // Helper method for immediate dismissals with animation
-  _dismissWithAnimation() {
-    // In dedicated search mode, don't dismiss the search — just close other menus
+  _resetDedicatedOverlaySheet({ resetQuickMenu = false } = {}) {
+    if (
+      this._cardType !== "search" &&
+      this._cardType !== "up_next" &&
+      this._cardType !== "group_players" &&
+      this._cardType !== "remote_control"
+    ) {
+      return false;
+    }
+    if (this._transferQueueAutoCloseTimer) {
+      clearTimeout(this._transferQueueAutoCloseTimer);
+      this._transferQueueAutoCloseTimer = null;
+    }
+    if (this._announceStatusTimeout) {
+      clearTimeout(this._announceStatusTimeout);
+      this._announceStatusTimeout = null;
+    }
+    this._announceRequestToken = (this._announceRequestToken || 0) + 1;
+
+    this._showSourceList = false;
+    this._showSoundModeList = false;
+    this._showAnnounceSheet = false;
+    this._showResolvedEntities = false;
+    this._showTransferQueue = false;
+    this._activeSearchRowMenuId = null;
+    this._searchActiveOptionsItem = null;
+    this._transferQueuePendingTarget = null;
+    this._transferQueueStatus = null;
+    this._showEntityOptions = true;
+
     if (this._cardType === "search" || this._cardType === "up_next") {
       this._showGrouping = false;
-      this._showSourceList = false;
-      this._showSoundModeList = false;
-      this._showAnnounceSheet = false;
-      this._showResolvedEntities = false;
-      this._showTransferQueue = false;
       this._showRemoteControl = false;
-      this._activeSearchRowMenuId = null;
-      this._searchActiveOptionsItem = null;
-      this._transferQueuePendingTarget = null;
-      this._transferQueueStatus = null;
-      // Keep search open — re-show it
-      this._showEntityOptions = true;
       this._showSearchInSheet = true;
       if (this._cardType === "up_next" && !this._searchHierarchy?.length) {
         this._upcomingFilterActive = true;
       }
-      this._quickMenuInvoke = false;
-      this.requestUpdate();
-      return;
-    }
-    if (this._cardType === "group_players") {
-      this._showSourceList = false;
-      this._showSoundModeList = false;
-      this._showAnnounceSheet = false;
+    } else if (this._cardType === "group_players") {
       this._showSearchInSheet = false;
-      this._showResolvedEntities = false;
-      this._showTransferQueue = false;
       this._showRemoteControl = false;
-      this._activeSearchRowMenuId = null;
-      this._searchActiveOptionsItem = null;
-      this._transferQueuePendingTarget = null;
-      this._transferQueueStatus = null;
-      this._showEntityOptions = true;
       this._showGrouping = true;
-      this._quickMenuInvoke = false;
-      this.requestUpdate();
-      return;
-    }
-    if (this._cardType === "remote_control") {
+    } else if (this._cardType === "remote_control") {
       this._showGrouping = false;
-      this._showSourceList = false;
-      this._showSoundModeList = false;
-      this._showAnnounceSheet = false;
       this._showSearchInSheet = false;
-      this._showResolvedEntities = false;
-      this._showTransferQueue = false;
-      this._activeSearchRowMenuId = null;
-      this._searchActiveOptionsItem = null;
-      this._transferQueuePendingTarget = null;
-      this._transferQueueStatus = null;
-      this._showEntityOptions = true;
       this._showRemoteControl = true;
+    }
+
+    if (resetQuickMenu) {
       this._quickMenuInvoke = false;
-      this.requestUpdate();
+    }
+    this.requestUpdate();
+    return true;
+  }
+
+  _dismissWithAnimation() {
+    if (this._resetDedicatedOverlaySheet({ resetQuickMenu: true })) {
       return;
     }
     this._applyClosingAnimations();
@@ -9798,60 +9839,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       }
       return;
     }
-    // In dedicated search mode, don't close the entity options / search
-    if (this._cardType === "search" || this._cardType === "up_next") {
-      // Just close any sub-menus that might be open
-      this._showGrouping = false;
-      this._showSourceList = false;
-      this._showSoundModeList = false;
-      this._showAnnounceSheet = false;
-      this._showTransferQueue = false;
-      this._showRemoteControl = false;
-      this._activeSearchRowMenuId = null;
-      this._searchActiveOptionsItem = null;
-      this._transferQueuePendingTarget = null;
-      this._transferQueueStatus = null;
-      this._showResolvedEntities = false;
-      this._showEntityOptions = true;
-      this._showSearchInSheet = true;
-      if (this._cardType === "up_next" && !this._searchHierarchy?.length) {
-        this._upcomingFilterActive = true;
-      }
-      this.requestUpdate();
-      return;
-    }
-    if (this._cardType === "group_players") {
-      this._showSourceList = false;
-      this._showSoundModeList = false;
-      this._showAnnounceSheet = false;
-      this._showSearchInSheet = false;
-      this._showTransferQueue = false;
-      this._showRemoteControl = false;
-      this._activeSearchRowMenuId = null;
-      this._searchActiveOptionsItem = null;
-      this._transferQueuePendingTarget = null;
-      this._transferQueueStatus = null;
-      this._showResolvedEntities = false;
-      this._showEntityOptions = true;
-      this._showGrouping = true;
-      this.requestUpdate();
-      return;
-    }
-    if (this._cardType === "remote_control") {
-      this._showGrouping = false;
-      this._showSourceList = false;
-      this._showSoundModeList = false;
-      this._showAnnounceSheet = false;
-      this._showSearchInSheet = false;
-      this._showTransferQueue = false;
-      this._activeSearchRowMenuId = null;
-      this._searchActiveOptionsItem = null;
-      this._transferQueuePendingTarget = null;
-      this._transferQueueStatus = null;
-      this._showResolvedEntities = false;
-      this._showEntityOptions = true;
-      this._showRemoteControl = true;
-      this.requestUpdate();
+    if (this._resetDedicatedOverlaySheet()) {
       return;
     }
     // Apply closing animations

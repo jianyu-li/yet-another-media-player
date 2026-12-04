@@ -748,7 +748,7 @@ export function resolveDualPaneConfig(config = {}) {
       "card_id",
       "id",
     ]);
-    const overrides = {};
+    const overrides = /** @type {Record<string, any>} */ ({});
     for (const [key, val] of Object.entries(dp)) {
       if (!omitKeys.has(key) && val !== undefined) {
         overrides[key] = val;
