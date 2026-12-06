@@ -13,6 +13,24 @@ import { yampGrid } from "../yamp-grid-layout.js";
 export function renderSearchSubFilters(showSearchHeaders) {
   if (!showSearchHeaders || !this._usingMusicAssistant || this._searchLoading) return nothing;
 
+  if (this._cardType === "up_next" && this._isDualPaneSecondary && !this._searchHierarchy?.length) {
+    return html`
+      <div class="dual-pane-sheet-header">
+        <span class="dual-pane-sheet-title">
+          <ha-icon icon="mdi:playlist-music"></ha-icon>
+          <span>${localize("search.next_up")}</span>
+        </span>
+        ${
+          this._shouldShowSearchResultsCount()
+            ? html`
+                <span class="search-results-count">${this._getSearchResultsCountLabel()}</span>
+              `
+            : nothing
+        }
+      </div>
+    `;
+  }
+
   return html`
     <div
       class="search-sub-filters"
@@ -107,9 +125,12 @@ export function renderSearchSubFilters(showSearchHeaders) {
                 ${
                   this._isMusicAssistantEntity()
                     ? html`
-                        <button
-                          class="button${this._upcomingFilterActive ? " active" : ""}"
-                          style="
+                        ${
+                          this._dualPaneCompanionCardType !== "up_next"
+                            ? html`
+                                <button
+                                  class="button${this._upcomingFilterActive ? " active" : ""}"
+                                  style="
                 border: none;
                 font-size: 1.2em;
                 cursor: ${this._searchAttempted ? "pointer" : "default"};
@@ -121,34 +142,37 @@ export function renderSearchSubFilters(showSearchHeaders) {
                 align-items: center;
                 opacity: ${this._searchAttempted ? "1" : "0.5"};
               "
-                          @click=${
-                            this._searchAttempted
-                              ? () => {
-                                  this._toggleUpcomingFilter();
-                                }
-                              : () => {}
-                          }
-                          title="${localize("search.next_up")}"
-                        >
-                          <ha-icon
-                            .icon=${
-                              this._upcomingFilterActive
-                                ? "mdi:playlist-music"
-                                : "mdi:playlist-music-outline"
-                            }
-                          ></ha-icon>
-                          ${
-                            this._upcomingFilterActive
-                              ? html`
-                                  <span
-                                    style="margin-left:6px;font-size:0.82em;font-weight:600;white-space:nowrap;"
-                                  >
-                                    ${localize("search.next_up")}
-                                  </span>
-                                `
-                              : nothing
-                          }
-                        </button>
+                                  @click=${
+                                    this._searchAttempted
+                                      ? () => {
+                                          this._toggleUpcomingFilter();
+                                        }
+                                      : () => {}
+                                  }
+                                  title="${localize("search.next_up")}"
+                                >
+                                  <ha-icon
+                                    .icon=${
+                                      this._upcomingFilterActive
+                                        ? "mdi:playlist-music"
+                                        : "mdi:playlist-music-outline"
+                                    }
+                                  ></ha-icon>
+                                  ${
+                                    this._upcomingFilterActive
+                                      ? html`
+                                          <span
+                                            style="margin-left:6px;font-size:0.82em;font-weight:600;white-space:nowrap;"
+                                          >
+                                            ${localize("search.next_up")}
+                                          </span>
+                                        `
+                                      : nothing
+                                  }
+                                </button>
+                              `
+                            : nothing
+                        }
                         ${
                           this._hasMassQueueIntegration
                             ? html`

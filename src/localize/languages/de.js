@@ -101,6 +101,11 @@ export default {
         description:
           "Ein breites zweispaltiges Querformat-Layout mit moderner Steuerung, Zeitstempeln und adaptiven Details für Tablets.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Ein Dual-Pane-Layout, das einen modernen Player mit einer nebeneinanderliegenden Music-Assistant-Suchkarte, skaliertem Artwork und zentrierten Details kombiniert.",
+      },
     },
     placeholders: {
       search: "Musik suchen...",
@@ -286,6 +291,12 @@ export default {
         "Wählen Sie den Kartenmodus. 'Standard' ist der normale Mediaplayer. 'Dedizierte Suche' macht die Karte zu einer permanenten Suchoberfläche.",
       card_layout:
         "Wählen Sie zwischen dem gestapelten Standardlayout und einem zweispaltigen Querformat-Layout für breite Bildschirme und Tablets.",
+      dual_pane:
+        "Zeigen Sie ein zweites, gleich großes Panel rechts neben der Karte mit einem beliebigen Kartentyp an",
+      dual_pane_same_type:
+        "Beide Bereiche verwenden derzeit denselben Kartentyp. Wählen Sie einen anderen sekundären Kartentyp oder konfigurieren Sie getrennte Entitäten in YAML.",
+      dual_pane_main_width:
+        "Prozentsatz der Kartenbreite für das Hauptpanel im Dual-Pane-Modus (20 %–80 %, Standard: 50 %). Das Seitenpanel nutzt die verbleibende Breite.",
       always_show_lyrics: "Liedtextansicht bei Seitenaktualisierung automatisch öffnen.",
       lyrics_source:
         "Music Assistant benötigt die mass_queue-Integration, um Liedtexte von seiner internen Metadaten-Engine abzurufen.",
@@ -440,6 +451,8 @@ export default {
       search_card_columns: "Spaltenanzahl",
       card_type: "Kartentyp",
       card_layout: "Karten-Layout",
+      dual_pane: "Dual-Pane",
+      dual_pane_main_width: "Breite des Hauptpanels (%)",
       appearance: "Erscheinungsbild",
       no_artwork_option: "Kein Artwork",
       details_alignment: "Detail-Ausrichtung",
@@ -508,6 +521,9 @@ export default {
       up_next: "Als Nächstes",
       remote_control: "Fernbedienung",
       tiny: "Tiny",
+    },
+    dual_pane_options: {
+      none: "Keines (Einzelpanel)",
     },
     always_collapsed_options: {
       standard: "Standard",

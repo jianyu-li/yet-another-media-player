@@ -278,6 +278,14 @@ export interface YampEntityConfig {
 
 export type YampEntityEntry = string | YampEntityConfig;
 
+export interface DualPaneConfig {
+  enabled?: boolean;
+  card_type?: string;
+  type?: string;
+  main_width?: number;
+  [key: string]: any;
+}
+
 export interface YampCardConfig {
   card_id?: string;
   type: "custom:yet-another-media-player";
@@ -286,6 +294,9 @@ export interface YampCardConfig {
   template?: string;
   entities: YampEntityEntry[];
   card_height?: string;
+  dual_pane?: boolean | string | DualPaneConfig;
+  dual_pane_card_type?: string;
+  dual_pane_main_width?: number;
   appearance?:
     "automatic" | "glassmorphism" | "minimal" | "flat" | "transparent" | "custom" | string;
   card_type?:
@@ -431,6 +442,23 @@ export interface LyricsLine {
 export function normalizeCollapsedMode(value?: any): "standard" | "mini" | "tiny";
 export function normalizeMenuStyle(value?: any): "hybrid" | "grid" | "grouped" | "list";
 export function normalizeMenuQuickBar(value?: any): string[];
+export function normalizeCardType(type?: any): string;
+export function isOverlayCardType(cardType?: any): boolean;
+export function isPlayerCardType(cardType?: any): boolean;
+export function getDualPaneHiddenMenuOptions(companionCardType?: any): string[];
+export function resolveDualPaneConfig(config?: any): {
+  enabled: boolean;
+  cardType: string | null;
+  overrides: Record<string, any>;
+};
+export function buildSecondaryPaneConfig(
+  primaryConfig?: any,
+  resolvedDualPane?: {
+    enabled: boolean;
+    cardType: string | null;
+    overrides: Record<string, any>;
+  }
+): Record<string, any> | null;
 export function getEntityName(
   hass?: HomeAssistant | null,
   stateOrEntityId?: HassEntity | string | null
@@ -448,6 +476,11 @@ export function getCachedSecureThumbnail(url?: string | null): string | null;
 export function clearSecureThumbnailCache(url?: string): void;
 export function resolveSecureThumbnailUrl(hass?: any, url?: string | null): Promise<string | null>;
 export function applyHostnameToUrl(url?: string | null, hostname?: string): string | null;
+export function buildFontColorCssVars(cardFontColor?: string | null): string | null;
+export function getFixedContainingBlockOffset(root?: ShadowRoot | Element | null): {
+  x: number;
+  y: number;
+};
 export function getLrclibBaseUrl(configUrl?: string | null): string;
 export function resolveTemplateAtActionTime(
   hass?: any,
@@ -1135,6 +1168,37 @@ export interface YetAnotherMediaPlayerCard {
     sourceLetters: string[],
     availableSourceFirstLetters: Set<string>
   ) => any;
+  isDualPaneSecondary?: boolean;
+  dualPaneHost?: YetAnotherMediaPlayerCard | null;
+  dualPaneConfig?: Record<string, any> | null;
+  dualPaneSelectedIndex?: number;
+  dualPanePinnedIndex?: number | null;
+  dualPaneSessionEntities?: string[];
+  dualPaneAutoEntities?: string[];
+  _isDualPaneSecondary?: boolean;
+  _isDualPaneEnabled?: boolean;
+  _dualPaneCompanionCardType?: string | null;
+  _shouldSuppressMenuPlayerForDualPane?: boolean;
+  _explicitShowChipRow?: any;
+  _explicitHideMenuPlayer?: boolean;
+  _getEffectiveShowChipRow?: () => string;
+  _dualPaneResolved?: {
+    enabled: boolean;
+    cardType: string | null;
+    overrides: Record<string, any>;
+  };
+  _getSecondaryPaneConfig?: () => Record<string, any> | null;
+  _getPrimaryCardElement?: () => HTMLElement | null;
+  _getSecondaryPaneElement?: () => YetAnotherMediaPlayerCard | null;
+  _notifyCompanionQueueChanged?: (delayMs?: number) => void;
+  _wrapWithDualPane?: (content: any) => any;
+  _dualPaneInitialSynced?: boolean;
+  _dualPanePendingSelectionSync?: boolean;
+  _lastAppliedDualPaneConfig?: Record<string, any> | null;
+  _lastAppliedDualPaneConfigKey?: string;
+  _dualPaneSecondaryConfigFor?: Record<string, any> | null;
+  _syncDualPaneSecondaryProps?: (changedProps: Map<string | number | symbol, unknown>) => void;
+  _resetDedicatedOverlaySheet?: (options?: { resetQuickMenu?: boolean }) => boolean;
   templateController?: TemplateController;
   lyricsController?: LyricsController;
   artworkController?: ArtworkController;

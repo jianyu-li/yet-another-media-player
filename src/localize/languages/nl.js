@@ -101,6 +101,11 @@ export default {
         description:
           "Een brede liggende indeling met twee kolommen, moderne bediening, tijdstempels en adaptieve details voor tablets.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Een dual-pane-indeling die een moderne speler combineert met een Music Assistant-zoekkaart naast elkaar, geschaalde hoesafbeelding en gecentreerde details.",
+      },
     },
     placeholders: {
       search: "Zoek muziek...",
@@ -294,6 +299,12 @@ export default {
         "Kies de kaartmodus. 'Standaard' is de standaard mediaspeler. 'Speciale zoekopdracht' maakt van de kaart een permanente zoekinterface.",
       card_layout:
         "Kies tussen de gestapelde standaardindeling en een liggende indeling met twee kolommen voor brede schermen en tablets.",
+      dual_pane:
+        "Toon een tweede paneel van dezelfde grootte rechts van de kaart met behulp van elk kaarttype",
+      dual_pane_same_type:
+        "Beide panelen gebruiken momenteel hetzelfde kaarttype. Kies een ander secundair kaarttype of configureer afzonderlijke entiteiten in YAML.",
+      dual_pane_main_width:
+        "Percentage van de kaartbreedte voor het hoofdpaneel in dubbel-paneelmodus (20%–80%, standaard: 50%). Het zijpaneel gebruikt de resterende breedte.",
       always_show_lyrics:
         "Open automatisch de songtekstweergave wanneer de pagina wordt vernieuwd.",
       lyrics_source:
@@ -450,6 +461,8 @@ export default {
       search_card_columns: "Aantal kolommen",
       card_type: "Kaarttype",
       card_layout: "Kaartindeling",
+      dual_pane: "Dubbel paneel",
+      dual_pane_main_width: "Breedte hoofdpaneel (%)",
       appearance: "Uiterlijk",
       no_artwork_option: "Geen afbeelding",
       details_alignment: "Details uitlijning",
@@ -518,6 +531,9 @@ export default {
       up_next: "Hierna",
       remote_control: "Afstandsbediening",
       tiny: "Tiny",
+    },
+    dual_pane_options: {
+      none: "Geen (enkel paneel)",
     },
     always_collapsed_options: {
       standard: "Standaard",

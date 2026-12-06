@@ -417,6 +417,27 @@ describe("YetAnotherMediaPlayerEditor - Template Preset Population & Overrides",
     assert.equal(editor._yamlConfig.artwork_object_fit, "cover");
     assert.equal(editor._config.artwork_object_fit, "cover");
   });
+
+  it("removes stale dual_pane_card_type and dual_pane_main_width when switching to a template that defines dual_pane", () => {
+    editor.setConfig({
+      entities: ["media_player.living_room"],
+      template: "custom",
+      dual_pane: true,
+      dual_pane_card_type: "group_players",
+      dual_pane_main_width: 75,
+    });
+
+    assert.equal(editor._yamlConfig.dual_pane_card_type, "group_players");
+    assert.equal(editor._yamlConfig.dual_pane_main_width, 75);
+
+    editor._changeTemplate("i_challenge_you_to");
+
+    assert.equal(editor._yamlConfig.template, "i_challenge_you_to");
+    assert.equal("dual_pane_card_type" in editor._yamlConfig, false);
+    assert.equal("dual_pane_main_width" in editor._yamlConfig, false);
+    assert.equal("dual_pane" in editor._yamlConfig, false);
+    assert.equal(editor._config.dual_pane, "search");
+  });
 });
 
 describe("YetAnotherMediaPlayerEditor - Template Indicators and Reset", () => {
@@ -485,6 +506,18 @@ describe("YetAnotherMediaPlayerEditor - Template Indicators and Reset", () => {
           editor._getEffectiveTemplate(),
           "tiny",
           `Expected alias ${alias} to normalize to tiny`
+        );
+      }
+
+      for (const alias of ["I Challenge You To...", "i_challenge_you", "dual_pane"]) {
+        editor.setConfig({
+          entities: ["media_player.living_room"],
+          template: alias,
+        });
+        assert.equal(
+          editor._getEffectiveTemplate(),
+          "i_challenge_you_to",
+          `Expected alias ${alias} to normalize to i_challenge_you_to`
         );
       }
     });

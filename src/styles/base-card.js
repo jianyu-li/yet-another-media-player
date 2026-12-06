@@ -878,6 +878,8 @@ export const baseCardStyles = css`
   .yamp-card-inner[data-has-font-color="true"] .more-info-btn ha-icon,
   .yamp-card-inner[data-has-font-color="true"] .volume-icon-btn,
   .yamp-card-inner[data-has-font-color="true"] .volume-icon-btn ha-icon,
+  .yamp-card-inner[data-has-font-color="true"] .custom-bottom-action ha-icon,
+  .yamp-card-inner[data-has-font-color="true"] .vol-stepper .button ha-icon,
   .yamp-card-inner[data-has-font-color="true"] .radio-mode-button,
   .yamp-card-inner[data-has-font-color="true"] .volume-slider-icon,
   .yamp-card-inner[data-has-font-color="true"] .timestamps-container,
@@ -1732,6 +1734,197 @@ export const baseCardStyles = css`
     .card-lower-content.landscape .landscape-controls-pane {
       flex: 0 0 auto;
       justify-content: flex-end;
+    }
+  }
+
+  /* Dual Pane mode styles */
+  :host([data-dual-pane="true"]),
+  :host([dual-pane-secondary]) {
+    box-shadow: none;
+  }
+
+  ha-card.yamp-dual-pane-shell {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    border-radius: var(--ha-card-border-radius, var(--border-radius, 16px));
+    box-shadow: var(--ha-card-box-shadow, none);
+    background: var(--card-bg, var(--ha-card-background, var(--card-background-color, #222)));
+    overflow: hidden;
+    overflow: clip;
+    isolation: isolate;
+  }
+
+  :host([dual-pane-secondary]) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    border: none !important;
+    border-radius: 0 !important;
+    clip-path: none !important;
+  }
+
+  :host([dual-pane-secondary]) ha-card.yamp-card,
+  :host([dual-pane-secondary]) .yamp-card-inner,
+  .yamp-dual-pane-primary > ha-card.yamp-card,
+  .yamp-dual-pane-primary > ha-card.yamp-card > .yamp-card-inner {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    clip-path: none !important;
+  }
+
+  :host([dual-pane-secondary]) ha-card.yamp-card {
+    width: 100%;
+    height: 100%;
+  }
+
+  .yamp-dual-pane-container {
+    container: yamp-dual-pane / inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, var(--yamp-dual-pane-primary-fr, 50fr)) minmax(
+        0,
+        var(--yamp-dual-pane-secondary-fr, 50fr)
+      );
+    gap: var(--yamp-dual-pane-gap, 0px);
+    align-items: stretch;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+  }
+
+  .yamp-dual-pane-primary,
+  .yamp-dual-pane-secondary {
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+  }
+
+  .yamp-dual-pane-primary {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .yamp-dual-pane-primary > ha-card.yamp-card {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  .yamp-dual-pane-secondary {
+    border-inline-start: 1px solid
+      var(
+        --yamp-dual-pane-divider,
+        color-mix(in srgb, var(--yamp-overlay-divider, rgba(255, 255, 255, 0.14)) 75%, transparent)
+      );
+  }
+
+  .yamp-dual-pane-secondary > yet-another-media-player {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  /* Ambient secondary backdrop for integrated overlay panes */
+  :host([dual-pane-secondary][data-card-type="search"]) .media-artwork-placeholder,
+  :host([dual-pane-secondary][data-card-type="up_next"]) .media-artwork-placeholder,
+  :host([dual-pane-secondary][data-card-type="group_players"]) .media-artwork-placeholder,
+  :host([dual-pane-secondary][data-card-type="remote_control"]) .media-artwork-placeholder,
+  :host([dual-pane-secondary][data-card-type="search"]) .full-bleed-artwork-fade,
+  :host([dual-pane-secondary][data-card-type="up_next"]) .full-bleed-artwork-fade,
+  :host([dual-pane-secondary][data-card-type="group_players"]) .full-bleed-artwork-fade,
+  :host([dual-pane-secondary][data-card-type="remote_control"]) .full-bleed-artwork-fade,
+  :host([dual-pane-secondary][data-card-type="search"]) .card-lower-fade,
+  :host([dual-pane-secondary][data-card-type="up_next"]) .card-lower-fade,
+  :host([dual-pane-secondary][data-card-type="group_players"]) .card-lower-fade,
+  :host([dual-pane-secondary][data-card-type="remote_control"]) .card-lower-fade {
+    display: none;
+  }
+
+  :host([dual-pane-secondary][data-card-type="search"]) .full-bleed-artwork-bg,
+  :host([dual-pane-secondary][data-card-type="up_next"]) .full-bleed-artwork-bg,
+  :host([dual-pane-secondary][data-card-type="group_players"]) .full-bleed-artwork-bg,
+  :host([dual-pane-secondary][data-card-type="remote_control"]) .full-bleed-artwork-bg,
+  :host([dual-pane-secondary][data-card-type="search"]) .card-lower-content-bg,
+  :host([dual-pane-secondary][data-card-type="up_next"]) .card-lower-content-bg,
+  :host([dual-pane-secondary][data-card-type="group_players"]) .card-lower-content-bg,
+  :host([dual-pane-secondary][data-card-type="remote_control"]) .card-lower-content-bg {
+    transform: scale(1.12);
+    filter: blur(28px) brightness(0.55) saturate(1.25) !important;
+  }
+
+  :host([fullscreen][data-dual-pane="true"]) ha-card.yamp-dual-pane-shell {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    width: 100vw;
+    width: 100dvw;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  :host([fullscreen][data-dual-pane="true"]) .yamp-dual-pane-container {
+    width: 100vw;
+    width: 100dvw;
+    height: 100vh;
+    height: 100dvh;
+    box-sizing: border-box;
+  }
+
+  :host([fullscreen][data-dual-pane="true"]) .yamp-dual-pane-primary > ha-card.yamp-card {
+    position: relative !important;
+    inset: auto !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    background: var(--ha-card-background, var(--card-background-color, #111)) !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  :host([fullscreen][data-dual-pane="true"]) .yamp-dual-pane-primary .yamp-card-inner {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+  }
+
+  @container yamp-dual-pane (max-width: 460px) {
+    .yamp-dual-pane-container {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .yamp-dual-pane-secondary {
+      border-inline-start: none;
+      border-block-start: 1px solid
+        var(
+          --yamp-dual-pane-divider,
+          color-mix(
+            in srgb,
+            var(--yamp-overlay-divider, rgba(255, 255, 255, 0.14)) 75%,
+            transparent
+          )
+        );
+    }
+
+    .yamp-dual-pane-secondary > yet-another-media-player {
+      position: relative;
+      inset: auto;
+      width: 100%;
+      height: auto;
+      min-height: var(--yamp-dual-pane-stacked-min-height, 280px);
+    }
+
+    :host([fullscreen][data-dual-pane="true"]) .yamp-dual-pane-container {
+      overflow-y: auto;
     }
   }
 `;

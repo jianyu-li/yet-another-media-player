@@ -104,6 +104,11 @@ export default {
         description:
           "Un amplio diseño horizontal de dos columnas con controles modernos, marcas de tiempo y detalles adaptativos para tabletas.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Un diseño de doble panel que combina un reproductor moderno con una tarjeta de búsqueda de Music Assistant lado a lado, carátula escalada y detalles centrados.",
+      },
     },
     placeholders: {
       search: "Buscar música...",
@@ -274,6 +279,12 @@ export default {
         "Elija el modo de tarjeta. 'Por defecto' es el reproductor de medios estándar. 'Búsqueda dedicada' convierte la tarjeta en una interfaz de búsqueda permanente.",
       card_layout:
         "Elige entre el diseño apilado predeterminado y un diseño horizontal de dos columnas para pantallas anchas y tabletas.",
+      dual_pane:
+        "Muestra un segundo panel de idéntico tamaño a la derecha de la tarjeta usando cualquier tipo de tarjeta",
+      dual_pane_same_type:
+        "Ambos paneles usan actualmente el mismo tipo de tarjeta. Elige un tipo secundario diferente o configura entidades separadas en YAML.",
+      dual_pane_main_width:
+        "Porcentaje del ancho de la tarjeta asignado al panel principal en modo de panel dual (20 %–80 %, predeterminado: 50 %). El panel lateral usa el ancho restante.",
       always_show_lyrics: "Abrir automáticamente la vista de letras al actualizar la página.",
       lyrics_source:
         "Music Assistant requiere la integración de mass_queue para obtener las letras de su motor de metadatos interno.",
@@ -429,6 +440,8 @@ export default {
       search_card_columns: "Columnas de tarjetas",
       card_type: "Tipo de tarjeta",
       card_layout: "Diseño de tarjeta",
+      dual_pane: "Panel dual",
+      dual_pane_main_width: "Ancho del panel principal (%)",
       appearance: "Apariencia",
       no_artwork_option: "Sin imagen",
       details_alignment: "Alineación de detalles",
@@ -498,6 +511,9 @@ export default {
       up_next: "A continuación",
       remote_control: "Control remoto",
       tiny: "Tiny",
+    },
+    dual_pane_options: {
+      none: "Ninguno (panel único)",
     },
     always_collapsed_options: {
       standard: "Estándar",

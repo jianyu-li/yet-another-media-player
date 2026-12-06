@@ -1168,4 +1168,10 @@ export const searchSheetStyles = css`
   .search-sheet[data-match-theme="false"] *[style*="color: var(--primary-color)"] {
     color: #ff9800;
   }
+
+  .yamp-card-inner[data-has-font-color="true"] .entity-options-search-input::placeholder,
+  .yamp-card-inner[data-has-font-color="true"] .announce-input::placeholder {
+    color: var(--yamp-overlay-text-secondary);
+    opacity: 1;
+  }
 `;

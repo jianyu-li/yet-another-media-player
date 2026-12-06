@@ -103,6 +103,11 @@ export default {
         description:
           "Une large disposition paysage à deux colonnes avec commandes modernes, horodatages et détails adaptatifs pour tablettes.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Une disposition à double volet associant un lecteur moderne à une carte de recherche Music Assistant côte à côte, avec pochette ajustée et détails centrés.",
+      },
     },
     placeholders: {
       search: "Rechercher de la musique...",
@@ -278,6 +283,12 @@ export default {
         "Choisissez le mode de la carte. 'Par défaut' est le lecteur multimédia standard. 'Recherche dédiée' fait de la carte une interface de recherche permanente.",
       card_layout:
         "Choisissez entre la disposition empilée par défaut et une disposition paysage à deux colonnes pour les écrans larges et les tablettes.",
+      dual_pane:
+        "Afficher un second panneau de taille identique à droite de la carte en utilisant n'importe quel type de carte",
+      dual_pane_same_type:
+        "Les deux panneaux utilisent actuellement le même type de carte. Choisissez un autre type de carte secondaire ou configurez des entités distinctes en YAML.",
+      dual_pane_main_width:
+        "Pourcentage de la largeur de la carte attribué au panneau principal en mode double panneau (20 %–80 %, par défaut : 50 %). Le panneau latéral utilise la largeur restante.",
       always_show_lyrics:
         "Ouvrir automatiquement la vue des paroles lors du rafraîchissement de la page.",
       lyrics_source:
@@ -432,6 +443,8 @@ export default {
       search_card_columns: "Nombre de colonnes",
       card_type: "Type de carte",
       card_layout: "Disposition de la carte",
+      dual_pane: "Double panneau",
+      dual_pane_main_width: "Largeur du panneau principal (%)",
       appearance: "Apparence",
       no_artwork_option: "Pas d'illustration",
       details_alignment: "Alignement des détails",
@@ -501,6 +514,9 @@ export default {
       up_next: "À suivre",
       remote_control: "Télécommande",
       tiny: "Tiny",
+    },
+    dual_pane_options: {
+      none: "Aucun (panneau unique)",
     },
     always_collapsed_options: {
       standard: "Standard",

@@ -562,6 +562,7 @@ export class SearchController {
         await this.host.hass.callService("music_assistant", "play_media", playParams);
         if (opToken !== this._similarOpToken) return;
         this.invalidateUpcomingCache();
+        this.host._notifyCompanionQueueChanged?.();
         if (this.host._upcomingFilterActive) {
           this.host._queueController?.refreshQueue?.();
         }
@@ -1558,15 +1559,19 @@ export class SearchController {
       return;
     }
 
-    const { shouldDismiss, shouldReset } = this.host._getSearchDismissBehavior();
+    this.host._notifyCompanionQueueChanged?.();
 
-    if (shouldDismiss) {
+    const { shouldDismiss, shouldReset } = this.host._getSearchDismissBehavior();
+    const isDedicatedSearchOrQueue =
+      this.host._cardType === "search" || this.host._cardType === "up_next";
+
+    if (shouldDismiss && !isDedicatedSearchOrQueue) {
       if (this.host._showSearchInSheet) {
         this.host._closeEntityOptions();
         this.host._showSearchInSheet = false;
       }
       this.hideSearchSheetInOptions();
-    } else if (shouldReset) {
+    } else if (shouldReset && this.host._cardType !== "up_next") {
       this.showSearchSheetInOptions();
     } else {
       this.host.requestUpdate();
@@ -1725,12 +1730,15 @@ export class SearchController {
 
       await this.host.hass.callService("music_assistant", "play_media", playParams);
       this.invalidateUpcomingCache();
+      this.host._notifyCompanionQueueChanged?.();
 
       if (mode === "replace") {
         const { shouldDismiss, shouldReset } = this.host._getSearchDismissBehavior();
-        if (shouldDismiss) {
+        const isDedicatedSearchOrQueue =
+          this.host._cardType === "search" || this.host._cardType === "up_next";
+        if (shouldDismiss && !isDedicatedSearchOrQueue) {
           this.host._closeEntityOptions();
-        } else if (shouldReset) {
+        } else if (shouldReset && this.host._cardType !== "up_next") {
           this.showSearchSheetInOptions();
         }
         this.host._activeSearchRowMenuId = null;
@@ -1877,9 +1885,11 @@ export class SearchController {
 
   goBackInSearch() {
     if (this.host._dismissMenuAfterPlaylistAdd) {
-      this.host._closeEntityOptions();
       this.host._dismissMenuAfterPlaylistAdd = false;
-      return;
+      if (this.host._cardType !== "search" && this.host._cardType !== "up_next") {
+        this.host._closeEntityOptions();
+        return;
+      }
     }
 
     if (this.host._searchHierarchy.length === 0) return;
@@ -1902,10 +1912,18 @@ export class SearchController {
     this.host._searchMediaClassFilter = previousLevel.filter || "all";
 
     if (this.host._searchHierarchy.length === 0) {
+      if (this.host._cardType === "up_next") {
+        this.host._openedSearchFromNowPlaying = false;
+        this.host._searchBreadcrumb = "";
+        this.toggleUpcomingFilter(true);
+        return;
+      }
       if (this.host._openedSearchFromNowPlaying) {
         this.host._openedSearchFromNowPlaying = false;
-        this.host._closeEntityOptions();
-        return;
+        if (this.host._cardType !== "search") {
+          this.host._closeEntityOptions();
+          return;
+        }
       }
       this.host._searchBreadcrumb = "";
       this.doSearch(

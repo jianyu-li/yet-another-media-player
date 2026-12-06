@@ -1,6 +1,14 @@
 import { html, nothing } from "lit";
 import { localize } from "../../localize/localize.js";
-import { normalizeCollapsedMode } from "../../constants.js";
+import {
+  DEFAULT_DUAL_PANE_MAIN_WIDTH,
+  normalizeCollapsedMode,
+  normalizeCardType,
+  normalizeDualPaneMainWidth,
+  resolveDualPaneConfig,
+  getTemplatePresetDefaults,
+} from "../../constants.js";
+import { DUAL_PANE_MAIN_WIDTH_SELECTOR } from "../constants.js";
 
 /**
  * Render the Behavior tab in the YAMP card editor.
@@ -18,6 +26,162 @@ export function renderBehaviorTab() {
     (this._config.entities?.length === 1 &&
       collapsedMode === "mini" &&
       this._config.expand_on_search !== true);
+
+  const dualPaneResolved = resolveDualPaneConfig(this._config);
+  const dualPaneValue =
+    dualPaneResolved && dualPaneResolved.enabled && dualPaneResolved.cardType
+      ? dualPaneResolved.cardType
+      : "none";
+  const dualPaneEnabled = dualPaneValue !== "none";
+  const dualPaneMainWidth = dualPaneResolved?.mainWidth ?? DEFAULT_DUAL_PANE_MAIN_WIDTH;
+  const primaryCardType = normalizeCardType(this._config?.card_type);
+  const hasIsolatedDualPaneEntities = Boolean(dualPaneResolved?.overrides?.entities);
+  const allDualPaneOptions = [
+    {
+      value: "none",
+      label:
+        localize("editor.dual_pane_options.none") &&
+        localize("editor.dual_pane_options.none") !== "editor.dual_pane_options.none"
+          ? localize("editor.dual_pane_options.none")
+          : "None (Single Pane)",
+    },
+    {
+      value: "default",
+      label: localize("editor.card_type_options.default"),
+    },
+    {
+      value: "search",
+      label: localize("editor.card_type_options.search"),
+    },
+    {
+      value: "group_players",
+      label:
+        localize("editor.card_type_options.players") ||
+        localize("editor.card_type_options.group_players") ||
+        "Players",
+    },
+    {
+      value: "up_next",
+      label: localize("editor.card_type_options.up_next"),
+    },
+    {
+      value: "remote_control",
+      label: localize("editor.card_type_options.remote_control"),
+    },
+    {
+      value: "tiny",
+      label: localize("editor.card_type_options.tiny") || "Tiny",
+    },
+  ];
+  const dualPaneOptions = hasIsolatedDualPaneEntities
+    ? allDualPaneOptions
+    : allDualPaneOptions.filter(
+        (opt) =>
+          opt.value === "none" || opt.value !== primaryCardType || opt.value === dualPaneValue
+      );
+  const showSameTypeWarning =
+    !hasIsolatedDualPaneEntities && dualPaneValue !== "none" && dualPaneValue === primaryCardType;
+
+  const onDualPaneChange = (e) => {
+    const newVal = e.detail?.value;
+    if (!newVal) return;
+    const currentResolved = resolveDualPaneConfig(this._config);
+    const currentVal =
+      currentResolved && currentResolved.enabled && currentResolved.cardType
+        ? currentResolved.cardType
+        : "none";
+    if (newVal === currentVal) return;
+
+    const newYaml = { ...this._yamlConfig };
+    delete newYaml.dual_pane_card_type;
+
+    if (newVal === "none") {
+      const templateName =
+        (typeof this._getEffectiveTemplate === "function"
+          ? this._getEffectiveTemplate()
+          : this._config?.template) || "custom";
+      const templateBase = getTemplatePresetDefaults(templateName);
+      if (templateBase && templateBase.dual_pane) {
+        newYaml.dual_pane = false;
+      } else {
+        delete newYaml.dual_pane;
+      }
+    } else if (
+      typeof newYaml.dual_pane === "object" &&
+      newYaml.dual_pane !== null &&
+      !Array.isArray(newYaml.dual_pane)
+    ) {
+      const updatedDp = { ...newYaml.dual_pane, card_type: newVal };
+      if (updatedDp.enabled === false) {
+        delete updatedDp.enabled;
+      }
+      delete updatedDp.type;
+      newYaml.dual_pane = updatedDp;
+    } else {
+      newYaml.dual_pane = newVal;
+    }
+
+    this._yamlConfig = newYaml;
+    this._config = this._buildEffectiveConfig(newYaml, this._config?.entities);
+    this._isInternalUpdate = true;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config: newYaml },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  };
+
+  const onDualPaneMainWidthChange = (rawValue, isReset = false) => {
+    const newYaml = { ...this._yamlConfig };
+    let cleanedObjectKeys = false;
+    if (
+      typeof newYaml.dual_pane === "object" &&
+      newYaml.dual_pane !== null &&
+      !Array.isArray(newYaml.dual_pane) &&
+      ("main_width" in newYaml.dual_pane || "dual_pane_main_width" in newYaml.dual_pane)
+    ) {
+      const updatedDp = { ...newYaml.dual_pane };
+      delete updatedDp.main_width;
+      delete updatedDp.dual_pane_main_width;
+      newYaml.dual_pane = updatedDp;
+      cleanedObjectKeys = true;
+    }
+
+    if (isReset || rawValue === "" || rawValue === undefined || rawValue === null) {
+      const templateName =
+        (typeof this._getEffectiveTemplate === "function"
+          ? this._getEffectiveTemplate()
+          : this._config?.template) || "custom";
+      const templateBase = getTemplatePresetDefaults(templateName);
+      if (templateBase && templateBase.dual_pane_main_width !== undefined) {
+        newYaml.dual_pane_main_width = DEFAULT_DUAL_PANE_MAIN_WIDTH;
+      } else {
+        delete newYaml.dual_pane_main_width;
+      }
+      if (!cleanedObjectKeys && dualPaneMainWidth === DEFAULT_DUAL_PANE_MAIN_WIDTH) {
+        return;
+      }
+    } else {
+      const nextWidth = normalizeDualPaneMainWidth(rawValue);
+      if (!cleanedObjectKeys && nextWidth === dualPaneMainWidth) {
+        return;
+      }
+      newYaml.dual_pane_main_width = nextWidth;
+    }
+
+    this._yamlConfig = newYaml;
+    this._config = this._buildEffectiveConfig(newYaml, this._config?.entities);
+    this._isInternalUpdate = true;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config: newYaml },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  };
 
   return html`
     <div class="config-section">
@@ -71,6 +235,64 @@ export function renderBehaviorTab() {
           ${this._renderTemplateIndicator("card_type")}
         </div>
         <div class="config-subtitle">${localize("editor.subtitles.card_type")}</div>
+      </div>
+      <div class="form-row" data-search-keys="dual_pane dual_pane_card_type secondary pane side">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <ha-selector
+            style="flex: 1;"
+            .hass=${this.hass}
+            .selector=${{
+              select: {
+                mode: "dropdown",
+                options: dualPaneOptions,
+              },
+            }}
+            .value=${dualPaneValue}
+            label="${localize("editor.fields.dual_pane")}"
+            @value-changed=${onDualPaneChange}
+          ></ha-selector>
+          ${this._renderTemplateIndicator ? this._renderTemplateIndicator("dual_pane") : ""}
+        </div>
+        <div class="config-subtitle">${localize("editor.subtitles.dual_pane")}</div>
+        ${
+          showSameTypeWarning
+            ? html`
+                <div
+                  class="config-subtitle"
+                  style="color: var(--warning-color, #ff9800); margin-top: 4px;"
+                >
+                  ${localize("editor.subtitles.dual_pane_same_type")}
+                </div>
+              `
+            : nothing
+        }
+      </div>
+      <div
+        class="form-row form-row-multi-column"
+        data-search-keys="dual_pane_main_width dual_pane width split percentage ratio pane"
+      >
+        <div class="grow-children">
+          <ha-selector
+            .hass=${this.hass}
+            .selector=${DUAL_PANE_MAIN_WIDTH_SELECTOR}
+            .value=${dualPaneMainWidth}
+            .disabled=${!dualPaneEnabled}
+            label="${localize("editor.fields.dual_pane_main_width")}"
+            helper="${localize("editor.subtitles.dual_pane_main_width")}"
+            @value-changed=${(e) => onDualPaneMainWidthChange(e.detail?.value)}
+          ></ha-selector>
+        </div>
+        <ha-icon
+          class="icon-button ${!dualPaneEnabled || dualPaneMainWidth === DEFAULT_DUAL_PANE_MAIN_WIDTH ? "icon-button-disabled" : ""}"
+          icon="mdi:restore"
+          role="button"
+          aria-label="${localize("common.reset_default")}"
+          title="${localize("common.reset_default")}"
+          @click=${() => {
+            if (!dualPaneEnabled || dualPaneMainWidth === DEFAULT_DUAL_PANE_MAIN_WIDTH) return;
+            onDualPaneMainWidthChange(undefined, true);
+          }}
+        ></ha-icon>
       </div>
     </div>
 

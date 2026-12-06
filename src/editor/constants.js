@@ -1,4 +1,5 @@
 import { localize } from "../localize/localize.js";
+import { MIN_DUAL_PANE_MAIN_WIDTH, MAX_DUAL_PANE_MAIN_WIDTH } from "../constants.js";
 
 export const getAdaptiveTextSelectorOptions = () => [
   { value: "details", label: localize("card.sections.details") },
@@ -34,3 +35,13 @@ export const BACKGROUND_FADE_SELECTOR = Object.freeze({
 });
 
 export const LYRICS_BACKGROUND_FADE_SELECTOR = BACKGROUND_FADE_SELECTOR;
+
+export const DUAL_PANE_MAIN_WIDTH_SELECTOR = Object.freeze({
+  number: {
+    min: MIN_DUAL_PANE_MAIN_WIDTH,
+    max: MAX_DUAL_PANE_MAIN_WIDTH,
+    step: 1,
+    unit_of_measurement: "%",
+    mode: "slider",
+  },
+});

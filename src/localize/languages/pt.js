@@ -102,6 +102,11 @@ export default {
         description:
           "Um layout horizontal amplo de duas colunas com controlos modernos, marcas de tempo e detalhes adaptativos para tablets.",
       },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Um layout de painel duplo que combina um reprodutor moderno com um cartão de busca do Music Assistant lado a lado, arte redimensionada e detalhes centralizados.",
+      },
     },
     placeholders: {
       search: "Procurar música...",
@@ -269,6 +274,12 @@ export default {
         "Escolha o modo do cartão. 'Padrão' é o reprodutor de mídia padrão. 'Busca dedicada' torna o cartão uma interface de busca permanente.",
       card_layout:
         "Escolha entre o layout empilhado padrão e um layout horizontal de duas colunas para telas largas e tablets.",
+      dual_pane:
+        "Mostra um segundo painel de tamanho idêntico à direita do cartão usando qualquer tipo de cartão",
+      dual_pane_same_type:
+        "Ambos os painéis usam atualmente o mesmo tipo de cartão. Escolha um tipo de cartão secundário diferente ou configure entidades separadas em YAML.",
+      dual_pane_main_width:
+        "Porcentagem da largura do cartão alocada ao painel principal no modo de painel duplo (20%–80%, padrão: 50%). O painel lateral usa a largura restante.",
       always_show_lyrics:
         "Abrir automaticamente a visualização de letras quando a página for atualizada.",
       lyrics_source:
@@ -424,6 +435,8 @@ export default {
       search_card_columns: "Colunas de cartões",
       card_type: "Tipo de cartão",
       card_layout: "Layout do cartão",
+      dual_pane: "Painel duplo",
+      dual_pane_main_width: "Largura do painel principal (%)",
       appearance: "Aparência",
       no_artwork_option: "Sem imagem",
       details_alignment: "Alinhamento de detalhes",
@@ -493,6 +506,9 @@ export default {
       up_next: "A seguir",
       remote_control: "Controle Remoto",
       tiny: "Tiny",
+    },
+    dual_pane_options: {
+      none: "Nenhum (painel único)",
     },
     always_collapsed_options: {
       standard: "Padrão",
