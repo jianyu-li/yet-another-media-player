@@ -1,11 +1,14 @@
 import { html, nothing } from "lit";
 import { localize } from "../../localize/localize.js";
 import {
+  DEFAULT_DUAL_PANE_MAIN_WIDTH,
   normalizeCollapsedMode,
   normalizeCardType,
+  normalizeDualPaneMainWidth,
   resolveDualPaneConfig,
   getTemplatePresetDefaults,
 } from "../../constants.js";
+import { DUAL_PANE_MAIN_WIDTH_SELECTOR } from "../constants.js";
 
 /**
  * Render the Behavior tab in the YAMP card editor.
@@ -29,6 +32,8 @@ export function renderBehaviorTab() {
     dualPaneResolved && dualPaneResolved.enabled && dualPaneResolved.cardType
       ? dualPaneResolved.cardType
       : "none";
+  const dualPaneEnabled = dualPaneValue !== "none";
+  const dualPaneMainWidth = dualPaneResolved?.mainWidth ?? DEFAULT_DUAL_PANE_MAIN_WIDTH;
   const primaryCardType = normalizeCardType(this._config?.card_type);
   const hasIsolatedDualPaneEntities = Boolean(dualPaneResolved?.overrides?.entities);
   const allDualPaneOptions = [
@@ -128,6 +133,56 @@ export function renderBehaviorTab() {
     );
   };
 
+  const onDualPaneMainWidthChange = (rawValue, isReset = false) => {
+    const newYaml = { ...this._yamlConfig };
+    let cleanedObjectKeys = false;
+    if (
+      typeof newYaml.dual_pane === "object" &&
+      newYaml.dual_pane !== null &&
+      !Array.isArray(newYaml.dual_pane) &&
+      ("main_width" in newYaml.dual_pane || "dual_pane_main_width" in newYaml.dual_pane)
+    ) {
+      const updatedDp = { ...newYaml.dual_pane };
+      delete updatedDp.main_width;
+      delete updatedDp.dual_pane_main_width;
+      newYaml.dual_pane = updatedDp;
+      cleanedObjectKeys = true;
+    }
+
+    if (isReset || rawValue === "" || rawValue === undefined || rawValue === null) {
+      const templateName =
+        (typeof this._getEffectiveTemplate === "function"
+          ? this._getEffectiveTemplate()
+          : this._config?.template) || "custom";
+      const templateBase = getTemplatePresetDefaults(templateName);
+      if (templateBase && templateBase.dual_pane_main_width !== undefined) {
+        newYaml.dual_pane_main_width = DEFAULT_DUAL_PANE_MAIN_WIDTH;
+      } else {
+        delete newYaml.dual_pane_main_width;
+      }
+      if (!cleanedObjectKeys && dualPaneMainWidth === DEFAULT_DUAL_PANE_MAIN_WIDTH) {
+        return;
+      }
+    } else {
+      const nextWidth = normalizeDualPaneMainWidth(rawValue);
+      if (!cleanedObjectKeys && nextWidth === dualPaneMainWidth) {
+        return;
+      }
+      newYaml.dual_pane_main_width = nextWidth;
+    }
+
+    this._yamlConfig = newYaml;
+    this._config = this._buildEffectiveConfig(newYaml, this._config?.entities);
+    this._isInternalUpdate = true;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config: newYaml },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  };
+
   return html`
     <div class="config-section">
       <div class="form-row">
@@ -211,6 +266,33 @@ export function renderBehaviorTab() {
               `
             : nothing
         }
+      </div>
+      <div
+        class="form-row form-row-multi-column"
+        data-search-keys="dual_pane_main_width dual_pane width split percentage ratio pane"
+      >
+        <div class="grow-children">
+          <ha-selector
+            .hass=${this.hass}
+            .selector=${DUAL_PANE_MAIN_WIDTH_SELECTOR}
+            .value=${dualPaneMainWidth}
+            .disabled=${!dualPaneEnabled}
+            label="${localize("editor.fields.dual_pane_main_width")}"
+            helper="${localize("editor.subtitles.dual_pane_main_width")}"
+            @value-changed=${(e) => onDualPaneMainWidthChange(e.detail?.value)}
+          ></ha-selector>
+        </div>
+        <ha-icon
+          class="icon-button ${!dualPaneEnabled || dualPaneMainWidth === DEFAULT_DUAL_PANE_MAIN_WIDTH ? "icon-button-disabled" : ""}"
+          icon="mdi:restore"
+          role="button"
+          aria-label="${localize("common.reset_default")}"
+          title="${localize("common.reset_default")}"
+          @click=${() => {
+            if (!dualPaneEnabled || dualPaneMainWidth === DEFAULT_DUAL_PANE_MAIN_WIDTH) return;
+            onDualPaneMainWidthChange(undefined, true);
+          }}
+        ></ha-icon>
       </div>
     </div>
 

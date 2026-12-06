@@ -282,6 +282,7 @@ export interface DualPaneConfig {
   enabled?: boolean;
   card_type?: string;
   type?: string;
+  main_width?: number;
   [key: string]: any;
 }
 
@@ -295,6 +296,7 @@ export interface YampCardConfig {
   card_height?: string;
   dual_pane?: boolean | string | DualPaneConfig;
   dual_pane_card_type?: string;
+  dual_pane_main_width?: number;
   appearance?:
     "automatic" | "glassmorphism" | "minimal" | "flat" | "transparent" | "custom" | string;
   card_type?:

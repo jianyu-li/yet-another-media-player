@@ -108,6 +108,7 @@ const { YetAnotherMediaPlayerCard, _resetKioskSatelliteCacheForTests } =
 const { IdleController } = await import("../src/controllers/idle-controller.js");
 const {
   normalizeCardType,
+  normalizeDualPaneMainWidth,
   isOverlayCardType,
   isPlayerCardType,
   getDualPaneHiddenMenuOptions,
@@ -323,16 +324,19 @@ describe("True Dual Pane Mode", () => {
         assert.deepEqual(resolveDualPaneConfig(), {
           enabled: false,
           cardType: null,
+          mainWidth: 50,
           overrides: {},
         });
         assert.deepEqual(resolveDualPaneConfig({}), {
           enabled: false,
           cardType: null,
+          mainWidth: 50,
           overrides: {},
         });
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: false }), {
           enabled: false,
           cardType: null,
+          mainWidth: 50,
           overrides: {},
         });
       });
@@ -342,7 +346,7 @@ describe("True Dual Pane Mode", () => {
         for (const val of disabledStrings) {
           assert.deepEqual(
             resolveDualPaneConfig({ dual_pane: val }),
-            { enabled: false, cardType: null, overrides: {} },
+            { enabled: false, cardType: null, mainWidth: 50, overrides: {} },
             `Expected dual_pane: '${val}' to resolve as disabled`
           );
         }
@@ -353,7 +357,7 @@ describe("True Dual Pane Mode", () => {
           resolveDualPaneConfig({
             dual_pane: { enabled: false, card_type: "search" },
           }),
-          { enabled: false, cardType: null, overrides: {} }
+          { enabled: false, cardType: null, mainWidth: 50, overrides: {} }
         );
       });
 
@@ -361,26 +365,31 @@ describe("True Dual Pane Mode", () => {
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: { card_type: "" } }), {
           enabled: false,
           cardType: null,
+          mainWidth: 50,
           overrides: {},
         });
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: { card_type: null } }), {
           enabled: false,
           cardType: null,
+          mainWidth: 50,
           overrides: {},
         });
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: { card_type: false } }), {
           enabled: false,
           cardType: null,
+          mainWidth: 50,
           overrides: {},
         });
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: { card_type: "none" } }), {
           enabled: false,
           cardType: null,
+          mainWidth: 50,
           overrides: {},
         });
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: { card_type: "off" } }), {
           enabled: false,
           cardType: null,
+          mainWidth: 50,
           overrides: {},
         });
       });
@@ -391,14 +400,14 @@ describe("True Dual Pane Mode", () => {
             dual_pane: false,
             dual_pane_card_type: "search",
           }),
-          { enabled: false, cardType: null, overrides: {} }
+          { enabled: false, cardType: null, mainWidth: 50, overrides: {} }
         );
         assert.deepEqual(
           resolveDualPaneConfig({
             dual_pane: "off",
             dual_pane_card_type: "search",
           }),
-          { enabled: false, cardType: null, overrides: {} }
+          { enabled: false, cardType: null, mainWidth: 50, overrides: {} }
         );
       });
     });
@@ -408,21 +417,25 @@ describe("True Dual Pane Mode", () => {
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: "search" }), {
           enabled: true,
           cardType: "search",
+          mainWidth: 50,
           overrides: {},
         });
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: "players" }), {
           enabled: true,
           cardType: "group_players",
+          mainWidth: 50,
           overrides: {},
         });
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: "queue" }), {
           enabled: true,
           cardType: "up_next",
+          mainWidth: 50,
           overrides: {},
         });
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: "remote" }), {
           enabled: true,
           cardType: "remote_control",
+          mainWidth: 50,
           overrides: {},
         });
       });
@@ -433,14 +446,14 @@ describe("True Dual Pane Mode", () => {
             dual_pane: true,
             dual_pane_card_type: "up_next",
           }),
-          { enabled: true, cardType: "up_next", overrides: {} }
+          { enabled: true, cardType: "up_next", mainWidth: 50, overrides: {} }
         );
         assert.deepEqual(
           resolveDualPaneConfig({
             dual_pane: "true",
             dual_pane_card_type: "search",
           }),
-          { enabled: true, cardType: "search", overrides: {} }
+          { enabled: true, cardType: "search", mainWidth: 50, overrides: {} }
         );
       });
 
@@ -448,6 +461,7 @@ describe("True Dual Pane Mode", () => {
         assert.deepEqual(resolveDualPaneConfig({ dual_pane_card_type: "remote_control" }), {
           enabled: true,
           cardType: "remote_control",
+          mainWidth: 50,
           overrides: {},
         });
         assert.deepEqual(
@@ -455,7 +469,7 @@ describe("True Dual Pane Mode", () => {
             dual_pane: null,
             dual_pane_card_type: "group_players",
           }),
-          { enabled: true, cardType: "group_players", overrides: {} }
+          { enabled: true, cardType: "group_players", mainWidth: 50, overrides: {} }
         );
       });
 
@@ -463,16 +477,19 @@ describe("True Dual Pane Mode", () => {
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: true }), {
           enabled: true,
           cardType: "default",
+          mainWidth: 50,
           overrides: {},
         });
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: "1" }), {
           enabled: true,
           cardType: "default",
+          mainWidth: 50,
           overrides: {},
         });
         assert.deepEqual(resolveDualPaneConfig({ dual_pane: "yes" }), {
           enabled: true,
           cardType: "default",
+          mainWidth: 50,
           overrides: {},
         });
       });
@@ -538,6 +555,37 @@ describe("True Dual Pane Mode", () => {
         });
         assert.equal(withoutRootType.enabled, true);
         assert.equal(withoutRootType.cardType, "default");
+      });
+
+      it("normalizes dual_pane_main_width and dual_pane.main_width while omitting width keys from overrides", () => {
+        assert.equal(normalizeDualPaneMainWidth(undefined), 50);
+        assert.equal(normalizeDualPaneMainWidth(null), 50);
+        assert.equal(normalizeDualPaneMainWidth(""), 50);
+        assert.equal(normalizeDualPaneMainWidth("invalid"), 50);
+        assert.equal(normalizeDualPaneMainWidth(true), 50);
+        assert.equal(normalizeDualPaneMainWidth(75), 75);
+        assert.equal(normalizeDualPaneMainWidth("75%"), 75);
+        assert.equal(normalizeDualPaneMainWidth(" 33.33% "), 33.33);
+        assert.equal(normalizeDualPaneMainWidth(10), 20);
+        assert.equal(normalizeDualPaneMainWidth(95), 80);
+
+        const fromTopLevel = resolveDualPaneConfig({
+          dual_pane: "search",
+          dual_pane_main_width: 75,
+        });
+        assert.equal(fromTopLevel.mainWidth, 75);
+
+        const fromObjectOverride = resolveDualPaneConfig({
+          dual_pane: {
+            card_type: "search",
+            main_width: 65,
+            dual_pane_main_width: 70,
+          },
+          dual_pane_main_width: 40,
+        });
+        assert.equal(fromObjectOverride.mainWidth, 65);
+        assert.equal("main_width" in fromObjectOverride.overrides, false);
+        assert.equal("dual_pane_main_width" in fromObjectOverride.overrides, false);
       });
     });
   });
@@ -631,6 +679,7 @@ describe("True Dual Pane Mode", () => {
         entities: ["media_player.kitchen"],
         dual_pane: "search",
         dual_pane_card_type: "search",
+        dual_pane_main_width: 75,
         full_screen: true,
         lock_screen_controls: true,
         auto_add_playing_entities: true,
@@ -641,6 +690,7 @@ describe("True Dual Pane Mode", () => {
       assert.ok(secondary);
       assert.equal(secondary.dual_pane, false);
       assert.equal(secondary.dual_pane_card_type, "");
+      assert.equal("dual_pane_main_width" in secondary, false);
       assert.equal(secondary.full_screen, false);
       assert.equal(secondary.lock_screen_controls, false);
       assert.equal(secondary.auto_add_playing_entities, false);
@@ -862,6 +912,7 @@ describe("True Dual Pane Mode", () => {
         assert.deepEqual(card._dualPaneResolved, {
           enabled: true,
           cardType: "search",
+          mainWidth: 50,
           overrides: {},
         });
         assert.equal(card._isDualPaneEnabled, true);
@@ -871,6 +922,7 @@ describe("True Dual Pane Mode", () => {
         assert.deepEqual(card._dualPaneResolved, {
           enabled: false,
           cardType: null,
+          mainWidth: 50,
           overrides: {},
         });
         assert.equal(card._isDualPaneEnabled, false);
@@ -902,15 +954,17 @@ describe("True Dual Pane Mode", () => {
     });
 
     describe("Secondary non-recursion in setConfig", () => {
-      it("strips dual_pane and dual_pane_card_type when setConfig runs on a secondary card", () => {
+      it("strips dual_pane, dual_pane_card_type, and dual_pane_main_width when setConfig runs on a secondary card", () => {
         card.isDualPaneSecondary = true;
         card.setConfig({
           entities: ["media_player.kitchen"],
           dual_pane: "search",
           dual_pane_card_type: "search",
+          dual_pane_main_width: 75,
         });
         assert.equal(card.config.dual_pane, false);
         assert.equal(card.config.dual_pane_card_type, "");
+        assert.equal("dual_pane_main_width" in card.config, false);
       });
     });
 
@@ -1669,6 +1723,36 @@ describe("True Dual Pane Mode", () => {
         assert.ok(htmlText.includes("yamp-dual-pane-primary"));
         assert.ok(htmlText.includes("yamp-dual-pane-secondary"));
         assert.ok(htmlText.includes("dual-pane-secondary"));
+      });
+
+      it("applies custom pane width CSS custom properties only when dual_pane_main_width differs from 50", () => {
+        card.config = {
+          entities: ["media_player.living_room"],
+          dual_pane: "search",
+        };
+        const defaultWrap = card._wrapWithDualPane("content");
+        assert.equal(typeof defaultWrap.values?.[0], "symbol");
+
+        card.config = {
+          entities: ["media_player.living_room"],
+          dual_pane: "search",
+          dual_pane_main_width: 75,
+        };
+        const customWrap = card._wrapWithDualPane("content");
+        assert.equal(
+          customWrap.values?.[0],
+          "--yamp-dual-pane-primary-fr: 75fr; --yamp-dual-pane-secondary-fr: 25fr;"
+        );
+
+        card.config = {
+          entities: ["media_player.living_room"],
+          dual_pane: { card_type: "search", main_width: 33.33 },
+        };
+        const decimalWrap = card._wrapWithDualPane("content");
+        assert.equal(
+          decimalWrap.values?.[0],
+          "--yamp-dual-pane-primary-fr: 33.33fr; --yamp-dual-pane-secondary-fr: 66.67fr;"
+        );
       });
     });
   });

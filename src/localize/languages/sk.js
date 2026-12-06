@@ -295,6 +295,8 @@ export default {
         "Zobraziť druhý panel rovnakej veľkosti napravo od karty pomocou ľubovoľného typu karty",
       dual_pane_same_type:
         "Oba panely momentálne používajú rovnaký typ karty. Vyberte iný sekundárny typ karty alebo nastavte samostatné entity v YAML.",
+      dual_pane_main_width:
+        "Percento šírky karty pridelené hlavnému panelu v režime duálneho panela (20 %–80 %, predvolené: 50 %). Bočný panel využíva zvyšnú šírku.",
       always_show_lyrics: "Automaticky otvoriť zobrazenie textov piesní pri obnovení stránky.",
       lyrics_source:
         "Music Assistant vyžaduje integráciu mass_queue na načítanie textov z jeho interného metadátového modulu.",
@@ -448,6 +450,7 @@ export default {
       card_type: "Typ karty",
       card_layout: "Rozloženie karty",
       dual_pane: "Duálny panel",
+      dual_pane_main_width: "Šírka hlavného panela (%)",
       appearance: "Vzhľad",
       no_artwork_option: "Žiadny obrázok",
       details_alignment: "Zarovnanie detailov",

@@ -103,6 +103,7 @@ import {
   SUPPORT_GROUPING,
   DEFAULT_PROGRESS_BAR_HEIGHT,
   DEFAULT_BACKGROUND_FADE,
+  DEFAULT_DUAL_PANE_MAIN_WIDTH,
   DEFAULT_SKIP_SECONDS,
   GROUP_SELECTION_FEEDBACK_DURATION_MS,
   getTemplatePresetDefaults,
@@ -1170,7 +1171,12 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   get _dualPaneResolved() {
     if (this._isDualPaneSecondary) {
-      return { enabled: false, cardType: null, overrides: {} };
+      return {
+        enabled: false,
+        cardType: null,
+        mainWidth: DEFAULT_DUAL_PANE_MAIN_WIDTH,
+        overrides: {},
+      };
     }
     return resolveDualPaneConfig(this.config || {});
   }
@@ -3375,6 +3381,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (this._isDualPaneSecondary) {
       config.dual_pane = false;
       config.dual_pane_card_type = "";
+      delete config.dual_pane_main_width;
     }
     this.config = config;
     this._dualPaneSecondaryConfigFor = null;
@@ -8722,9 +8729,16 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (!secondaryConfig) {
       return primaryContent;
     }
+    const resolved = this._dualPaneResolved;
+    const mainWidth = resolved.mainWidth ?? DEFAULT_DUAL_PANE_MAIN_WIDTH;
+    const secondaryWidth = Math.round((100 - mainWidth) * 100) / 100;
+    const containerStyle =
+      mainWidth !== DEFAULT_DUAL_PANE_MAIN_WIDTH
+        ? `--yamp-dual-pane-primary-fr: ${mainWidth}fr; --yamp-dual-pane-secondary-fr: ${secondaryWidth}fr;`
+        : nothing;
     return html`
       <ha-card class="yamp-dual-pane-shell">
-        <div class="yamp-dual-pane-container">
+        <div class="yamp-dual-pane-container" style=${containerStyle}>
           <div class="yamp-dual-pane-primary">
             ${primaryContent}
           </div>

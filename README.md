@@ -48,6 +48,7 @@ Below you will find a list of all configuration options.
 | `card_type`               | choice       | No           | `default`   | Card interface mode: `default` (or `standard`) for standard player, `tiny` (or `tiny_player`) for ultra-compact single-row player bar, `search` for search card, `players` (or `group_players`) for players management, `up_next` for upcoming queue, or `remote_control` for remote pad (see [Dual Pane Mode](#dual-pane-mode)) |
 | `dual_pane`               | boolean/string/object | No  | `false`     | Embed a synchronized secondary card side-by-side in a responsive dual-pane layout. Accepts a boolean, target card type string (e.g. `search`), or full override object (see [Dual Pane Mode](#dual-pane-mode)) |
 | `dual_pane_card_type`     | string       | No           | `""`        | Secondary pane card type when `dual_pane: true` is configured (`search`, `players`/`group_players`, `up_next`, `remote_control`, `tiny`, `default`) (see [Dual Pane Mode](#dual-pane-mode)) |
+| `dual_pane_main_width`    | number       | No           | `50`        | Percentage of card width allocated to the main (primary) pane in dual-pane mode (`20`–`80`; side pane receives `100 - dual_pane_main_width`) (see [Dual Pane Mode](#dual-pane-mode)) |
 | `entities`                 | string/array | Yes          | —           | List of your media player entities                                                              |
 | `volume_entity`            | string       | No           | —           | Separate entity for volume control ([Supports Templates](#template-support)) |
 | `remote_entity`            | string       | No           | —           | Explicit remote entity for remote controls overlay ([Supports Templates](#template-support)) |
@@ -890,7 +891,7 @@ entities:
 dual_pane: search
 ```
 
-You can also use the boolean toggle syntax paired with `dual_pane_card_type`:
+You can also use the boolean toggle syntax paired with `dual_pane_card_type`, and adjust the pane split with `dual_pane_main_width` (defaults to `50` for a 50/50 split; supports `20`–`80`):
 
 ```yaml
 type: custom:yet-another-media-player
@@ -899,11 +900,12 @@ entities:
   - media_player.kitchen_speaker
 dual_pane: true
 dual_pane_card_type: group_players
+dual_pane_main_width: 75 # 75% main pane, 25% side pane
 ```
 
 #### Object Configuration & Overrides
 
-For complete control over the secondary pane's behavior, pass a configuration object to `dual_pane`. The secondary pane inherits all top-level settings from the primary card by default, but any key inside `dual_pane` acts as a direct override:
+For complete control over the secondary pane's behavior, pass a configuration object to `dual_pane`. The secondary pane inherits all top-level settings from the primary card by default, but any key inside `dual_pane` acts as a direct override (you can also set `main_width` inside the object):
 
 ```yaml
 type: custom:yet-another-media-player
@@ -912,6 +914,7 @@ entities:
   - media_player.kitchen_speaker
 dual_pane:
   card_type: search
+  main_width: 65
   search_view: list
   hide_menu_player: false
   show_chip_row: in_menu
@@ -932,7 +935,7 @@ The secondary pane supports all canonical YAMP `card_type` interfaces:
 
 #### How True Dual Pane Works Automatically
 
-- **Equal Height & Width Grid**: Panes render inside a single unified card shell (`ha-card.yamp-dual-pane-shell`) using an equal side-by-side CSS Grid (`minmax(0, 1fr) minmax(0, 1fr)`) separated by a subtle hairline divider. The secondary pane automatically expands or contracts to match the height of your primary player, and overlay secondary panes (`search`, `group_players`, `up_next`, `remote_control`) render an ambient blurred artwork backdrop by default (`blurred_artwork: true`, `extend_artwork: true`) that harmonizes with the primary player.
+- **Equal Height & Configurable Width Grid**: Panes render inside a single unified card shell (`ha-card.yamp-dual-pane-shell`) using a side-by-side CSS Grid (`minmax(0, var(--yamp-dual-pane-primary-fr, 50fr)) minmax(0, var(--yamp-dual-pane-secondary-fr, 50fr))`, defaulting to 50/50 and configurable from 20% to 80% via `dual_pane_main_width`) separated by a subtle hairline divider. The secondary pane automatically expands or contracts to match the height of your primary player, and overlay secondary panes (`search`, `group_players`, `up_next`, `remote_control`) render an ambient blurred artwork backdrop by default (`blurred_artwork: true`, `extend_artwork: true`) that harmonizes with the primary player.
 - **Shared Active Player & Session State**: Switching the active entity on either the primary or secondary pane instantly updates both panes. Pinned entities, dynamic session players, and auto-discovered playing entities are automatically shared without requiring helper entities or `sync_selected_entity` actions.
 - **Cross-Pane Deduplication**: When both panes share the same entity list (the default), YAMP automatically eliminates duplicate UI elements across panes:
   - **Menu & Quick Bar**: Companion pane views (`search`, `group_players`, `remote_control`) are automatically hidden from the other pane's options menu and Quick Bar.
@@ -954,6 +957,8 @@ You can customize the gap between panes or the minimum stacked height using CSS 
 | `--yamp-dual-pane-gap` | `0px` | Gap spacing between the primary and secondary panes |
 | `--yamp-dual-pane-divider` | `color-mix(in srgb, var(--yamp-overlay-divider, rgba(255, 255, 255, 0.14)) 75%, transparent)` | Hairline divider color between the primary and secondary panes |
 | `--yamp-dual-pane-stacked-min-height` | `280px` | Minimum height of the secondary pane when stacked in narrow viewports (&le; 460px) |
+| `--yamp-dual-pane-primary-fr` | `50fr` | Primary pane grid track weight (automatically set by `dual_pane_main_width`) |
+| `--yamp-dual-pane-secondary-fr` | `50fr` | Secondary pane grid track weight (automatically set by `100 - dual_pane_main_width`) |
 
 # Look and Feel
 
@@ -1882,6 +1887,7 @@ idle_timeout_ms: 30000
 collapse_on_idle: true
 always_collapsed: mini # standard, mini, or tiny (booleans true/false also supported)
 # dual_pane: search # optional side-by-side secondary card (search, players, up_next, remote_control, tiny)
+# dual_pane_main_width: 50 # optional main pane width percentage (20-80, default 50)
 expand_on_search: true
 hide_menu_player: false  
 hide_reorder_progress: false  

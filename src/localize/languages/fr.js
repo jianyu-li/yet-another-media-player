@@ -287,6 +287,8 @@ export default {
         "Afficher un second panneau de taille identique à droite de la carte en utilisant n'importe quel type de carte",
       dual_pane_same_type:
         "Les deux panneaux utilisent actuellement le même type de carte. Choisissez un autre type de carte secondaire ou configurez des entités distinctes en YAML.",
+      dual_pane_main_width:
+        "Pourcentage de la largeur de la carte attribué au panneau principal en mode double panneau (20 %–80 %, par défaut : 50 %). Le panneau latéral utilise la largeur restante.",
       always_show_lyrics:
         "Ouvrir automatiquement la vue des paroles lors du rafraîchissement de la page.",
       lyrics_source:
@@ -442,6 +444,7 @@ export default {
       card_type: "Type de carte",
       card_layout: "Disposition de la carte",
       dual_pane: "Double panneau",
+      dual_pane_main_width: "Largeur du panneau principal (%)",
       appearance: "Apparence",
       no_artwork_option: "Pas d'illustration",
       details_alignment: "Alignement des détails",

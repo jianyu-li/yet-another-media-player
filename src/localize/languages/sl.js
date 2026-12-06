@@ -278,6 +278,8 @@ export default {
         "Prikaži drugo podokno enake velikosti na desni strani kartice s poljubno vrsto kartice",
       dual_pane_same_type:
         "Obe podokni trenutno uporabljata isto vrsto kartice. Izberite drugo sekundarno vrsto kartice ali nastavite ločene entitete v YAML.",
+      dual_pane_main_width:
+        "Odstotek širine kartice, dodeljen glavnemu podoknu v načinu dvojnega podokna (20 %–80 %, privzeto: 50 %). Stransko podokno uporablja preostalo širino.",
       always_show_lyrics: "Samodejno odprite pogled besedila, ko se stran osveži.",
       lyrics_source:
         "Music Assistant zahteva integracijo mass_queue za pridobivanje besedil iz svojega notranjega mehanizma metapodatkov.",
@@ -431,6 +433,7 @@ export default {
       card_type: "Vrsta kartice",
       card_layout: "Postavitev kartice",
       dual_pane: "Dvojno podokno",
+      dual_pane_main_width: "Širina glavnega podokna (%)",
       appearance: "Videz",
       no_artwork_option: "Brez grafike",
       details_alignment: "Poravnava podrobnosti",

@@ -286,6 +286,8 @@ export default {
         "Show a second identically sized pane to the right of the card using any card type",
       dual_pane_same_type:
         "Both panes currently use the same card type. Choose a different secondary card type or configure separate entities in YAML.",
+      dual_pane_main_width:
+        "Percentage of the card width allocated to the main pane in dual-pane mode (20%–80%, default: 50%). The side pane uses the remaining width.",
       queue_controls_style:
         "Choose between a drag handle or classic movement buttons for the queue.",
       always_show_lyrics: "Automatically open the lyrics view when the page is refreshed.",
@@ -439,6 +441,7 @@ export default {
       card_type: "Card Type",
       card_layout: "Card Layout",
       dual_pane: "Dual Pane",
+      dual_pane_main_width: "Main Pane Width (%)",
       queue_controls_style: "Queue Controls Style",
       appearance: "Appearance",
       no_artwork_option: "No Artwork",

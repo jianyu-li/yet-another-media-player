@@ -283,6 +283,8 @@ export default {
         "Muestra un segundo panel de idéntico tamaño a la derecha de la tarjeta usando cualquier tipo de tarjeta",
       dual_pane_same_type:
         "Ambos paneles usan actualmente el mismo tipo de tarjeta. Elige un tipo secundario diferente o configura entidades separadas en YAML.",
+      dual_pane_main_width:
+        "Porcentaje del ancho de la tarjeta asignado al panel principal en modo de panel dual (20 %–80 %, predeterminado: 50 %). El panel lateral usa el ancho restante.",
       always_show_lyrics: "Abrir automáticamente la vista de letras al actualizar la página.",
       lyrics_source:
         "Music Assistant requiere la integración de mass_queue para obtener las letras de su motor de metadatos interno.",
@@ -439,6 +441,7 @@ export default {
       card_type: "Tipo de tarjeta",
       card_layout: "Diseño de tarjeta",
       dual_pane: "Panel dual",
+      dual_pane_main_width: "Ancho del panel principal (%)",
       appearance: "Apariencia",
       no_artwork_option: "Sin imagen",
       details_alignment: "Alineación de detalles",

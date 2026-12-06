@@ -303,6 +303,8 @@ export default {
         "Toon een tweede paneel van dezelfde grootte rechts van de kaart met behulp van elk kaarttype",
       dual_pane_same_type:
         "Beide panelen gebruiken momenteel hetzelfde kaarttype. Kies een ander secundair kaarttype of configureer afzonderlijke entiteiten in YAML.",
+      dual_pane_main_width:
+        "Percentage van de kaartbreedte voor het hoofdpaneel in dubbel-paneelmodus (20%–80%, standaard: 50%). Het zijpaneel gebruikt de resterende breedte.",
       always_show_lyrics:
         "Open automatisch de songtekstweergave wanneer de pagina wordt vernieuwd.",
       lyrics_source:
@@ -460,6 +462,7 @@ export default {
       card_type: "Kaarttype",
       card_layout: "Kaartindeling",
       dual_pane: "Dubbel paneel",
+      dual_pane_main_width: "Breedte hoofdpaneel (%)",
       appearance: "Uiterlijk",
       no_artwork_option: "Geen afbeelding",
       details_alignment: "Details uitlijning",

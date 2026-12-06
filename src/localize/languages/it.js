@@ -280,6 +280,8 @@ export default {
         "Mostra un secondo pannello di dimensioni identiche a destra della scheda utilizzando qualsiasi tipo di scheda",
       dual_pane_same_type:
         "Entrambi i pannelli usano attualmente lo stesso tipo di scheda. Scegli un tipo di scheda secondaria diverso o configura entità separate in YAML.",
+      dual_pane_main_width:
+        "Percentuale della larghezza della scheda assegnata al pannello principale in modalità doppio pannello (20%–80%, predefinito: 50%). Il pannello laterale usa la larghezza rimanente.",
       always_show_lyrics:
         "Apri automaticamente la visualizzazione dei testi quando la pagina viene aggiornata.",
       lyrics_source:
@@ -435,6 +437,7 @@ export default {
       card_type: "Tipo di scheda",
       card_layout: "Layout della scheda",
       dual_pane: "Doppio pannello",
+      dual_pane_main_width: "Larghezza pannello principale (%)",
       appearance: "Aspetto",
       no_artwork_option: "Nessuna copertina",
       details_alignment: "Allineamento dei dettagli",

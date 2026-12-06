@@ -288,6 +288,8 @@ export default {
         "Prikaži drugi panel iste veličine desno od kartice koristeći bilo koji tip kartice",
       dual_pane_same_type:
         "Oba panela trenutno koriste isti tip kartice. Izaberite drugi sekundarni tip kartice ili konfigurišite odvojene entitete u YAML-u.",
+      dual_pane_main_width:
+        "Procenat širine kartice dodeljen glavnom panelu u režimu dvostrukog panela (20%–80%, podrazumevano: 50%). Bočni panel koristi preostalu širinu.",
       queue_controls_style:
         "Izaberi između ručke za prevlačenje ili klasičnih dugmadi za pomeranje reda.",
       always_show_lyrics: "Automatski otvori prikaz teksta pesme kada se stranica osveži.",
@@ -440,6 +442,7 @@ export default {
       card_type: "Tip kartice",
       card_layout: "Raspored kartice",
       dual_pane: "Dvostruki panel",
+      dual_pane_main_width: "Širina glavnog panela (%)",
       queue_controls_style: "Stil kontrola reda",
       appearance: "Izgled",
       no_artwork_option: "Bez omota",

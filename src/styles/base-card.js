@@ -1785,7 +1785,10 @@ export const baseCardStyles = css`
   .yamp-dual-pane-container {
     container: yamp-dual-pane / inline-size;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, var(--yamp-dual-pane-primary-fr, 50fr)) minmax(
+        0,
+        var(--yamp-dual-pane-secondary-fr, 50fr)
+      );
     gap: var(--yamp-dual-pane-gap, 0px);
     align-items: stretch;
     width: 100%;

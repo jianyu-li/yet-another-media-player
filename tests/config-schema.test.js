@@ -5,6 +5,7 @@ import {
   DEFAULT_IDLE_TIMEOUT_MS,
   DEFAULT_VOLUME_STEP,
   DEFAULT_LYRICS_BACKGROUND_FADE,
+  DEFAULT_DUAL_PANE_MAIN_WIDTH,
   DEFAULT_ADAPTIVE_TEXT_TARGETS,
   DEFAULT_MENU_QUICK_BAR,
   CARD_CONFIG_DEFAULTS,
@@ -28,6 +29,7 @@ describe("config-schema", () => {
       assert.equal(DEFAULT_IDLE_TIMEOUT_MS, 60000);
       assert.equal(DEFAULT_VOLUME_STEP, 0.05);
       assert.equal(DEFAULT_LYRICS_BACKGROUND_FADE, 75);
+      assert.equal(DEFAULT_DUAL_PANE_MAIN_WIDTH, 50);
     });
   });
 
@@ -73,6 +75,7 @@ describe("config-schema", () => {
       assert.equal(CARD_CONFIG_DEFAULTS.show_player_search, true);
       assert.equal(CARD_CONFIG_DEFAULTS.always_collapsed, "standard");
       assert.equal(CARD_CONFIG_DEFAULTS.menu_style, "hybrid");
+      assert.equal(CARD_CONFIG_DEFAULTS.dual_pane_main_width, 50);
       assert.deepEqual(CARD_CONFIG_DEFAULTS.menu_quick_bar, DEFAULT_MENU_QUICK_BAR);
       assert.equal(CARD_CONFIG_DEFAULTS.menu_artwork_gradient, false);
     });
@@ -711,6 +714,15 @@ describe("config-schema", () => {
           .menu_quick_bar,
         ["search", "group_players", "Custom Radio"]
       );
+    });
+
+    it("normalizes and clamps dual_pane_main_width", () => {
+      assert.equal(normalizeCardConfig({}).dual_pane_main_width, 50);
+      assert.equal(normalizeCardConfig({ dual_pane_main_width: 75 }).dual_pane_main_width, 75);
+      assert.equal(normalizeCardConfig({ dual_pane_main_width: "75%" }).dual_pane_main_width, 75);
+      assert.equal(normalizeCardConfig({ dual_pane_main_width: 10 }).dual_pane_main_width, 20);
+      assert.equal(normalizeCardConfig({ dual_pane_main_width: 95 }).dual_pane_main_width, 80);
+      assert.equal(normalizeCardConfig({ dual_pane_main_width: "bad" }).dual_pane_main_width, 50);
     });
   });
 
