@@ -1064,4 +1064,46 @@ describe("YetAnotherMediaPlayerEditor - Template Filter Mode", () => {
       assert.equal(multiColRow.style.display, "");
     });
   });
+
+  describe("Dual Pane template mode in Behavior tab", () => {
+    it("renders ha-code-editor and preserves dual_pane_main_width when dual_pane is a template string", () => {
+      editor.setConfig({
+        entities: ["media_player.living_room"],
+        dual_pane: "{{ 'up_next' if is_playing else 'search' }}",
+        dual_pane_main_width: 75,
+      });
+
+      const tpl = editor._renderBehaviorTab();
+      const strings = tpl?.strings || [];
+      const values = tpl?.values || [];
+
+      const serializeStrings = (/** @type {any} */ node) => {
+        if (!node || typeof node !== "object" || !Array.isArray(node.strings)) return "";
+        return (
+          node.strings.join("") +
+          (node.values || []).map((/** @type {any} */ v) => serializeStrings(v)).join("")
+        );
+      };
+
+      const fullMarkup = serializeStrings(tpl);
+      assert.ok(fullMarkup.includes("ha-code-editor"));
+      assert.ok(fullMarkup.includes("form-label"));
+
+      // Locate the dual_pane_main_width selector bindings in the template
+      const widthDisabledIdx = strings.findIndex((/** @type {string} */ s) =>
+        s.includes(".disabled=")
+      );
+      assert.ok(widthDisabledIdx >= 0);
+      // The first .value= before .disabled= in that selector is dualPaneMainWidth
+      assert.equal(values[widthDisabledIdx - 1], 75);
+      assert.equal(values[widthDisabledIdx], false);
+
+      // Reset icon button should not have icon-button-disabled when dual_pane is a template and width != 50
+      const resetClassIdx = strings.findIndex((/** @type {string} */ s) =>
+        s.includes('class="icon-button ')
+      );
+      assert.ok(resetClassIdx >= 0);
+      assert.equal(values[resetClassIdx], "");
+    });
+  });
 });

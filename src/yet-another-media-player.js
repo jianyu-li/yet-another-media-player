@@ -1178,6 +1178,32 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         overrides: {},
       };
     }
+    const raw = this.config?.dual_pane;
+    if (
+      typeof raw === "string" &&
+      (raw.includes("{{") || raw.includes("{%") || raw.trim().startsWith("[[["))
+    ) {
+      let resolved = this._dualPaneResolveCache?.["card"]?.value;
+      if (resolved === undefined && raw.trim().startsWith("[[[")) {
+        try {
+          resolved =
+            typeof this._templateController?.evaluateJsTemplate === "function"
+              ? this._templateController.evaluateJsTemplate(raw)
+              : evaluateJsTemplate(raw, this.hass, this._getTemplateContext());
+        } catch (e) {
+          // Ignore sync evaluation error
+        }
+      }
+      if (resolved === undefined || resolved === null) {
+        return {
+          enabled: false,
+          cardType: null,
+          mainWidth: DEFAULT_DUAL_PANE_MAIN_WIDTH,
+          overrides: {},
+        };
+      }
+      return resolveDualPaneConfig({ ...(this.config || {}), dual_pane: resolved });
+    }
     return resolveDualPaneConfig(this.config || {});
   }
 
@@ -1223,12 +1249,17 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   _getSecondaryPaneConfig() {
     if (!this._isDualPaneEnabled) return null;
-    if (this._dualPaneSecondaryConfigFor === this.config) {
+    const resolved = this._dualPaneResolved;
+    const resolvedKey = JSON.stringify(resolved);
+    if (
+      this._dualPaneSecondaryConfigFor === this.config &&
+      this._dualPaneSecondaryConfigKey === resolvedKey
+    ) {
       return this._dualPaneSecondaryConfigCache;
     }
-    const resolved = this._dualPaneResolved;
     const rawSecondary = buildSecondaryPaneConfig(this.config || {}, resolved);
     this._dualPaneSecondaryConfigFor = this.config;
+    this._dualPaneSecondaryConfigKey = resolvedKey;
     this._dualPaneSecondaryConfigCache = rawSecondary || null;
     return this._dualPaneSecondaryConfigCache;
   }
@@ -1486,6 +1517,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._fullScreenResolveCache = {};
     this._showChipRowTemplateValue = {};
     this._showChipRowResolveCache = {};
+    this._dualPaneTemplateValue = {};
+    this._dualPaneResolveCache = {};
     this._transferQueuePendingTarget = null;
     this._transferQueueStatus = null;
     this._hasTransferQueueForCurrent = false;
@@ -1688,6 +1721,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._fullScreenResolveCache = this._templateController.fullScreenResolveCache;
     this._showChipRowTemplateValue = this._templateController.showChipRowTemplateValue;
     this._showChipRowResolveCache = this._templateController.showChipRowResolveCache;
+    this._dualPaneTemplateValue = this._templateController.dualPaneTemplateValue;
+    this._dualPaneResolveCache = this._templateController.dualPaneResolveCache;
     this._maResolveCache = this._templateController.maResolveCache;
     this._volResolveCache = this._templateController.volResolveCache;
     this._remoteResolveCache = this._templateController.remoteResolveCache;
@@ -1727,6 +1762,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this.dualPaneSessionEntities = [];
     this.dualPaneAutoEntities = [];
     this._dualPaneSecondaryConfigFor = null;
+    this._dualPaneSecondaryConfigKey = null;
     this._dualPaneSecondaryConfigCache = null;
     this._lastAppliedDualPaneConfig = null;
     this._lastAppliedDualPaneConfigKey = "";
@@ -3358,6 +3394,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._explicitShowChipRow = rawConfig?.show_chip_row ?? null;
     this._explicitHideMenuPlayer = rawConfig?.hide_menu_player !== undefined;
     const oldConfig = this.config;
+    const oldCardType = oldConfig ? this._cardType : null;
     const templateName = rawConfig.template || "custom";
     const templateBase = getTemplatePresetDefaults(templateName);
     const definedRaw = Object.fromEntries(
@@ -3385,6 +3422,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     }
     this.config = config;
     this._dualPaneSecondaryConfigFor = null;
+    this._dualPaneSecondaryConfigKey = null;
     this._dualPaneSecondaryConfigCache = null;
     const configuredSet = new Set(
       (config.entities || [])
@@ -3511,6 +3549,11 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._displayTimestamps = !!config.display_timestamps;
     // Keep search filters on submit
     this._keepFiltersOnSearch = !!config.keep_filters_on_search;
+    if (oldCardType && oldCardType !== this._cardType) {
+      this._clearMenuFlagsForTinyMode();
+      this._tinyChipOverlayOpen = false;
+      this._upcomingFilterActive = false;
+    }
     if (this._cardType === "tiny") {
       this._clearMenuFlagsForTinyMode();
       this._tinyChipOverlayOpen = false;
@@ -5481,6 +5524,9 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._syncTemplateSubscriptions('lock_screen_controls', currentContext, this.config?.lock_screen_controls);
     this._syncTemplateSubscriptions('full_screen', currentContext, this.config?.full_screen);
     this._syncTemplateSubscriptions('show_chip_row', currentContext, this.config?.show_chip_row);
+    if (!this._isDualPaneSecondary) {
+      this._syncTemplateSubscriptions('dual_pane', currentContext, this.config?.dual_pane);
+    }
     this._syncEntityTemplateSubscriptions('ma', currentContext);
     this._syncEntityTemplateSubscriptions('vol', currentContext);
     this._syncEntityTemplateSubscriptions('remote', currentContext);

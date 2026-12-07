@@ -28,12 +28,15 @@ export function renderBehaviorTab() {
       this._config.expand_on_search !== true);
 
   const dualPaneResolved = resolveDualPaneConfig(this._config);
+  const isDualPaneTemplate = this._isTemplateMode("dual_pane", this._config.dual_pane);
   const dualPaneValue =
     dualPaneResolved && dualPaneResolved.enabled && dualPaneResolved.cardType
       ? dualPaneResolved.cardType
       : "none";
-  const dualPaneEnabled = dualPaneValue !== "none";
-  const dualPaneMainWidth = dualPaneResolved?.mainWidth ?? DEFAULT_DUAL_PANE_MAIN_WIDTH;
+  const dualPaneEnabled = dualPaneValue !== "none" || isDualPaneTemplate;
+  const dualPaneMainWidth = isDualPaneTemplate
+    ? normalizeDualPaneMainWidth(this._config?.dual_pane_main_width)
+    : (dualPaneResolved?.mainWidth ?? DEFAULT_DUAL_PANE_MAIN_WIDTH);
   const primaryCardType = normalizeCardType(this._config?.card_type);
   const hasIsolatedDualPaneEntities = Boolean(dualPaneResolved?.overrides?.entities);
   const allDualPaneOptions = [
@@ -80,7 +83,10 @@ export function renderBehaviorTab() {
           opt.value === "none" || opt.value !== primaryCardType || opt.value === dualPaneValue
       );
   const showSameTypeWarning =
-    !hasIsolatedDualPaneEntities && dualPaneValue !== "none" && dualPaneValue === primaryCardType;
+    !isDualPaneTemplate &&
+    !hasIsolatedDualPaneEntities &&
+    dualPaneValue !== "none" &&
+    dualPaneValue === primaryCardType;
 
   const onDualPaneChange = (e) => {
     const newVal = e.detail?.value;
@@ -236,22 +242,59 @@ export function renderBehaviorTab() {
         </div>
         <div class="config-subtitle">${localize("editor.subtitles.card_type")}</div>
       </div>
-      <div class="form-row" data-search-keys="dual_pane dual_pane_card_type secondary pane side">
-        <div style="display: flex; align-items: center; gap: 8px;">
-          <ha-selector
-            style="flex: 1;"
-            .hass=${this.hass}
-            .selector=${{
-              select: {
-                mode: "dropdown",
-                options: dualPaneOptions,
-              },
-            }}
-            .value=${dualPaneValue}
-            label="${localize("editor.fields.dual_pane")}"
-            @value-changed=${onDualPaneChange}
-          ></ha-selector>
-          ${this._renderTemplateIndicator ? this._renderTemplateIndicator("dual_pane") : ""}
+      <div
+        class="form-row"
+        data-search-keys="dual_pane dual_pane_card_type secondary pane side none default search group_players players up_next remote_control tiny"
+      >
+        <div class="editor-field-wrapper">
+          ${
+            isDualPaneTemplate
+              ? html`
+                  <div class="grow-children" style="flex-direction: column;">
+                    <span class="form-label">${localize("editor.fields.dual_pane")}</span>
+                    <ha-code-editor
+                      lint
+                      .hass=${this.hass}
+                      mode="jinja2"
+                      autocomplete-entities
+                      label="${localize("editor.fields.dual_pane")}"
+                      .value=${
+                        typeof this._config.dual_pane === "string" ? this._config.dual_pane : ""
+                      }
+                      @value-changed=${(e) => this._updateConfig("dual_pane", e.detail.value)}
+                    ></ha-code-editor>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateIndicator ? this._renderTemplateIndicator("dual_pane") : ""}
+                    ${this._renderTemplateToggle("dual_pane", this._config.dual_pane, (v) =>
+                      this._updateConfig("dual_pane", v)
+                    )}
+                  </div>
+                `
+              : html`
+                  <div class="grow-children">
+                    <ha-selector
+                      .hass=${this.hass}
+                      class="full-width"
+                      .selector=${{
+                        select: {
+                          mode: "dropdown",
+                          options: dualPaneOptions,
+                        },
+                      }}
+                      .value=${dualPaneValue}
+                      label="${localize("editor.fields.dual_pane")}"
+                      @value-changed=${onDualPaneChange}
+                    ></ha-selector>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateIndicator ? this._renderTemplateIndicator("dual_pane") : ""}
+                    ${this._renderTemplateToggle("dual_pane", this._config.dual_pane, (v) =>
+                      this._updateConfig("dual_pane", v)
+                    )}
+                  </div>
+                `
+          }
         </div>
         <div class="config-subtitle">${localize("editor.subtitles.dual_pane")}</div>
         ${
