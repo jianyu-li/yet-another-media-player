@@ -1754,6 +1754,123 @@ describe("True Dual Pane Mode", () => {
           "--yamp-dual-pane-primary-fr: 33.33fr; --yamp-dual-pane-secondary-fr: 66.67fr;"
         );
       });
+
+      it("treats un-evaluated Jinja2 and JS template strings as disabled in resolveDualPaneConfig", () => {
+        for (const tpl of [
+          "{{ 'search' if is_playing else 'none' }}",
+          "{% if is_playing %}up_next{% else %}none{% endif %}",
+          "[[[ return is_playing ? 'search' : false; ]]]",
+        ]) {
+          assert.deepEqual(resolveDualPaneConfig({ dual_pane: tpl }), {
+            enabled: false,
+            cardType: null,
+            mainWidth: 50,
+            overrides: {},
+          });
+        }
+      });
+
+      it("resolves Jinja2 dual_pane template from _dualPaneResolveCache once populated", () => {
+        card.config = {
+          entities: ["media_player.living_room"],
+          dual_pane: "{{ 'up_next' if is_playing else 'search' }}",
+        };
+        assert.deepEqual(card._dualPaneResolved, {
+          enabled: false,
+          cardType: null,
+          mainWidth: 50,
+          overrides: {},
+        });
+        assert.equal(card._isDualPaneEnabled, false);
+
+        card._dualPaneResolveCache["card"] = { value: "up_next", ts: Date.now() };
+        assert.equal(card._isDualPaneEnabled, true);
+        assert.equal(card._dualPaneResolved.cardType, "up_next");
+      });
+
+      it("synchronously evaluates JS dual_pane templates returning strings, booleans, and override objects", () => {
+        card.hass = {
+          states: {
+            "media_player.living_room": { state: "playing", attributes: {} },
+          },
+        };
+        card.config = {
+          entities: ["media_player.living_room"],
+          dual_pane: "[[[ return is_playing ? 'search' : false; ]]]",
+        };
+        assert.equal(card._isDualPaneEnabled, true);
+        assert.equal(card._dualPaneResolved.cardType, "search");
+
+        card.config = {
+          entities: ["media_player.living_room"],
+          dual_pane: "[[[ return false; ]]]",
+        };
+        assert.equal(card._isDualPaneEnabled, false);
+        assert.equal(card._dualPaneResolved.cardType, null);
+
+        card.config = {
+          entities: ["media_player.living_room"],
+          dual_pane: "[[[ return null; ]]]",
+          dual_pane_card_type: "group_players",
+        };
+        assert.equal(card._isDualPaneEnabled, false);
+        assert.equal(card._dualPaneResolved.cardType, null);
+
+        card.config = {
+          entities: ["media_player.living_room"],
+          dual_pane: "[[[ return { card_type: 'up_next', main_width: 65 }; ]]]",
+        };
+        assert.equal(card._isDualPaneEnabled, true);
+        assert.equal(card._dualPaneResolved.cardType, "up_next");
+        assert.equal(card._dualPaneResolved.mainWidth, 65);
+      });
+
+      it("invalidates _getSecondaryPaneConfig when resolved dual_pane template value changes without config ref change", () => {
+        card.config = {
+          entities: ["media_player.living_room"],
+          dual_pane: "{{ 'search' }}",
+        };
+        card._dualPaneResolveCache["card"] = { value: "search", ts: Date.now() };
+        const firstSecondary = card._getSecondaryPaneConfig();
+        assert.equal(firstSecondary?.card_type, "search");
+
+        // Same resolved value keeps cached object identity
+        assert.equal(card._getSecondaryPaneConfig(), firstSecondary);
+
+        // Changing resolved template value invalidates and rebuilds without replacing card.config
+        card._dualPaneResolveCache["card"] = { value: "up_next", ts: Date.now() };
+        const secondSecondary = card._getSecondaryPaneConfig();
+        assert.notEqual(secondSecondary, firstSecondary);
+        assert.equal(secondSecondary?.card_type, "up_next");
+      });
+
+      it("clears stale overlay flags when a secondary pane card_type changes dynamically via setConfig", () => {
+        card.isDualPaneSecondary = true;
+        card.setConfig({
+          entities: ["media_player.living_room"],
+          card_type: "search",
+        });
+        card._upcomingFilterActive = true;
+        assert.equal(card._showEntityOptions, true);
+        assert.equal(card._showSearchInSheet, true);
+
+        card.setConfig({
+          entities: ["media_player.living_room"],
+          card_type: "group_players",
+        });
+        assert.equal(card._showSearchInSheet, false);
+        assert.equal(card._upcomingFilterActive, false);
+        assert.equal(card._showGrouping, true);
+        assert.equal(card._showEntityOptions, true);
+
+        card.setConfig({
+          entities: ["media_player.living_room"],
+          card_type: "default",
+        });
+        assert.equal(card._showGrouping, false);
+        assert.equal(card._showRemoteControl, false);
+        assert.equal(card._showEntityOptions, false);
+      });
     });
   });
 });

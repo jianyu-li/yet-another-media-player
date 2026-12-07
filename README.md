@@ -46,7 +46,7 @@ Below you will find a list of all configuration options.
 | **Entities**               |              |              |             |                                                                                                 |
 | `type`                     | string       | Yes          | —           | `custom:yet-another-media-player`                                                               |
 | `card_type`               | choice       | No           | `default`   | Card interface mode: `default` (or `standard`) for standard player, `tiny` (or `tiny_player`) for ultra-compact single-row player bar, `search` for search card, `players` (or `group_players`) for players management, `up_next` for upcoming queue, or `remote_control` for remote pad (see [Dual Pane Mode](#dual-pane-mode)) |
-| `dual_pane`               | boolean/string/object | No  | `false`     | Embed a synchronized secondary card side-by-side in a responsive dual-pane layout. Accepts a boolean, target card type string (e.g. `search`), or full override object (see [Dual Pane Mode](#dual-pane-mode)) |
+| `dual_pane`               | boolean/string/object | No  | `false`     | Embed a synchronized secondary card side-by-side in a responsive dual-pane layout. Accepts a boolean, target card type string (e.g. `search`), or full override object ([Supports Templates](#template-support), see [Dual Pane Mode](#dual-pane-mode)) |
 | `dual_pane_card_type`     | string       | No           | `""`        | Secondary pane card type when `dual_pane: true` is configured (`search`, `players`/`group_players`, `up_next`, `remote_control`, `tiny`, `default`) (see [Dual Pane Mode](#dual-pane-mode)) |
 | `dual_pane_main_width`    | number       | No           | `50`        | Percentage of card width allocated to the main (primary) pane in dual-pane mode (`20`–`80`; side pane receives `100 - dual_pane_main_width`) (see [Dual Pane Mode](#dual-pane-mode)) |
 | `entities`                 | string/array | Yes          | —           | List of your media player entities                                                              |
@@ -920,6 +920,18 @@ dual_pane:
   show_chip_row: in_menu
 ```
 
+#### Template Support
+
+`dual_pane` also [supports templates](#template-support) (Jinja2 and JavaScript). Templates can return a card type string (such as `"search"`, `"group_players"`, `"up_next"`, `"remote_control"`, `"tiny"`, or `"default"`), `"none"` / `false` to disable the secondary pane, `true` (paired with `dual_pane_card_type`), or—in JavaScript templates—a full `dual_pane` override object:
+
+```yaml
+type: custom:yet-another-media-player
+entities:
+  - media_player.living_room_speaker
+dual_pane: >
+  {{ 'up_next' if is_playing else 'search' }}
+```
+
 #### Supported Secondary Card Types
 
 The secondary pane supports all canonical YAMP `card_type` interfaces:
@@ -1035,6 +1047,7 @@ The following configuration keys support templates:
 - **`control_layout`**: Dynamically select the control layout style (`classic` or `modern`).
 - **`card_layout`**: Dynamically select the card layout (`standard` or `landscape`).
 - **`show_chip_row`**: Dynamically control chip row visibility mode (`auto`, `always`, `in_menu`, or `in_menu_on_idle`).
+- **`dual_pane`**: Dynamically enable, disable, or switch the secondary dual-pane card type (`search`, `group_players`, `up_next`, `remote_control`, `tiny`, `default`, `none`/`false`, or an override object in JS templates).
 - **`in_menu`**: Dynamically determine where an action is placed (`true`, `false`, or `hidden`).
 - **`lrclib_url`**: Dynamically resolve the LRCLIB lyrics API base URL.
 - **`image_url` / `missing_art_url`**: (Inside `media_artwork_overrides`) Dynamically determine artwork.

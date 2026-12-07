@@ -113,6 +113,11 @@ export class TemplateController {
     /** @type {Record<string, { value: string, ts: number }>} */
     this.showChipRowResolveCache = {};
 
+    /** @type {Record<string, { template: string, resolved: string | null }>} */
+    this.dualPaneTemplateValue = {};
+    /** @type {Record<string, { value: any, ts: number }>} */
+    this.dualPaneResolveCache = {};
+
     /** @type {Record<string, string>} */
     this.contextKeyMap = {};
   }
@@ -210,6 +215,12 @@ export class TemplateController {
         cache: this.showChipRowResolveCache,
       };
     }
+    if (type === "dual_pane") {
+      return {
+        templateVals: this.dualPaneTemplateValue,
+        cache: this.dualPaneResolveCache,
+      };
+    }
     return null;
   }
 
@@ -282,6 +293,7 @@ export class TemplateController {
               type === "lock_screen_controls" ||
               type === "full_screen" ||
               type === "show_chip_row" ||
+              type === "dual_pane" ||
               type === "hidden_controls" ||
               type === "disable_auto_select"
             ) {
@@ -311,6 +323,7 @@ export class TemplateController {
               type === "lock_screen_controls" ||
               type === "full_screen" ||
               type === "show_chip_row" ||
+              type === "dual_pane" ||
               type === "hidden_controls" ||
               type === "disable_auto_select"
             ) {
@@ -646,7 +659,8 @@ export class TemplateController {
       type === "lyrics_background_fade" ||
       type === "lock_screen_controls" ||
       type === "full_screen" ||
-      type === "show_chip_row"
+      type === "show_chip_row" ||
+      type === "dual_pane"
     ) {
       processItem("card", rawConfigData);
     } else if (type === "action_in_menu") {

@@ -310,6 +310,7 @@ export const TEMPLATE_SUPPORTED_FIELDS = Object.freeze(
     "remote_platform",
     "remote_commands",
     "disable_auto_select",
+    "dual_pane",
     "lrclib_url",
   ])
 );
@@ -810,7 +811,13 @@ export function resolveDualPaneConfig(config = {}) {
   // Case 2: String config.dual_pane
   if (typeof dp === "string") {
     const trimmed = dp.trim();
-    if (!trimmed || isDualPaneDisabledString(trimmed)) {
+    if (
+      !trimmed ||
+      isDualPaneDisabledString(trimmed) ||
+      trimmed.includes("{{") ||
+      trimmed.includes("{%") ||
+      trimmed.startsWith("[[[")
+    ) {
       return disabledResult;
     }
     if (isDualPaneTrueString(trimmed)) {

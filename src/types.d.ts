@@ -534,6 +534,8 @@ export declare class TemplateController {
   fullScreenResolveCache: Record<string, TemplateResolveCacheEntry<string | boolean>>;
   showChipRowTemplateValue: Record<string, TemplateValueEntry>;
   showChipRowResolveCache: Record<string, TemplateResolveCacheEntry>;
+  dualPaneTemplateValue: Record<string, TemplateValueEntry>;
+  dualPaneResolveCache: Record<string, TemplateResolveCacheEntry<any>>;
   contextKeyMap: Record<string, string>;
   hostConnected(): void;
   hostDisconnected(): void;
@@ -1197,6 +1199,7 @@ export interface YetAnotherMediaPlayerCard {
   _lastAppliedDualPaneConfig?: Record<string, any> | null;
   _lastAppliedDualPaneConfigKey?: string;
   _dualPaneSecondaryConfigFor?: Record<string, any> | null;
+  _dualPaneSecondaryConfigKey?: string | null;
   _syncDualPaneSecondaryProps?: (changedProps: Map<string | number | symbol, unknown>) => void;
   _resetDedicatedOverlaySheet?: (options?: { resetQuickMenu?: boolean }) => boolean;
   templateController?: TemplateController;

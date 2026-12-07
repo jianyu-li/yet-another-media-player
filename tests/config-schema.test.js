@@ -220,6 +220,7 @@ describe("config-schema", () => {
         "music_assistant_entity",
         "volume_entity",
         "remote_entity",
+        "dual_pane",
         "lrclib_url",
       ];
       expectedFields.forEach((field) => {
@@ -247,6 +248,7 @@ describe("config-schema", () => {
       assert.equal(isFieldTemplateSupported("always_collapsed"), true);
       assert.equal(isFieldTemplateSupported("card_layout"), true);
       assert.equal(isFieldTemplateSupported("control_layout"), true);
+      assert.equal(isFieldTemplateSupported("dual_pane"), true);
       assert.equal(isFieldTemplateSupported("volume_step"), false);
       assert.equal(isFieldTemplateSupported("entities"), false);
       assert.equal(isFieldTemplateSupported("template"), false);
