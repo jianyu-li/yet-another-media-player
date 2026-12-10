@@ -780,6 +780,51 @@ export const menusSheetsStyles = css`
     border-bottom: 1px solid var(--divider-color, var(--yamp-overlay-divider));
   }
 
+  /* Fixed-width playing indicator column immediately left of volume in list mode */
+  .group-player-playing-slot {
+    width: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* Compact inline playing indicator in group players menu */
+  .group-player-playing-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    height: 12px;
+    flex-shrink: 0;
+    color: var(--custom-accent, currentColor);
+  }
+
+  .group-player-playing-indicator .bar {
+    width: 2px;
+    background: currentColor;
+    border-radius: 1px;
+  }
+
+  .group-player-playing-indicator .bar:nth-child(1) {
+    animation: chipPlayingBar1 0.8s ease-in-out 0s infinite;
+  }
+
+  .group-player-playing-indicator .bar:nth-child(2) {
+    animation: chipPlayingBar2 0.6s ease-in-out 0.15s infinite;
+  }
+
+  .group-player-playing-indicator .bar:nth-child(3) {
+    animation: chipPlayingBar3 0.7s ease-in-out 0.3s infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .group-player-playing-indicator .bar {
+      animation: none;
+      height: 6px;
+    }
+  }
+
   .grid-group-card {
     grid-column: 1 / -1;
     display: flex;

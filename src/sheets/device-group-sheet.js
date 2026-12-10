@@ -3,6 +3,21 @@ import { localize } from "../localize/localize.js";
 import { getEntityName, searchMediaPlayers } from "../yamp-utils.js";
 
 /**
+ * Render a compact inline equalizer-bar playing indicator next to entity text.
+ * @param {boolean} isPlaying
+ */
+function renderGroupPlayerPlayingIndicator(isPlaying) {
+  if (!isPlaying) return nothing;
+  return html`
+    <span class="group-player-playing-indicator" aria-hidden="true">
+      <span class="bar"></span>
+      <span class="bar"></span>
+      <span class="bar"></span>
+    </span>
+  `;
+}
+
+/**
  * Render the Speaker Grouping / Multi-room sheet.
  * @this {import("../types.d.ts").YetAnotherMediaPlayerCard}
  */
@@ -656,6 +671,15 @@ export function renderGroupingSheet() {
 
     const entityObj = entityIdx >= 0 ? this.entityObjs?.[entityIdx] : null;
     const transient = entityObj?.transient;
+    const playbackEntityId =
+      entityIdx >= 0 && typeof this._getEntityForPurpose === "function"
+        ? this._getEntityForPurpose(entityIdx, "playback_control")
+        : actualGroupId || id;
+    const playbackState = this.hass?.states?.[playbackEntityId];
+    const isPlaying =
+      typeof this._isEntityPlaying === "function"
+        ? this._isEntityPlaying(playbackState)
+        : ["playing", "buffering"].includes(playbackState?.state?.toLowerCase?.());
 
     if (isGridMode) {
       const isDisabled = isToggleDisabled;
@@ -757,6 +781,7 @@ export function renderGroupingSheet() {
               style="display:inline-flex;align-items:center;justify-content:center;gap:4px;"
             >
               <span>${name}</span>
+              ${renderGroupPlayerPlayingIndicator(isPlaying)}
             </span>
           </div>
         </div>
@@ -809,6 +834,9 @@ export function renderGroupingSheet() {
           </div>
           <div style="font-size:0.8em; opacity:0.7; text-align:left;">${stateLabel}</div>
         </div>
+        <span class="group-player-playing-slot" aria-hidden="true">
+          ${renderGroupPlayerPlayingIndicator(isPlaying)}
+        </span>
         <div
           style="flex:1.8;display:flex;align-items:center;gap:4px;margin:0 4px; min-width:140px;"
         >

@@ -2796,4 +2796,88 @@ describe("Group Players Menu - Transfer Queue Button", () => {
       );
     });
   });
+
+  describe("Group Players Playing Indicator", () => {
+    /**
+     * @param {any} obj
+     * @param {string} name
+     */
+    function findPlayerRowByName(obj, name) {
+      if (!obj) return null;
+      if (typeof obj === "object" && obj.strings && Array.isArray(obj.values)) {
+        if (obj.values.some((v) => typeof v === "string" && v.includes(name))) {
+          return obj;
+        }
+      }
+      if (Array.isArray(obj)) {
+        for (const item of obj) {
+          const res = findPlayerRowByName(item, name);
+          if (res) return res;
+        }
+      } else if (typeof obj === "object" && obj.values) {
+        return findPlayerRowByName(obj.values, name);
+      }
+      return null;
+    }
+
+    it("renders playing indicator in aligned slot left of volume in list mode when playing", () => {
+      Object.defineProperty(card, "_isGridMode", { value: false, configurable: true });
+      card.hass.states["media_player.kitchen"].state = "playing";
+      card.hass.states["media_player.bedroom"].state = "idle";
+
+      const template = renderGroupingSheet.call(card);
+      const kitchenRow = findPlayerRowByName(template.values, "Kitchen");
+      const bedroomRow = findPlayerRowByName(template.values, "Bedroom");
+
+      assert.ok(kitchenRow, "Kitchen row should be rendered");
+      assert.ok(bedroomRow, "Bedroom row should be rendered");
+
+      const kitchenHtml = extractTemplateHtml(kitchenRow);
+      const bedroomHtml = extractTemplateHtml(bedroomRow);
+
+      assert.ok(
+        kitchenHtml.includes("group-player-playing-slot"),
+        "List mode row should render group-player-playing-slot"
+      );
+      assert.ok(
+        bedroomHtml.includes("group-player-playing-slot"),
+        "Idle list mode row should also render group-player-playing-slot for column alignment"
+      );
+      assert.ok(
+        kitchenHtml.includes("group-player-playing-indicator"),
+        "Playing entity should render group-player-playing-indicator in list mode"
+      );
+      assert.strictEqual(
+        bedroomHtml.includes("group-player-playing-indicator"),
+        false,
+        "Idle entity should not render group-player-playing-indicator in list mode"
+      );
+    });
+
+    it("renders inline playing indicator next to entity name in grid mode when playing", () => {
+      Object.defineProperty(card, "_isGridMode", { value: true, configurable: true });
+      card.hass.states["media_player.kitchen"].state = "buffering";
+      card.hass.states["media_player.bedroom"].state = "paused";
+
+      const template = renderGroupingSheet.call(card);
+      const kitchenRow = findPlayerRowByName(template.values, "Kitchen");
+      const bedroomRow = findPlayerRowByName(template.values, "Bedroom");
+
+      assert.ok(kitchenRow, "Kitchen grid item should be rendered");
+      assert.ok(bedroomRow, "Bedroom grid item should be rendered");
+
+      const kitchenHtml = extractTemplateHtml(kitchenRow);
+      const bedroomHtml = extractTemplateHtml(bedroomRow);
+
+      assert.ok(
+        kitchenHtml.includes("group-player-playing-indicator"),
+        "Buffering entity should render group-player-playing-indicator in grid mode"
+      );
+      assert.strictEqual(
+        bedroomHtml.includes("group-player-playing-indicator"),
+        false,
+        "Paused entity should not render group-player-playing-indicator in grid mode"
+      );
+    });
+  });
 });
