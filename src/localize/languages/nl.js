@@ -313,6 +313,10 @@ export default {
         "Verschuif de timing van de songtekstmarkering. Positieve waarden versnellen het, negatieve waarden vertragen het (standaard: 0).",
       lrclib_url:
         "Aangepaste basis-URL voor de LRCLIB-songteksten-API (standaard https://lrclib.net). Handig voor zelf-gehoste instanties.",
+      music_assistant_username:
+        "Optionele Music Assistant-gebruikersnaam die wordt meegegeven aan zoek-, bibliotheek-, wachtrij- en afspeelacties voor providerfiltering per gebruiker (ondersteunt sjablonen).",
+      entity_music_assistant_username:
+        "Optionele overschrijving van de Music Assistant-gebruikersnaam voor deze entiteit (valt terug op de kaartinstelling; ondersteunt sjablonen).",
       lyrics_background_fade:
         "Pas de achtergrondvervaging en dim-dekking van de songtekst-overlay aan (0% voor transparant artwork, 100% voor een effen achtergrond).",
       background_fade:
@@ -393,6 +397,7 @@ export default {
       lyrics_source: "Songtekstbron",
       lyrics_pre_roll: "Songtekst Pre-Roll (seconden)",
       lrclib_url: "LRCLIB API-URL",
+      music_assistant_username: "Music Assistant-gebruikersnaam",
       lyrics_background_fade: "Songtekst achtergrondvervaging",
       background_fade: "Achtergrondvervaging",
       blurred_artwork: "Vervaagde afbeelding",

@@ -104,6 +104,7 @@ Below you will find a list of all configuration options.
 | `hide_search_headers_on_idle` | boolean    | No           | `false`     | Hide search input and filters when the player is idle                                           |
 | `dismiss_search_on_play`   | boolean      | No           | `true`      | When `false`, prevents the search screen from dismissing automatically when an item starts playing |
 | `disable_mass_queue`       | boolean      | No           | `false`     | Disable the optional mass_queue integration even if it is installed |
+| `music_assistant_username` | string       | No           | `""`        | Optional Music Assistant username (card-level or per-entity) passed to search, library, queue, and playback actions for multi-user provider filtering ([Supports Templates](#template-support)) |
 |                                                                                                 |
 | **Look and Feel**          |              |              |             |                                                                                                 |
 | `template`                 | choice       | No           | `custom`    | Apply a predefined card layout template; see [Card Templates](#card-templates)                  |
@@ -1037,6 +1038,7 @@ The following configuration keys support templates:
 - **`navigation_path`**: Create dynamic navigation URLs (e.g., search IMDb or Genius).
 - **`volume_entity`**: Dynamically select which entity controls volume for a specific player.
 - **`music_assistant_entity`**: Dynamically select the companion Music Assistant entity.
+- **`music_assistant_username`**: Dynamically resolve the Music Assistant username passed to search, library, queue, and playback actions for multi-user provider filtering.
 - **`disable_auto_select`**: Conditionally prevent an entity from auto-selecting or waking from idle when playback starts (e.g., based on active source or device state).
 - **`remote_entity`**: Dynamically select which remote entity to use for remote controls.
 - **`remote_platform`**: Dynamically determine or override the remote platform (e.g. `"androidtv_remote"`).

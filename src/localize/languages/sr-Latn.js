@@ -299,6 +299,10 @@ export default {
         "Podesi tajming isticanja teksta pesme. Pozitivne vrednosti ubrzavaju, negativne usporavaju (podrazumevano: 0).",
       lrclib_url:
         "Prilagođeni osnovni URL za LRCLIB API tekstova (podrazumevano https://lrclib.net). Korisno za samohostovane instance.",
+      music_assistant_username:
+        "Opciono korisničko ime za Music Assistant koje se prosleđuje radnjama pretrage, biblioteke, reda i reprodukcije radi višekorisničkog filtriranja provajdera (podržava šablone).",
+      entity_music_assistant_username:
+        "Opciona zamena korisničkog imena za Music Assistant za ovaj entitet (podrazumevano koristi podešavanje kartice; podržava šablone).",
       lyrics_background_fade:
         "Podesi zatamnjenje pozadine i neprozirnost sloja teksta pesme (0% za providan omot, 100% za punu pozadinu).",
       background_fade: "Prilagodite neprozirnost prekrivanja pozadine i preliva omota (0-100%).",
@@ -373,6 +377,7 @@ export default {
       lyrics_source: "Izvor teksta pesme",
       lyrics_pre_roll: "Predhodni pomak teksta (sekunde)",
       lrclib_url: "URL za LRCLIB API",
+      music_assistant_username: "Music Assistant korisničko ime",
       lyrics_background_fade: "Zatamnjenje pozadine teksta pesme",
       background_fade: "Prelivanje pozadine",
       blurred_artwork: "Zamućen omot",

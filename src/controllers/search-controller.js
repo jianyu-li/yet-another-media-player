@@ -548,6 +548,21 @@ export class SearchController {
       this.host._similarTracksStatus = "loading";
       this.host?.requestUpdate?.();
       try {
+        let maUsername = null;
+        if (typeof this.host?._getResolvedMusicAssistantUsernameSync === "function") {
+          const syncVal = this.host._getResolvedMusicAssistantUsernameSync(
+            this.host._selectedIndex
+          );
+          if (syncVal !== undefined) {
+            maUsername = syncVal;
+          } else if (typeof this.host?._resolveMusicAssistantUsername === "function") {
+            maUsername = await this.host._resolveMusicAssistantUsername(this.host._selectedIndex);
+            if (opToken !== this._similarOpToken) return;
+          }
+        } else if (typeof this.host?._resolveMusicAssistantUsername === "function") {
+          maUsername = await this.host._resolveMusicAssistantUsername(this.host._selectedIndex);
+          if (opToken !== this._similarOpToken) return;
+        }
         /** @type {Record<string, any>} */
         const playParams = {
           entity_id: maState.entity_id,
@@ -558,6 +573,9 @@ export class SearchController {
         };
         if (!trackUri && mockItem?.media_artist) {
           playParams.artist = mockItem.media_artist;
+        }
+        if (maUsername) {
+          playParams.username = maUsername;
         }
         await this.host.hass.callService("music_assistant", "play_media", playParams);
         if (opToken !== this._similarOpToken) return;
@@ -703,12 +721,19 @@ export class SearchController {
       const configEntryId = await getMusicAssistantConfigEntryId(this.host.hass, entityId);
       if (!configEntryId) return null;
 
-      const serviceData = {
+      const maUsername = !extraParams?.username
+        ? await this.host._resolveMusicAssistantUsername?.(this.host._selectedIndex)
+        : null;
+
+      const serviceData = /** @type {Record<string, any>} */ ({
         name,
         media_type: [mediaType],
         ...(configEntryId && configEntryId !== "auto" ? { config_entry_id: configEntryId } : {}),
         ...extraParams,
-      };
+      });
+      if (maUsername && !serviceData.username) {
+        serviceData.username = maUsername;
+      }
 
       const msg = {
         type: "call_service",
@@ -1170,8 +1195,17 @@ export class SearchController {
       isRecommendations ? "_recommendations" : ""
     }_sort_${sortMode}`;
     const forceFetch = !!searchParams.force;
+    const syncUsername =
+      typeof this.host?._getResolvedMusicAssistantUsernameSync === "function"
+        ? this.host._getResolvedMusicAssistantUsernameSync(this.host._selectedIndex)
+        : null;
+    const hasKnownUsername = syncUsername !== undefined;
+    if (hasKnownUsername && syncUsername !== (this.host._lastResolvedMaUsername ?? null)) {
+      this.host._searchResultsByType = {};
+      this.host._lastResolvedMaUsername = syncUsername;
+    }
 
-    if (this.host._searchResultsByType[cacheKey] && !forceFetch) {
+    if (hasKnownUsername && this.host._searchResultsByType[cacheKey] && !forceFetch) {
       if (this.host._searchTimeoutHandle) {
         clearTimeout(this.host._searchTimeoutHandle);
         this.host._searchTimeoutHandle = null;
@@ -1216,6 +1250,17 @@ export class SearchController {
         searchEntityIdTemplate,
         this.host.currentEntityId
       );
+      const maUsername = hasKnownUsername
+        ? syncUsername
+        : ((await this.host._resolveMusicAssistantUsername?.(this.host._selectedIndex)) ?? null);
+      if (this.host._latestSearchToken !== searchToken) {
+        return;
+      }
+      if (maUsername !== (this.host._lastResolvedMaUsername ?? null)) {
+        this.host._searchResultsByType = {};
+        this.host._lastResolvedMaUsername = maUsername;
+      }
+      const usernameOpt = maUsername ? { username: maUsername } : {};
 
       let searchResponse;
 
@@ -1291,7 +1336,7 @@ export class SearchController {
           searchEntityId,
           mediaType,
           this.getSearchResultsLimit(),
-          { onChunk: progressiveUpdate }
+          { onChunk: progressiveUpdate, ...usernameOpt }
         );
         this.host._lastSearchUsedServerFavorites = false;
       } else if (isUpcoming) {
@@ -1322,6 +1367,7 @@ export class SearchController {
           mediaType,
           {
             ...searchParams,
+            ...usernameOpt,
             favorites: true,
             orderBy: orderBy !== "default" ? orderBy : undefined,
           },
@@ -1340,7 +1386,11 @@ export class SearchController {
           searchEntityId,
           mediaType === "favorites" ? null : mediaType,
           this.getSearchResultsLimit(),
-          { onChunk: progressiveUpdate, orderBy: orderBy !== "default" ? orderBy : undefined }
+          {
+            onChunk: progressiveUpdate,
+            orderBy: orderBy !== "default" ? orderBy : undefined,
+            ...usernameOpt,
+          }
         );
         if (!this.host._searchQuery || this.host._searchQuery.trim() === "") {
           this.host._initialFavoritesLoaded = true;
@@ -1354,7 +1404,11 @@ export class SearchController {
           searchEntityId,
           this.host._searchQuery,
           mediaType,
-          { ...searchParams, orderBy: orderBy !== "default" ? orderBy : undefined },
+          {
+            ...searchParams,
+            ...usernameOpt,
+            orderBy: orderBy !== "default" ? orderBy : undefined,
+          },
           this.getSearchResultsLimit()
         );
         this.host._lastSearchUsedServerFavorites = false;
@@ -1711,13 +1765,14 @@ export class SearchController {
       return;
     }
 
-    const targetEntityIdTemplate = this.host._getSearchEntityId(this.host._selectedIndex);
-    const targetEntityId = await this.host._resolveTemplateAtActionTime(
-      targetEntityIdTemplate,
-      this.host.currentEntityId
-    );
-
     try {
+      const targetEntityIdTemplate = this.host._getSearchEntityId(this.host._selectedIndex);
+      const targetEntityId = await this.host._resolveTemplateAtActionTime(
+        targetEntityIdTemplate,
+        this.host.currentEntityId
+      );
+      const maUsername = await this.host._resolveMusicAssistantUsername?.(this.host._selectedIndex);
+      /** @type {Record<string, any>} */
       const playParams = {
         entity_id: targetEntityId,
         media_id: item.media_content_id,
@@ -1726,6 +1781,9 @@ export class SearchController {
       };
       if (this.host._radioModeActive) {
         playParams.radio_mode = true;
+      }
+      if (maUsername) {
+        playParams.username = maUsername;
       }
 
       await this.host.hass.callService("music_assistant", "play_media", playParams);
@@ -1773,15 +1831,26 @@ export class SearchController {
       this.host._mediaSessionManager?.startPlaybackGesture(targetEntityId);
       if (isShow(item)) {
         await playAiRadioStation(this.host.hass, targetEntityId, item.station_id || item.item_id);
-      } else if (this.host._radioModeActive) {
-        await this.host.hass.callService("music_assistant", "play_media", {
-          entity_id: targetEntityId,
-          media_id: item.media_content_id,
-          media_type: item.media_content_type,
-          radio_mode: true,
-        });
       } else {
-        await playSearchedMedia(this.host.hass, targetEntityId, item);
+        const maUsername = await this.host._resolveMusicAssistantUsername?.(
+          this.host._selectedIndex
+        );
+        if (this.host._radioModeActive) {
+          await this.host.hass.callService("music_assistant", "play_media", {
+            entity_id: targetEntityId,
+            media_id: item.media_content_id,
+            media_type: item.media_content_type,
+            radio_mode: true,
+            ...(maUsername ? { username: maUsername } : {}),
+          });
+        } else {
+          await playSearchedMedia(this.host.hass, targetEntityId, item, {
+            username: maUsername,
+            isMusicAssistant:
+              Boolean(this.host._usingMusicAssistant) ||
+              Boolean(this.host._isMusicAssistantEntity?.()),
+          });
+        }
       }
       return true;
     } catch (error) {
@@ -2555,11 +2624,13 @@ export class SearchController {
     );
 
     try {
+      const maUsername = await this.host._resolveMusicAssistantUsername?.(this.host._selectedIndex);
       const favoritesResponse = await getFavorites(
         this.host.hass,
         searchEntityId,
         this.host._searchMediaClassFilter,
-        this.getSearchResultsLimit()
+        this.getSearchResultsLimit(),
+        maUsername ? { username: maUsername } : {}
       );
       const favorites = favoritesResponse.results || [];
       const favoriteUris = new Set(favorites.map((fav) => fav.media_content_id));

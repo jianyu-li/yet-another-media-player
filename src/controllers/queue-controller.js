@@ -7,8 +7,7 @@
  */
 
 import { isMusicAssistantEntity, getEntityName, getCachedSecureThumbnail } from "../yamp-utils.js";
-import { playMedia } from "../services/ha-media-services.js";
-import { getMassQueueConfigEntryId } from "../search-sheet.js";
+import { getMassQueueConfigEntryId, playSearchedMedia } from "../search-sheet.js";
 import { localize } from "../localize/localize.js";
 
 /**
@@ -563,12 +562,16 @@ export class QueueController {
   async getUpcomingQueueOriginal(hass, entityId, _limit = 20) {
     const currentHass = hass || this.host?.hass;
     try {
+      const maUsername = await this.host?._resolveMusicAssistantUsername?.(
+        this.host._selectedIndex
+      );
       const message = {
         type: "call_service",
         domain: "music_assistant",
         service: "get_queue",
         service_data: {
           entity_id: entityId,
+          ...(maUsername ? { username: maUsername } : {}),
         },
         return_response: true,
       };
@@ -1480,24 +1483,35 @@ export class QueueController {
   async queueMediaFromSearch(item) {
     const host = this.host;
     if (!host) return;
-    const targetEntityIdTemplate = host._getSearchEntityId?.(host._selectedIndex);
-    const targetEntityId = await host._resolveTemplateAtActionTime?.(
-      targetEntityIdTemplate,
-      host.currentEntityId
-    );
-    if (host._radioModeActive) {
-      host.hass?.callService("music_assistant", "play_media", {
-        entity_id: targetEntityId,
-        media_id: item.media_content_id,
-        media_type: item.media_content_type,
-        enqueue: "add",
-        radio_mode: true,
-      });
-    } else {
-      playMedia(host.hass, targetEntityId, item.media_content_id, item.media_content_type, "next");
-    }
+    try {
+      const targetEntityIdTemplate = host._getSearchEntityId?.(host._selectedIndex);
+      const targetEntityId = await host._resolveTemplateAtActionTime?.(
+        targetEntityIdTemplate,
+        host.currentEntityId
+      );
+      const maUsername = await host._resolveMusicAssistantUsername?.(host._selectedIndex);
+      if (host._radioModeActive) {
+        await host.hass?.callService("music_assistant", "play_media", {
+          entity_id: targetEntityId,
+          media_id: item.media_content_id,
+          media_type: item.media_content_type,
+          enqueue: "add",
+          radio_mode: true,
+          ...(maUsername ? { username: maUsername } : {}),
+        });
+      } else {
+        await playSearchedMedia(host.hass, targetEntityId, item, {
+          username: maUsername,
+          isMusicAssistant:
+            Boolean(host._usingMusicAssistant) || Boolean(host._isMusicAssistantEntity?.()),
+          enqueue: "next",
+        });
+      }
 
-    host._invalidateUpcomingCache?.();
-    host._showSearchSuccessToast?.();
+      host._invalidateUpcomingCache?.();
+      host._showSearchSuccessToast?.();
+    } catch (err) {
+      console.error("yamp: Error queueing media from search:", err);
+    }
   }
 }

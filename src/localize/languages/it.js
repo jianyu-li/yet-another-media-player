@@ -290,6 +290,10 @@ export default {
         "Sposta il tempismo dell'evidenziazione dei testi. I valori positivi lo accelerano, quelli negativi lo ritardano (predefinito: 0).",
       lrclib_url:
         "URL di base personalizzato dell'API dei testi LRCLIB (predefinito https://lrclib.net). Utile per le istanze self-hosted.",
+      music_assistant_username:
+        "Nome utente Music Assistant facoltativo passato alle azioni di ricerca, libreria, coda e riproduzione per il filtraggio dei provider multiutente (supporta i modelli).",
+      entity_music_assistant_username:
+        "Sostituzione facoltativa del nome utente Music Assistant per questa entità (usa l'impostazione della scheda se omesso; supporta i modelli).",
       lyrics_background_fade:
         "Regola la dissolvenza dello sfondo e l'opacità di attenuazione della sovrapposizione dei testi (0% per grafica trasparente, 100% per sfondo solido).",
       background_fade:
@@ -368,6 +372,7 @@ export default {
       lyrics_source: "Sorgente testi",
       lyrics_pre_roll: "Pre-roll testi (secondi)",
       lrclib_url: "URL dell'API LRCLIB",
+      music_assistant_username: "Nome utente Music Assistant",
       lyrics_background_fade: "Dissolvenza sfondo testi",
       background_fade: "Dissolvenza sfondo",
       blurred_artwork: "Immagine sfocata",

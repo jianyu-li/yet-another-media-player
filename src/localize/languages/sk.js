@@ -304,6 +304,10 @@ export default {
         "Posunutie načasovania zvýraznenia textu piesne. Kladné hodnoty ho zrýchľujú, záporné spomaľujú (predvolené: 0).",
       lrclib_url:
         "Vlastná základná URL adresa LRCLIB API pre texty piesní (predvolená https://lrclib.net). Užitočné pre vlastné hostované inštancie.",
+      music_assistant_username:
+        "Voliteľné používateľské meno Music Assistant odosielané pri vyhľadávaní, knižnici, fronte a prehrávaní na filtrovanie poskytovateľov podľa používateľa (podporuje šablóny).",
+      entity_music_assistant_username:
+        "Voliteľné prepísanie používateľského mena Music Assistant pre túto entitu (vychádza z nastavenia karty; podporuje šablóny).",
       lyrics_background_fade:
         "Upravte prelínanie pozadia a nepriehľadnosť stmavenia prekrytia textu piesne (0% pre priehľadný obrázok, 100% pre plné pozadie).",
       background_fade: "Upravte nepriehľadnosť prekrytia pozadia a prechodu obalu (0-100%).",
@@ -381,6 +385,7 @@ export default {
       lyrics_source: "Zdroj textov",
       lyrics_pre_roll: "Pre-roll textu piesne (sekundy)",
       lrclib_url: "URL rozhrania LRCLIB API",
+      music_assistant_username: "Používateľské meno Music Assistant",
       lyrics_background_fade: "Prelínanie pozadia textu piesne",
       background_fade: "Prelínanie pozadia",
       blurred_artwork: "Rozmazaný obrázok",

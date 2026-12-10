@@ -519,6 +519,91 @@ export function renderEntityEditor(entity, idx = this._entityEditorIndex, isSear
           </div>
         </div>
         ${(() => {
+          const maUsernameToggleKey = `entity_${idx}_music_assistant_username`;
+          const isMaUsernameTemplate = this._isTemplateMode(
+            maUsernameToggleKey,
+            entity?.music_assistant_username
+          );
+          return html`
+            <div
+              class="form-row"
+              data-search-keys="music_assistant_username music assistant username user provider filter"
+            >
+              <div class="editor-field-wrapper">
+                ${
+                  isMaUsernameTemplate
+                    ? html`
+                        <div class="grow-children" style="flex-direction: column;">
+                          <span class="form-label"
+                            >${localize("editor.labels.music_assistant_username")}</span
+                          >
+                          <ha-code-editor
+                            lint
+                            .hass=${this.hass}
+                            mode="jinja2"
+                            autocomplete-entities
+                            label="${localize("editor.labels.music_assistant_username")}"
+                            .value=${
+                              typeof entity?.music_assistant_username === "string"
+                                ? entity.music_assistant_username
+                                : ""
+                            }
+                            @value-changed=${(e) =>
+                              this._updateEntityProperty(
+                                "music_assistant_username",
+                                e.detail.value
+                              )}
+                          ></ha-code-editor>
+                        </div>
+                        <div class="field-actions">
+                          ${this._renderTemplateToggle(
+                            maUsernameToggleKey,
+                            entity?.music_assistant_username,
+                            (v) => this._updateEntityProperty("music_assistant_username", v)
+                          )}
+                        </div>
+                      `
+                    : html`
+                        <div class="grow-children">
+                          <ha-selector
+                            .hass=${this.hass}
+                            class="full-width"
+                            .selector=${{ text: {} }}
+                            .value=${
+                              typeof entity?.music_assistant_username === "string"
+                                ? entity.music_assistant_username
+                                : ""
+                            }
+                            label="${localize("editor.labels.music_assistant_username")}"
+                            helper="${localize("editor.subtitles.entity_music_assistant_username")}"
+                            @value-changed=${(e) =>
+                              this._updateEntityProperty(
+                                "music_assistant_username",
+                                e.detail.value
+                              )}
+                          ></ha-selector>
+                        </div>
+                        <div class="field-actions">
+                          ${this._renderTemplateToggle(
+                            maUsernameToggleKey,
+                            entity?.music_assistant_username,
+                            (v) => this._updateEntityProperty("music_assistant_username", v)
+                          )}
+                        </div>
+                      `
+                }
+              </div>
+              ${
+                isMaUsernameTemplate
+                  ? html`<div class="config-subtitle">
+                      ${localize("editor.subtitles.entity_music_assistant_username")}
+                    </div>`
+                  : nothing
+              }
+            </div>
+          `;
+        })()}
+        ${(() => {
           if (this._isTemplateMode("music_assistant_entity", entity?.music_assistant_entity)) {
             return nothing;
           }

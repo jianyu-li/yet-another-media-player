@@ -287,6 +287,10 @@ export default {
         "Zamaknite časovno uskladitev označevanja besedila. Pozitivne vrednosti ga pospešijo, negativne pa upočasnijo (privzeto: 0).",
       lrclib_url:
         "Lastni osnovni URL naslov API LRCLIB za besedila (privzeto https://lrclib.net). Uporabno za lastno gostovane primerke.",
+      music_assistant_username:
+        "Izbirno uporabniško ime Music Assistant, posredovano dejanjem iskanja, knjižnice, čakalne vrste in predvajanja za večuporabniško filtriranje ponudnikov (podpira predloge).",
+      entity_music_assistant_username:
+        "Izbirni prepis uporabniškega imena Music Assistant za to entiteto (privzeto uporabi nastavitev kartice; podpira predloge).",
       lyrics_background_fade:
         "Prilagodite prelivanje ozadja in motnost zatemnitve prekrivne plošče z besedilom (0% za prosojno grafiko, 100% za enobarvno ozadje).",
       background_fade: "Prilagodite motnost prekrivanja ozadja in preliva ovitka (0-100%).",
@@ -364,6 +368,7 @@ export default {
       lyrics_source: "Vir besedil",
       lyrics_pre_roll: "Pre-roll besedila (sekunde)",
       lrclib_url: "URL naslov API LRCLIB",
+      music_assistant_username: "Uporabniško ime Music Assistant",
       lyrics_background_fade: "Prelivanje ozadja besedila",
       background_fade: "Prelivanje ozadja",
       blurred_artwork: "Zamegljena grafika",

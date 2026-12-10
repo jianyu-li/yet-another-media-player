@@ -349,13 +349,20 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       return maState.attributes.is_favorite;
     }
 
-    // Use cached result if available
-    if (this._favoriteStatusCache && this._favoriteStatusCache[mediaContentId] !== undefined) {
-      const cached = this._favoriteStatusCache[mediaContentId];
-      if (typeof cached === 'object' && cached.isFavorited !== undefined) {
-        return cached.isFavorited;
-      } else if (typeof cached === 'boolean') {
-        return cached;
+    // Use cached result if available (scoped by resolved MA username when available)
+    const syncUsername =
+      typeof this._getResolvedMusicAssistantUsernameSync === "function"
+        ? this._getResolvedMusicAssistantUsernameSync(this._selectedIndex)
+        : null;
+    if (syncUsername !== undefined) {
+      const favCacheKey = syncUsername ? `${syncUsername}::${mediaContentId}` : mediaContentId;
+      if (this._favoriteStatusCache && this._favoriteStatusCache[favCacheKey] !== undefined) {
+        const cached = this._favoriteStatusCache[favCacheKey];
+        if (typeof cached === 'object' && cached.isFavorited !== undefined) {
+          return cached.isFavorited;
+        } else if (typeof cached === 'boolean') {
+          return cached;
+        }
       }
     }
 
@@ -375,11 +382,14 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       return;
     }
 
+    const startIdx = this._selectedIndex;
     try {
       // Get the current Music Assistant entity ID
       const maState = this._getMusicAssistantState();
       if (!maState) {
-        this._checkingFavorites = null;
+        if (this._checkingFavorites === mediaContentId) {
+          this._checkingFavorites = null;
+        }
         return;
       }
       const entityId = maState.entity_id;
@@ -387,8 +397,11 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       const trackName = maState.attributes?.media_title;
       const artistName = maState.attributes?.media_artist;
 
-
       const limitToUse = Math.min(this._getSearchResultsLimit(), 10);
+      const maUsername =
+        typeof this._resolveMusicAssistantUsername === "function"
+          ? await this._resolveMusicAssistantUsername(startIdx)
+          : null;
       const isFavorited = await isTrackFavorited(
         this.hass,
         mediaContentId,
@@ -396,27 +409,42 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         trackName,
         artistName,
         limitToUse,
-        { disableMassQueue: this.config?.disable_mass_queue === true }
+        {
+          disableMassQueue: this.config?.disable_mass_queue === true,
+          ...(maUsername ? { username: maUsername } : {}),
+        }
       );
+
+      if (this.isConnected === false || this._selectedIndex !== startIdx) {
+        if (this._checkingFavorites === mediaContentId) {
+          this._checkingFavorites = null;
+        }
+        return;
+      }
 
       // Initialize cache if needed
       if (!this._favoriteStatusCache) {
         this._favoriteStatusCache = {};
       }
 
-      // Cache the result
-      this._favoriteStatusCache[mediaContentId] = {
+      // Cache the result scoped by resolved username
+      const favCacheKey = maUsername ? `${maUsername}::${mediaContentId}` : mediaContentId;
+      this._favoriteStatusCache[favCacheKey] = {
         isFavorited
       };
 
       // Clear the checking flag
-      this._checkingFavorites = null;
+      if (this._checkingFavorites === mediaContentId) {
+        this._checkingFavorites = null;
+      }
 
       // Trigger a re-render to update the heart icon
       this.requestUpdate();
 
     } catch (error) {
-      this._checkingFavorites = null;
+      if (this._checkingFavorites === mediaContentId) {
+        this._checkingFavorites = null;
+      }
     }
   }
 
@@ -1754,6 +1782,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     this._queueOpsTotal = 0;
     this._queueOpsCompleted = 0;
     this._queueOpsTimeout = null;
+    this._lastResolvedMaUsername = null;
     this.isDualPaneSecondary = false;
     this.dualPaneHost = null;
     this.dualPaneConfig = null;
@@ -1858,6 +1887,99 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   _ensureResolvedDisableAutoSelectForIndex(idx) {
     return this._templateController.ensureResolvedDisableAutoSelectForIndex(idx);
+  }
+
+  _ensureResolvedMaUsernameForIndex(idx) {
+    return this._templateController.ensureResolvedMaUsernameForIndex(idx);
+  }
+
+  _normalizeMaUsernameValue(val) {
+    if (typeof val !== "string" && (typeof val !== "number" || !Number.isFinite(val))) {
+      return null;
+    }
+    const trimmed = String(val).trim();
+    if (!trimmed) return null;
+    if (
+      trimmed.includes("{{") ||
+      trimmed.includes("{%") ||
+      (trimmed.startsWith("[[[") && trimmed.endsWith("]]]"))
+    ) {
+      return null;
+    }
+    return trimmed;
+  }
+
+  _getResolvedMaUsernameFromRawSync(raw, cacheKey, extraContext = null) {
+    if (typeof raw !== "string") return null;
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+
+    if (trimmed.startsWith("[[[") && trimmed.endsWith("]]]")) {
+      return this._normalizeMaUsernameValue(this._evaluateJsTemplate(trimmed, extraContext));
+    }
+
+    if (trimmed.includes("{{") || trimmed.includes("{%")) {
+      const cache = this._templateController?.maUsernameResolveCache;
+      const templateVals = this._templateController?.maUsernameTemplateValues;
+      if (
+        cache &&
+        Object.prototype.hasOwnProperty.call(cache, cacheKey) &&
+        (templateVals?.[cacheKey]?.template || "").trim() === trimmed
+      ) {
+        return this._normalizeMaUsernameValue(cache[cacheKey]?.value);
+      }
+      return undefined;
+    }
+
+    return trimmed;
+  }
+
+  _getResolvedMusicAssistantUsernameSync(idx = this._selectedIndex) {
+    const obj = this.entityObjs?.[idx];
+    const entityRaw = obj?.music_assistant_username;
+    if (typeof entityRaw === "string" && entityRaw.trim() !== "") {
+      const extraContext = obj?.entity_id ? { entity: obj.entity_id } : null;
+      const resolvedEntity = this._getResolvedMaUsernameFromRawSync(entityRaw, idx, extraContext);
+      if (resolvedEntity === undefined) return undefined;
+      if (resolvedEntity) return resolvedEntity;
+    }
+
+    const cardRaw = this.config?.music_assistant_username;
+    if (typeof cardRaw === "string" && cardRaw.trim() !== "") {
+      return this._getResolvedMaUsernameFromRawSync(cardRaw, "card");
+    }
+    return null;
+  }
+
+  async _resolveMusicAssistantUsername(idx = this._selectedIndex) {
+    const obj = this.entityObjs?.[idx];
+    const baseContext = this._getTemplateContext?.() || {};
+
+    const entityRaw = obj?.music_assistant_username;
+    if (typeof entityRaw === "string" && entityRaw.trim() !== "") {
+      const extraContext = obj?.entity_id ? { entity: obj.entity_id } : null;
+      let resolvedEntity = this._getResolvedMaUsernameFromRawSync(entityRaw, idx, extraContext);
+      if (resolvedEntity === undefined && this.hass) {
+        const ctx = extraContext ? { ...baseContext, ...extraContext } : baseContext;
+        resolvedEntity = this._normalizeMaUsernameValue(
+          await resolveStringTemplate(this.hass, entityRaw, ctx)
+        );
+      }
+      if (resolvedEntity) return resolvedEntity;
+    }
+
+    const cardRaw = this.config?.music_assistant_username;
+    if (typeof cardRaw === "string" && cardRaw.trim() !== "") {
+      let resolvedCard = this._getResolvedMaUsernameFromRawSync(cardRaw, "card");
+      if (resolvedCard === undefined && this.hass) {
+        resolvedCard = this._normalizeMaUsernameValue(
+          await resolveStringTemplate(this.hass, cardRaw, baseContext)
+        );
+      }
+      if (resolvedCard) return resolvedCard;
+    }
+
+    return null;
   }
 
   _evaluateJsTemplate(templateStr, extraContext = null) {
@@ -3671,6 +3793,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         const volume_entity = typeof e === "string" ? undefined : e.volume_entity;
         const remote_entity = typeof e === "string" ? undefined : e.remote_entity;
         const music_assistant_entity = typeof e === "string" ? undefined : e.music_assistant_entity;
+        const music_assistant_username =
+          typeof e === "string" ? undefined : e.music_assistant_username;
         const sync_power = typeof e === "string" ? false : !!e.sync_power;
         const follow_active_volume = typeof e === "string" ? false : !!e.follow_active_volume;
         const hidden_controls = typeof e === "string" ? undefined : e.hidden_controls;
@@ -3699,6 +3823,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           volume_entity,
           remote_entity,
           music_assistant_entity,
+          music_assistant_username,
           sync_power,
           follow_active_volume,
           hidden_controls,
@@ -5471,11 +5596,17 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         this._syncTemplateSubscriptions?.("lock_screen_controls", currentContext, this.config?.lock_screen_controls);
         this._syncTemplateSubscriptions?.("full_screen", currentContext, this.config?.full_screen);
         this._syncTemplateSubscriptions?.("show_chip_row", currentContext, this.config?.show_chip_row);
+        this._syncTemplateSubscriptions?.(
+          "music_assistant_username",
+          currentContext,
+          this.config?.music_assistant_username
+        );
         this._syncEntityTemplateSubscriptions?.("ma", currentContext);
         this._syncEntityTemplateSubscriptions?.("vol", currentContext);
         this._syncEntityTemplateSubscriptions?.("remote", currentContext);
         this._syncEntityTemplateSubscriptions?.("hidden_controls", currentContext);
         this._syncEntityTemplateSubscriptions?.("disable_auto_select", currentContext);
+        this._syncEntityTemplateSubscriptions?.("music_assistant_username", currentContext);
 
         if (
           this._cardType === "search" &&
@@ -5527,11 +5658,17 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (!this._isDualPaneSecondary) {
       this._syncTemplateSubscriptions('dual_pane', currentContext, this.config?.dual_pane);
     }
+    this._syncTemplateSubscriptions(
+      'music_assistant_username',
+      currentContext,
+      this.config?.music_assistant_username
+    );
     this._syncEntityTemplateSubscriptions('ma', currentContext);
     this._syncEntityTemplateSubscriptions('vol', currentContext);
     this._syncEntityTemplateSubscriptions('remote', currentContext);
     this._syncEntityTemplateSubscriptions('hidden_controls', currentContext);
     this._syncEntityTemplateSubscriptions('disable_auto_select', currentContext);
+    this._syncEntityTemplateSubscriptions('music_assistant_username', currentContext);
     if (changedProps.has("_selectedIndex")) {
       this._lastMediaTitle = null;
       this._searchResultsByType = {};
@@ -5751,6 +5888,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       }
       // Warm the resolved MA/Volume caches for the selected chip
       this._ensureResolvedMaForIndex(this._selectedIndex);
+      this._ensureResolvedMaUsernameForIndex(this._selectedIndex);
       this._ensureResolvedVolForIndex(this._selectedIndex);
       this._ensureResolvedHiddenControlsForIndex(this._selectedIndex);
 
@@ -9971,6 +10109,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     // Resolve all templates before opening the menu so feature checking works correctly
     for (let i = 0; i < this.entityObjs.length; i++) {
       await this._ensureResolvedMaForIndex(i);
+      await this._ensureResolvedMaUsernameForIndex(i);
       await this._ensureResolvedVolForIndex(i);
       await this._ensureResolvedRemoteForIndex(i);
       await this._ensureResolvedHiddenControlsForIndex(i);

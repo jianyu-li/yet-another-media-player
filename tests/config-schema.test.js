@@ -78,6 +78,7 @@ describe("config-schema", () => {
       assert.equal(CARD_CONFIG_DEFAULTS.dual_pane_main_width, 50);
       assert.deepEqual(CARD_CONFIG_DEFAULTS.menu_quick_bar, DEFAULT_MENU_QUICK_BAR);
       assert.equal(CARD_CONFIG_DEFAULTS.menu_artwork_gradient, false);
+      assert.equal(CARD_CONFIG_DEFAULTS.music_assistant_username, "");
     });
   });
 
@@ -218,6 +219,7 @@ describe("config-schema", () => {
         "always_collapsed",
         "control_layout",
         "music_assistant_entity",
+        "music_assistant_username",
         "volume_entity",
         "remote_entity",
         "dual_pane",
@@ -726,6 +728,19 @@ describe("config-schema", () => {
       assert.equal(normalizeCardConfig({ dual_pane_main_width: 95 }).dual_pane_main_width, 80);
       assert.equal(normalizeCardConfig({ dual_pane_main_width: "bad" }).dual_pane_main_width, 50);
     });
+
+    it("normalizes and trims music_assistant_username", () => {
+      assert.equal(normalizeCardConfig({}).music_assistant_username, "");
+      assert.equal(
+        normalizeCardConfig({ music_assistant_username: "  alice  " }).music_assistant_username,
+        "alice"
+      );
+      assert.equal(
+        normalizeCardConfig({ music_assistant_username: /** @type {any} */ (123) })
+          .music_assistant_username,
+        ""
+      );
+    });
   });
 
   describe("normalizeEntityConfig", () => {
@@ -752,6 +767,16 @@ describe("config-schema", () => {
       // Defaults filled in
       assert.equal(normalized.volume_mode, "slider");
       assert.equal(normalized.control_layout, "classic");
+    });
+
+    it("trims entity-level music_assistant_username when provided as string", () => {
+      const normalized = normalizeEntityConfig({
+        entity: "media_player.living_room",
+        music_assistant_username: "  bob  ",
+      });
+      assert.equal(normalized.music_assistant_username, "bob");
+      const omitted = normalizeEntityConfig("media_player.living_room");
+      assert.equal(omitted.music_assistant_username, undefined);
     });
   });
 });

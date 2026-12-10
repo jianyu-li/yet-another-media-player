@@ -297,6 +297,10 @@ export default {
         "Shift the lyrics highlight timing. Positive values speed it up, negative values slow it down (default: 0).",
       lrclib_url:
         "Custom LRCLIB lyrics API base URL (defaults to https://lrclib.net). Useful for self-hosted instances.",
+      music_assistant_username:
+        "Optional Music Assistant username passed to search, library, queue, and playback actions for multi-user provider filtering (supports templates).",
+      entity_music_assistant_username:
+        "Optional Music Assistant username override for this entity (falls back to the card-level setting; supports templates).",
       background_fade:
         "Adjust the background fade and dimming opacity of the overlay (0% for transparent artwork, 100% for solid background).",
       lyrics_background_fade:
@@ -372,6 +376,7 @@ export default {
       lyrics_source: "Lyrics Source",
       lyrics_pre_roll: "Lyrics Pre-Roll (seconds)",
       lrclib_url: "LRCLIB API URL",
+      music_assistant_username: "Music Assistant Username",
       background_fade: "Background Fade",
       lyrics_background_fade: "Lyrics Background Fade",
       blurred_artwork: "Blurred Artwork",

@@ -63,6 +63,13 @@ export class TemplateController {
     /** @type {Record<number, { value: any, ts: number }>} */
     this.disableAutoSelectResolveCache = {};
 
+    /** @type {Record<string | number, { template: string, resolved: any }>} */
+    this.maUsernameTemplateValues = {};
+    /** @type {Record<string | number, { value: any, ts: number }>} */
+    this.maUsernameResolveCache = {};
+    /** @type {Map<string | number, string>} */
+    this._lastEffectiveMaUsername = new Map();
+
     /** @type {Record<string | number, { template: string, resolved: string | null }>} */
     this.actionInMenuTemplateValues = {};
     /** @type {Record<number, { value: string, ts: number }>} */
@@ -138,6 +145,25 @@ export class TemplateController {
   }
 
   /**
+   * Clears search and favorite caches only when the resolved MA username actually changed.
+   * @param {string | number} idx
+   * @param {any} nextRaw
+   */
+  _clearCachesIfMaUsernameChanged(idx, nextRaw) {
+    const nextVal = typeof nextRaw === "string" ? nextRaw.trim() : "";
+    const prevVal = this._lastEffectiveMaUsername.has(idx)
+      ? this._lastEffectiveMaUsername.get(idx)
+      : (this.host?._lastResolvedMaUsername ?? "");
+    this._lastEffectiveMaUsername.set(idx, nextVal);
+    if (this.host && prevVal !== nextVal) {
+      this.host._searchResultsByType = {};
+      if (this.host._favoriteStatusCache) {
+        this.host._favoriteStatusCache = {};
+      }
+    }
+  }
+
+  /**
    * Returns the internal cache and template values stores for a given template type.
    * @param {string} type
    * @returns {{ templateVals: Record<string | number, any>, cache: Record<string | number, any> } | null}
@@ -174,6 +200,12 @@ export class TemplateController {
       return {
         templateVals: this.disableAutoSelectTemplateValues,
         cache: this.disableAutoSelectResolveCache,
+      };
+    }
+    if (type === "music_assistant_username") {
+      return {
+        templateVals: this.maUsernameTemplateValues,
+        cache: this.maUsernameResolveCache,
       };
     }
     if (type === "control_layout") {
@@ -261,7 +293,9 @@ export class TemplateController {
       const baseContext =
         typeof this.host._getTemplateContext === "function" ? this.host._getTemplateContext() : {};
       const context =
-        type === "disable_auto_select" && typeof idx === "number" && this.host.entityIds?.[idx]
+        (type === "disable_auto_select" || type === "music_assistant_username") &&
+        typeof idx === "number" &&
+        this.host.entityIds?.[idx]
           ? { ...baseContext, entity: this.host.entityIds[idx] }
           : baseContext;
       const setStatements = Object.entries(context)
@@ -295,7 +329,8 @@ export class TemplateController {
               type === "show_chip_row" ||
               type === "dual_pane" ||
               type === "hidden_controls" ||
-              type === "disable_auto_select"
+              type === "disable_auto_select" ||
+              type === "music_assistant_username"
             ) {
               isValid = true; // Any string result is valid
             }
@@ -325,7 +360,8 @@ export class TemplateController {
               type === "show_chip_row" ||
               type === "dual_pane" ||
               type === "hidden_controls" ||
-              type === "disable_auto_select"
+              type === "disable_auto_select" ||
+              type === "music_assistant_username"
             ) {
               const currentCached = cache[idx]?.value;
               if (isValid && currentCached !== resolved) {
@@ -337,6 +373,9 @@ export class TemplateController {
             if (shouldUpdate) {
               if (type === "disable_auto_select" && this.host && "_cachedEntityObjs" in this.host) {
                 this.host._cachedEntityObjs = null;
+              }
+              if (type === "music_assistant_username") {
+                this._clearCachesIfMaUsernameChanged(idx, resolved);
               }
               this.host.triggerRender?.() || this.host.requestUpdate?.();
             }
@@ -453,7 +492,9 @@ export class TemplateController {
         if (templateValsObj[idx]) delete templateValsObj[idx];
 
         const extraContext =
-          typeKey === "disable_auto_select" && typeof idx === "number" && this.host.entityIds?.[idx]
+          (typeKey === "disable_auto_select" || typeKey === "music_assistant_username") &&
+          typeof idx === "number" &&
+          this.host.entityIds?.[idx]
             ? { entity: this.host.entityIds[idx] }
             : null;
         const resolvedValue = this.evaluateJsTemplate(rawValue, extraContext);
@@ -476,6 +517,9 @@ export class TemplateController {
           }
           if (typeKey === "disable_auto_select" && this.host && "_cachedEntityObjs" in this.host) {
             this.host._cachedEntityObjs = null;
+          }
+          if (typeKey === "music_assistant_username") {
+            this._clearCachesIfMaUsernameChanged(idx, resolvedValue);
           }
           this.host.triggerRender?.() || this.host.requestUpdate?.();
         }
@@ -599,6 +643,23 @@ export class TemplateController {
   }
 
   /**
+   * Resolves and caches the music_assistant_username setting for a given chip index.
+   * @param {number} idx
+   */
+  async ensureResolvedMaUsernameForIndex(idx) {
+    const obj = this.host.entityObjs?.[idx];
+    if (!obj) return;
+    return this.ensureResolvedTemplateForIndex(
+      idx,
+      "music_assistant_username",
+      obj.music_assistant_username,
+      { allowObject: true },
+      this.maUsernameResolveCache,
+      this.maUsernameTemplateValues
+    );
+  }
+
+  /**
    * Unified helper for resolving and subscribing to UI templates.
    * @param {string} type
    * @param {string} currentContext
@@ -634,6 +695,9 @@ export class TemplateController {
 
         if (isChanged) {
           cache[idx] = { value: resolvedValue, ts: Date.now() };
+          if (type === "music_assistant_username") {
+            this._clearCachesIfMaUsernameChanged(idx, resolvedValue);
+          }
           this.host.triggerRender?.() || this.host.requestUpdate?.();
         }
       } else if (typeof raw === "string" && (raw.includes("{{") || raw.includes("{%"))) {
@@ -647,6 +711,9 @@ export class TemplateController {
         this.unsubscribeFromTemplate(idx, type);
         if (templateVals[idx]) delete templateVals[idx];
         delete cache[idx];
+        if (type === "music_assistant_username") {
+          this._lastEffectiveMaUsername.delete(idx);
+        }
       }
     };
 
@@ -660,7 +727,8 @@ export class TemplateController {
       type === "lock_screen_controls" ||
       type === "full_screen" ||
       type === "show_chip_row" ||
-      type === "dual_pane"
+      type === "dual_pane" ||
+      type === "music_assistant_username"
     ) {
       processItem("card", rawConfigData);
     } else if (type === "action_in_menu") {
@@ -712,6 +780,8 @@ export class TemplateController {
         this.ensureResolvedHiddenControlsForIndex(idx);
       } else if (typeKey === "disable_auto_select") {
         this.ensureResolvedDisableAutoSelectForIndex(idx);
+      } else if (typeKey === "music_assistant_username") {
+        this.ensureResolvedMaUsernameForIndex(idx);
       }
     });
   }
