@@ -28,6 +28,8 @@ export const ALLOWED_MEDIA_TYPES = [
   "audiobook",
 ];
 
+const MA_PLAY_MEDIA_TYPES = new Set([...ALLOWED_MEDIA_TYPES, "folder"]);
+
 export function isTrack(item) {
   return item && (item.media_class === "track" || item.media_content_type === "track");
 }
@@ -1182,6 +1184,8 @@ export async function searchMedia(
     return { results: shows, usedMusicAssistant: true };
   }
 
+  const username = typeof searchParams?.username === "string" ? searchParams.username.trim() : "";
+
   const configEntryId = await getMusicAssistantConfigEntryId(hass, entityId);
   // Try Music Assistant search if we have a config entry
   if (configEntryId) {
@@ -1203,6 +1207,7 @@ export async function searchMedia(
                   media_type: mt,
                   favorite: true,
                   search: query,
+                  ...(username ? { username } : {}),
                 }),
                 return_response: true,
               };
@@ -1255,6 +1260,7 @@ export async function searchMedia(
             service_data: /** @type {Record<string, any>} */ ({
               ...(configEntryId && configEntryId !== "auto" && { config_entry_id: configEntryId }),
               media_type: mediaType,
+              ...(username ? { username } : {}),
               // favorite param omitted to get ALL items
             }),
             return_response: true,
@@ -1294,6 +1300,7 @@ export async function searchMedia(
       const serviceData = /** @type {Record<string, any>} */ ({
         name: searchQuery,
         ...(configEntryId && configEntryId !== "auto" && { config_entry_id: configEntryId }),
+        ...(username ? { username } : {}),
       });
       const searchLimit = resolveLimitValue(searchResultsLimit, {
         cap: mediaType === "all" ? 8 : undefined,
@@ -1389,6 +1396,7 @@ export async function getRecentlyPlayed(
   if (!configEntryId) {
     return { results: [], usedMusicAssistant: false };
   }
+  const username = typeof options?.username === "string" ? options.username.trim() : "";
   const onChunk = typeof options.onChunk === "function" ? options.onChunk : null;
   const fetchMediaType = async (mt, limitArgs = {}) => {
     const message = {
@@ -1399,6 +1407,7 @@ export async function getRecentlyPlayed(
         ...(configEntryId && configEntryId !== "auto" && { config_entry_id: configEntryId }),
         media_type: mt,
         order_by: "last_played_desc",
+        ...(username ? { username } : {}),
       }),
       return_response: true,
     };
@@ -1460,6 +1469,7 @@ export async function getFavorites(
     return { results: [], usedMusicAssistant: false };
   }
 
+  const username = typeof options?.username === "string" ? options.username.trim() : "";
   const onChunk = typeof options.onChunk === "function" ? options.onChunk : null;
   const fetchFavoritesForType = async (type) => {
     const message = {
@@ -1470,6 +1480,7 @@ export async function getFavorites(
         ...(configEntryId && configEntryId !== "auto" && { config_entry_id: configEntryId }),
         media_type: type,
         favorite: true,
+        ...(username ? { username } : {}),
       }),
       return_response: true,
     };
@@ -1552,14 +1563,49 @@ async function fallbackToMediaPlayerSearch(hass, entityId, query, mediaType, sea
   return results;
 }
 
-export function playSearchedMedia(hass, entityId, item) {
+/**
+ * Plays media selected from search results, routing AI radio shows and Music Assistant
+ * requests (when a Music Assistant username is supplied) to the appropriate service.
+ * @param {any} hass
+ * @param {string} entityId
+ * @param {any} item
+ * @param {{ username?: string | null, isMusicAssistant?: boolean, enqueue?: string }} [options]
+ * @returns {Promise<any>}
+ */
+export function playSearchedMedia(hass, entityId, item, options = {}) {
   if (
     item &&
     (item.is_ai_radio || item.media_content_type === "show" || item.media_class === "show")
   ) {
     return playAiRadioStation(hass, entityId, item.station_id || item.item_id);
   }
-  return playMedia(hass, entityId, item.media_content_id, item.media_content_type);
+  const username = typeof options?.username === "string" ? options.username.trim() : "";
+  const isMaTarget =
+    Boolean(options?.isMusicAssistant) ||
+    isMusicAssistantMediaUri(item?.media_content_id) ||
+    isMusicAssistantEntity(hass?.states?.[entityId]);
+  if (username && isMaTarget && hass?.services?.music_assistant && hass?.callService) {
+    /** @type {Record<string, any>} */
+    const playParams = {
+      entity_id: entityId,
+      media_id: item.media_content_id,
+      username,
+    };
+    if (item?.media_content_type && MA_PLAY_MEDIA_TYPES.has(item.media_content_type)) {
+      playParams.media_type = item.media_content_type;
+    }
+    if (options?.enqueue) {
+      playParams.enqueue = options.enqueue;
+    }
+    return hass.callService("music_assistant", "play_media", playParams);
+  }
+  return playMedia(
+    hass,
+    entityId,
+    item.media_content_id,
+    item.media_content_type,
+    options?.enqueue
+  );
 }
 
 /**
@@ -1570,7 +1616,7 @@ export function playSearchedMedia(hass, entityId, item) {
  * @param {string | null} [trackName]
  * @param {string | null} [artistName]
  * @param {number} [searchResultsLimit]
- * @param {{ disableMassQueue?: boolean }} [options]
+ * @param {{ disableMassQueue?: boolean, username?: string | null }} [options]
  * @returns {Promise<boolean>}
  */
 export async function isTrackFavorited(
@@ -1654,6 +1700,7 @@ export async function isTrackFavorited(
 
     // Strategy 2: Targeted query to MA local library database (no external API calls)
     if (trackName || mediaContentId) {
+      const username = typeof options?.username === "string" ? options.username.trim() : "";
       try {
         const message = {
           type: "call_service",
@@ -1664,6 +1711,7 @@ export async function isTrackFavorited(
             media_type: "track",
             favorite: true,
             ...(trackName && { search: trackName.trim() }),
+            ...(username ? { username } : {}),
           }),
           return_response: true,
         };

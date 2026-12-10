@@ -255,6 +255,8 @@ export interface YampEntityConfig {
   artwork_override?: string | ArtworkOverrideRule[];
   hide_controls?: string[] | string;
   prefer_ma_metadata?: string;
+  music_assistant_entity?: string;
+  music_assistant_username?: string;
   custom_actions?: ActionConfig[];
   custom_chips?: CustomChipConfig[];
   shortcuts?: ShortcutConfig[];
@@ -379,6 +381,7 @@ export interface YampCardConfig {
   auto_add_playing_entities?: boolean;
   auto_add_exclude?: string[];
   lrclib_url?: string;
+  music_assistant_username?: string;
   tts_entity?: string;
   announcement_presets?: string[];
   [key: string]: any;
@@ -508,6 +511,8 @@ export declare class TemplateController {
   compiledJsTemplates: Record<string, Function>;
   maTemplateValues: Record<string | number, TemplateValueEntry>;
   maResolveCache: Record<number, TemplateResolveCacheEntry>;
+  maUsernameTemplateValues: Record<string | number, TemplateValueEntry<any>>;
+  maUsernameResolveCache: Record<string | number, TemplateResolveCacheEntry<any>>;
   volTemplateValues: Record<string | number, TemplateValueEntry>;
   volResolveCache: Record<number, TemplateResolveCacheEntry>;
   remoteTemplateValues: Record<string | number, TemplateValueEntry>;
@@ -552,6 +557,7 @@ export declare class TemplateController {
     customTemplateValsObj?: Record<string | number, any> | null
   ): Promise<void>;
   ensureResolvedMaForIndex(idx: number): Promise<void>;
+  ensureResolvedMaUsernameForIndex(idx: number): Promise<void>;
   ensureResolvedVolForIndex(idx: number): Promise<void>;
   ensureResolvedRemoteForIndex(idx: number): Promise<void>;
   ensureResolvedHiddenControlsForIndex(idx: number): Promise<void>;
@@ -1292,6 +1298,10 @@ export interface YetAnotherMediaPlayerCard {
   _kioskDeviceName?: string;
   _kioskListenersAttached?: boolean;
   _cleanupKioskSatellite?: () => void;
+  _ensureResolvedMaUsernameForIndex?: (idx: number) => Promise<void>;
+  _getResolvedMusicAssistantUsernameSync?: (idx?: number) => string | null | undefined;
+  _resolveMusicAssistantUsername?: (idx?: number) => Promise<string | null>;
+  _lastResolvedMaUsername?: string | null;
   [key: string]: any;
 }
 

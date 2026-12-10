@@ -704,6 +704,77 @@ export function renderBehaviorTab() {
           ${this._renderTemplateIndicator("search_results_sort")}
         </div>
       </div>
+
+      <div
+        data-search-keys="music_assistant_username music assistant username user provider filter"
+        class="form-row"
+      >
+        <div class="editor-field-wrapper">
+          ${
+            this._isTemplateMode("music_assistant_username", this._config.music_assistant_username)
+              ? html`
+                  <div class="grow-children" style="flex-direction: column;">
+                    <span class="form-label"
+                      >${localize("editor.labels.music_assistant_username")}</span
+                    >
+                    <ha-code-editor
+                      lint
+                      .hass=${this.hass}
+                      mode="jinja2"
+                      autocomplete-entities
+                      label="${localize("editor.labels.music_assistant_username")}"
+                      .value=${
+                        typeof this._config.music_assistant_username === "string"
+                          ? this._config.music_assistant_username
+                          : ""
+                      }
+                      @value-changed=${(e) =>
+                        this._updateConfig("music_assistant_username", e.detail.value)}
+                    ></ha-code-editor>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateToggle(
+                      "music_assistant_username",
+                      this._config.music_assistant_username,
+                      (v) => this._updateConfig("music_assistant_username", v)
+                    )}
+                  </div>
+                `
+              : html`
+                  <div class="grow-children">
+                    <ha-selector
+                      .hass=${this.hass}
+                      class="full-width"
+                      .selector=${{ text: {} }}
+                      .value=${
+                        typeof this._config.music_assistant_username === "string"
+                          ? this._config.music_assistant_username
+                          : ""
+                      }
+                      label="${localize("editor.labels.music_assistant_username")}"
+                      helper="${localize("editor.subtitles.music_assistant_username")}"
+                      @value-changed=${(e) =>
+                        this._updateConfig("music_assistant_username", e.detail.value)}
+                    ></ha-selector>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateToggle(
+                      "music_assistant_username",
+                      this._config.music_assistant_username,
+                      (v) => this._updateConfig("music_assistant_username", v)
+                    )}
+                  </div>
+                `
+          }
+        </div>
+        ${
+          this._isTemplateMode("music_assistant_username", this._config.music_assistant_username)
+            ? html`<div class="config-subtitle">
+                ${localize("editor.subtitles.music_assistant_username")}
+              </div>`
+            : nothing
+        }
+      </div>
     </div>
 
     <div class="config-section">

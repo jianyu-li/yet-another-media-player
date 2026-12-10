@@ -297,6 +297,10 @@ export default {
         "Ajuste le timing de mise en évidence des paroles. Les valeurs positives l'accélèrent, les négatives le ralentissent (par défaut : 0).",
       lrclib_url:
         "URL de base personnalisée de l'API de paroles LRCLIB (par défaut https://lrclib.net). Utile pour les instances auto-hébergées.",
+      music_assistant_username:
+        "Nom d'utilisateur Music Assistant facultatif transmis aux actions de recherche, bibliothèque, file d'attente et lecture pour le filtrage des fournisseurs par utilisateur (prend en charge les modèles).",
+      entity_music_assistant_username:
+        "Remplacement facultatif du nom d'utilisateur Music Assistant pour cette entité (revient au paramètre de la carte ; prend en charge les modèles).",
       lyrics_background_fade:
         "Ajuster le fondu d'arrière-plan et l'opacité d'assombrissement de la superposition des paroles (0% pour une illustration transparente, 100% pour un arrière-plan plein).",
       background_fade:
@@ -375,6 +379,7 @@ export default {
       lyrics_source: "Source des paroles",
       lyrics_pre_roll: "Pré-roll des paroles (secondes)",
       lrclib_url: "URL de l'API LRCLIB",
+      music_assistant_username: "Nom d'utilisateur Music Assistant",
       lyrics_background_fade: "Fondu d'arrière-plan des paroles",
       background_fade: "Fondu d'arrière-plan",
       blurred_artwork: "Image floutée",

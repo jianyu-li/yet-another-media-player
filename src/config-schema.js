@@ -259,6 +259,7 @@ export const CARD_CONFIG_DEFAULTS = Object.freeze({
   auto_add_playing_entities: false,
   auto_add_exclude: [],
   lrclib_url: "",
+  music_assistant_username: "",
   tts_entity: "",
   announcement_presets: [],
 });
@@ -305,6 +306,7 @@ export const TEMPLATE_SUPPORTED_FIELDS = Object.freeze(
     "card_layout",
     "control_layout",
     "music_assistant_entity",
+    "music_assistant_username",
     "volume_entity",
     "remote_entity",
     "remote_platform",
@@ -588,6 +590,11 @@ export function normalizeCardConfig(rawConfig = {}) {
   } else {
     normalized.lrclib_url = "";
   }
+  if (typeof normalized.music_assistant_username === "string") {
+    normalized.music_assistant_username = normalized.music_assistant_username.trim();
+  } else {
+    normalized.music_assistant_username = "";
+  }
   if (typeof normalized.tts_entity === "string") {
     normalized.tts_entity = normalized.tts_entity.trim();
   } else {
@@ -616,10 +623,14 @@ export function normalizeEntityConfig(entry) {
       ...ENTITY_CONFIG_DEFAULTS,
     };
   }
-  return {
+  const normalized = /** @type {Record<string, any>} */ ({
     ...ENTITY_CONFIG_DEFAULTS,
     ...entry,
-  };
+  });
+  if (typeof normalized.music_assistant_username === "string") {
+    normalized.music_assistant_username = normalized.music_assistant_username.trim();
+  }
+  return normalized;
 }
 
 const DUAL_PANE_DISABLED_VALUES = new Set(["none", "off", "false", "0", "no", "disabled"]);

@@ -304,6 +304,10 @@ export default {
         "Passen Sie das Timing der Songtext-Hervorhebung an. Positive Werte beschleunigen sie, negative verzögern sie (Standard: 0).",
       lrclib_url:
         "Benutzerdefinierte LRCLIB-Songtext-API-Basis-URL (Standard: https://lrclib.net). Nützlich für selbst gehostete Instanzen.",
+      music_assistant_username:
+        "Optionaler Music Assistant-Benutzername für Suche, Bibliothek, Warteschlange und Wiedergabe zur benutzerabhängigen Anbieterfilterung (unterstützt Vorlagen).",
+      entity_music_assistant_username:
+        "Optionale Überschreibung des Music Assistant-Benutzernamens für diese Entität (fällt auf die Karteneinstellung zurück; unterstützt Vorlagen).",
       background_fade:
         "Hintergrundüberblendung und Dimm-Deckkraft des Overlays anpassen (0% für transparentes Artwork, 100% für durchgehenden Hintergrund).",
       lyrics_background_fade:
@@ -383,6 +387,7 @@ export default {
       lyrics_source: "Liedtext-Quelle",
       lyrics_pre_roll: "Liedtext Pre-Roll (Sekunden)",
       lrclib_url: "LRCLIB-API-URL",
+      music_assistant_username: "Music Assistant-Benutzername",
       background_fade: "Hintergrundüberblendung",
       lyrics_background_fade: "Liedtext Hintergrundüberblendung",
       blurred_artwork: "Verschwommenes Artwork",

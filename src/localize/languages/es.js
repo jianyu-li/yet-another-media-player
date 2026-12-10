@@ -292,6 +292,10 @@ export default {
         "Ajusta el tiempo de resaltado de la letra. Los valores positivos lo aceleran, los negativos lo retrasan (por defecto: 0).",
       lrclib_url:
         "URL base personalizada de la API de letras de LRCLIB (por defecto https://lrclib.net). Útil para instancias autohospedadas.",
+      music_assistant_username:
+        "Nombre de usuario opcional de Music Assistant enviado en acciones de búsqueda, biblioteca, cola y reproducción para filtrar proveedores por usuario (admite plantillas).",
+      entity_music_assistant_username:
+        "Anulación opcional del nombre de usuario de Music Assistant para esta entidad (si no se define, usa el de la tarjeta; admite plantillas).",
       lyrics_background_fade:
         "Ajustar el desvanecimiento de fondo y la opacidad de atenuación de la superposición de letras (0% para arte transparente, 100% para fondo sólido).",
       background_fade:
@@ -372,6 +376,7 @@ export default {
       lyrics_source: "Fuente de letras",
       lyrics_pre_roll: "Anticipo de letra (segundos)",
       lrclib_url: "URL de la API de LRCLIB",
+      music_assistant_username: "Nombre de usuario de Music Assistant",
       lyrics_background_fade: "Desvanecimiento de fondo de letras",
       background_fade: "Desvanecimiento de fondo",
       blurred_artwork: "Imagen difuminada",
