@@ -615,6 +615,7 @@ export default {
       set_active_entity: "Nastavi kot aktivno entiteto",
       active_entity: "Aktivna entiteta",
       section_media: "Predstavnost",
+      section_playback: "Predvajanje",
       section_device: "Naprava",
       section_display: "Prikaz",
       section_actions: "Dejanja",

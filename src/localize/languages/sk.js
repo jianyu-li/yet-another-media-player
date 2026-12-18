@@ -632,6 +632,7 @@ export default {
       set_active_entity: "Nastaviť ako aktívnu entitu",
       active_entity: "Aktívna entita",
       section_media: "Médiá",
+      section_playback: "Prehrávanie",
       section_device: "Zariadenie",
       section_display: "Zobrazenie",
       section_actions: "Akcie",

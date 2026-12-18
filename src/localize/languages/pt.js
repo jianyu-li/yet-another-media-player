@@ -618,6 +618,7 @@ export default {
       set_active_entity: "Definir como entidade ativa",
       active_entity: "Entidade ativa",
       section_media: "Multimédia",
+      section_playback: "Reprodução",
       section_device: "Dispositivo",
       section_display: "Visualização",
       section_actions: "Ações",

@@ -21,7 +21,7 @@ function shouldShowPlayersMenuOption(card) {
 
 /**
  * Partition built-in menu items and custom actions into Quick Bar favorites vs. remaining items.
- * @template {{ id: string, label: string, icon: string, onClick: () => void, kind: "quick" | "sheet", section: "media" | "device" | "display", active?: boolean, isToggle?: boolean, detail?: string }} TBuiltIn
+ * @template {{ id: string, label: string, icon: string, onClick: () => void, kind: "quick" | "sheet", section: "media" | "playback" | "device" | "display", active?: boolean, isToggle?: boolean, detail?: string }} TBuiltIn
  * @template {{ action: any, idx: number, label: string, onClick: () => void }} TCustom
  * @param {TBuiltIn[]} builtInItems
  * @param {TCustom[]} customActions
@@ -150,6 +150,23 @@ function renderHybridMainMenu(
     visibleCustomActions,
     rawQuickBar
   );
+  const primarySheetItems = sheetItems.filter((item) => item.section !== "playback");
+  const playbackItems = sheetItems.filter((item) => item.section === "playback");
+
+  const renderTileButton = (item) => html`
+    <button
+      type="button"
+      class="menu-tile-btn ${item.active ? "is-active" : ""}"
+      aria-pressed=${item.isToggle ? (item.active ? "true" : "false") : nothing}
+      @click=${item.onClick}
+    >
+      <ha-icon class="menu-tile-icon" icon=${item.icon}></ha-icon>
+      <span class="menu-tile-text">
+        <span class="menu-tile-label">${item.label}</span>
+        ${item.detail ? html`<span class="menu-tile-detail">${item.detail}</span>` : nothing}
+      </span>
+    </button>
+  `;
 
   return html`
     ${closeHeader}
@@ -187,29 +204,16 @@ function renderHybridMainMenu(
           : nothing
       }
       ${
-        sheetItems.length
+        primarySheetItems.length
+          ? html` <div class="menu-tile-grid">${primarySheetItems.map(renderTileButton)}</div> `
+          : nothing
+      }
+      ${
+        playbackItems.length
           ? html`
-              <div class="menu-tile-grid">
-                ${sheetItems.map(
-                  (item) => html`
-                    <button
-                      type="button"
-                      class="menu-tile-btn ${item.active ? "is-active" : ""}"
-                      aria-pressed=${item.isToggle ? (item.active ? "true" : "false") : nothing}
-                      @click=${item.onClick}
-                    >
-                      <ha-icon class="menu-tile-icon" icon=${item.icon}></ha-icon>
-                      <span class="menu-tile-text">
-                        <span class="menu-tile-label">${item.label}</span>
-                        ${
-                          item.detail
-                            ? html`<span class="menu-tile-detail">${item.detail}</span>`
-                            : nothing
-                        }
-                      </span>
-                    </button>
-                  `
-                )}
+              <div class="menu-section">
+                <div class="menu-section-header">${localize("card.menu.section_playback")}</div>
+                <div class="menu-tile-grid">${playbackItems.map(renderTileButton)}</div>
               </div>
             `
           : nothing
@@ -296,6 +300,7 @@ function renderGridMainMenu(closeHeader, menuClasses, builtInItems, visibleCusto
 function renderGroupedMainMenu(closeHeader, menuClasses, builtInItems, visibleCustomActions) {
   const sectionOrder = [
     { key: "media", label: localize("card.menu.section_media") },
+    { key: "playback", label: localize("card.menu.section_playback") },
     { key: "device", label: localize("card.menu.section_device") },
     { key: "display", label: localize("card.menu.section_display") },
   ];
@@ -389,6 +394,197 @@ function renderGroupedMainMenu(closeHeader, menuClasses, builtInItems, visibleCu
 }
 
 /**
+ * Assemble built-in options menu items for the active card state.
+ * Exported so automated tests can assert parity with `BUILT_IN_MENU_OPTIONS`.
+ * @param {import("../types.d.ts").YetAnotherMediaPlayerCard} card
+ * @param {object} [options={}]
+ * @param {string[]} [options.sourceList=[]]
+ * @param {string[]} [options.soundModeList=[]]
+ * @param {string | null} [options.currentSoundMode=null]
+ * @returns {Array<{id: string, label: string, icon: string, onClick: () => void, kind: "quick" | "sheet", section: "media" | "playback" | "device" | "display", active?: boolean, isToggle?: boolean, detail?: string}>}
+ */
+export function collectBuiltInMenuItems(
+  card,
+  { sourceList = [], soundModeList = [], currentSoundMode = null } = {}
+) {
+  const currentSource =
+    card.currentStateObj?.attributes?.source ||
+    card.currentPlaybackStateObj?.attributes?.source ||
+    "";
+
+  /** @type {Array<{id: string, label: string, icon: string, onClick: () => void, kind: "quick" | "sheet", section: "media" | "playback" | "device" | "display", active?: boolean, isToggle?: boolean, detail?: string}>} */
+  const builtInItems = [];
+
+  if (!card._isMenuOptionHidden?.("more_info")) {
+    builtInItems.push({
+      id: "more_info",
+      label: localize("card.menu.more_info"),
+      icon: "mdi:information-outline",
+      kind: "quick",
+      section: "device",
+      onClick: () => {
+        const resolvedEntities = card._getResolvedEntitiesForCurrentChip();
+        if (resolvedEntities.length === 1) {
+          card._openMoreInfoForEntity(resolvedEntities[0]);
+          card._showEntityOptions = false;
+        } else {
+          card._showResolvedEntities = true;
+        }
+        card.requestUpdate();
+      },
+    });
+  }
+
+  if (!card._isMenuOptionHidden?.("search")) {
+    builtInItems.push({
+      id: "search",
+      label: localize("common.search"),
+      icon: "mdi:magnify",
+      kind: "sheet",
+      section: "media",
+      onClick: () => card._showSearchSheetInOptions(),
+    });
+  }
+
+  if (!card._isMenuOptionHidden?.("source") && Array.isArray(sourceList) && sourceList.length > 0) {
+    builtInItems.push({
+      id: "source",
+      label: localize("card.menu.source"),
+      icon: "mdi:import",
+      kind: "sheet",
+      section: "media",
+      detail: currentSource || "",
+      onClick: () => card._openSourceList(),
+    });
+  }
+
+  if (
+    !card._isMenuOptionHidden?.("sound_mode") &&
+    Array.isArray(soundModeList) &&
+    soundModeList.length > 0
+  ) {
+    builtInItems.push({
+      id: "sound_mode",
+      label: localize("card.menu.sound_mode"),
+      icon: "mdi:surround-sound",
+      kind: "sheet",
+      section: "playback",
+      detail: currentSoundMode || "",
+      onClick: () => card._openSoundModeList(),
+    });
+  }
+
+  if (shouldShowPlayersMenuOption(card)) {
+    builtInItems.push({
+      id: "group_players",
+      label: localize("card.menu.players") || localize("card.menu.group_players") || "Players",
+      icon: "mdi:speaker-multiple",
+      kind: "sheet",
+      section: "media",
+      onClick: () => card._openGrouping(),
+    });
+  }
+
+  if (!card._isMenuOptionHidden?.("remote_controls") && card._hasRemoteControlSupport()) {
+    builtInItems.push({
+      id: "remote_controls",
+      label: localize("card.menu.remote_controls"),
+      icon: "mdi:remote",
+      kind: "sheet",
+      section: "device",
+      onClick: () => card._openRemoteControl(),
+    });
+  }
+
+  if (!card._isMenuOptionHidden?.("announce") && Boolean(card._getTtsEntity?.())) {
+    builtInItems.push({
+      id: "announce",
+      label: localize("card.menu.announce"),
+      icon: "mdi:bullhorn-outline",
+      kind: "sheet",
+      section: "device",
+      onClick: () => card._openAnnounceSheet(),
+    });
+  }
+
+  if (!card._isMenuOptionHidden?.("lyrics") && !card._alwaysCollapsed) {
+    builtInItems.push({
+      id: "lyrics",
+      label: localize(card._lyricsActive ? "card.menu.hide_lyrics" : "card.menu.show_lyrics"),
+      icon: "mdi:script-text-outline",
+      kind: "quick",
+      section: "display",
+      isToggle: true,
+      active: Boolean(card._lyricsActive),
+      onClick: () => {
+        if (card._lyricsController?.toggle) {
+          card._lyricsController.toggle();
+        } else {
+          card._lyricsActive = !card._lyricsActive;
+          if (card._lyricsActive) {
+            card._fetchLyrics();
+          }
+        }
+        card._dismissWithAnimation();
+      },
+    });
+  }
+
+  if (!card._isMenuOptionHidden?.("full_screen")) {
+    builtInItems.push({
+      id: "full_screen",
+      label: localize(card._isFullScreen ? "card.menu.exit_full_screen" : "card.menu.full_screen"),
+      icon: card._isFullScreen ? "mdi:fullscreen-exit" : "mdi:fullscreen",
+      kind: "quick",
+      section: "display",
+      isToggle: true,
+      active: Boolean(card._isFullScreen),
+      onClick: () => {
+        card._toggleFullScreen();
+        card._showEntityOptions = false;
+        card.requestUpdate();
+      },
+    });
+  }
+
+  if (card.config?.disable_mass_queue !== true && card._massQueueAvailable) {
+    const maEntityId =
+      card._queueController?.resolveMassQueueTargetEntityId?.() ??
+      card._getMusicAssistantState?.()?.entity_id;
+    const controlEntities = extractMassQueueControlEntities(
+      card._queueController?.getCachedEntityInfo?.(maEntityId),
+      card.hass?.states
+    );
+    /** @type {Array<{ key: string, icon: string }>} */
+    const switchControls = [
+      { key: "crossfade", icon: "mdi:shuffle-variant" },
+      { key: "autoplay", icon: "mdi:playlist-play" },
+      { key: "night_mode", icon: "mdi:weather-night" },
+      { key: "speech_enhancement", icon: "mdi:account-voice" },
+      { key: "loudness", icon: "mdi:volume-high" },
+    ];
+    for (const { key, icon } of switchControls) {
+      const entityId = controlEntities[key];
+      if (!entityId || card._isMenuOptionHidden?.(key)) continue;
+      builtInItems.push({
+        id: key,
+        label: localize(`card.menu.${key}`),
+        icon,
+        kind: "quick",
+        section: "playback",
+        isToggle: true,
+        active: card.hass?.states?.[entityId]?.state === "on",
+        onClick: () => {
+          card.hass?.callService("switch", "toggle", { entity_id: entityId });
+        },
+      });
+    }
+  }
+
+  return builtInItems;
+}
+
+/**
  * Render the main options menu (More info, search, source, sound mode, transfer queue, group players, remote, lyrics, custom actions).
  * @this {import("../types.d.ts").YetAnotherMediaPlayerCard}
  * @param {string[]} sourceList
@@ -420,179 +616,11 @@ export function renderMainMenu(
     </div>
   `;
 
-  const currentSource =
-    this.currentStateObj?.attributes?.source ||
-    this.currentPlaybackStateObj?.attributes?.source ||
-    "";
-
-  /** @type {Array<{id: string, label: string, icon: string, onClick: () => void, kind: "quick" | "sheet", section: "media" | "device" | "display", active?: boolean, isToggle?: boolean, detail?: string}>} */
-  const builtInItems = [];
-
-  if (!this._isMenuOptionHidden?.("more_info")) {
-    builtInItems.push({
-      id: "more_info",
-      label: localize("card.menu.more_info"),
-      icon: "mdi:information-outline",
-      kind: "quick",
-      section: "device",
-      onClick: () => {
-        const resolvedEntities = this._getResolvedEntitiesForCurrentChip();
-        if (resolvedEntities.length === 1) {
-          this._openMoreInfoForEntity(resolvedEntities[0]);
-          this._showEntityOptions = false;
-        } else {
-          this._showResolvedEntities = true;
-        }
-        this.requestUpdate();
-      },
-    });
-  }
-
-  if (!this._isMenuOptionHidden?.("search")) {
-    builtInItems.push({
-      id: "search",
-      label: localize("common.search"),
-      icon: "mdi:magnify",
-      kind: "sheet",
-      section: "media",
-      onClick: () => this._showSearchSheetInOptions(),
-    });
-  }
-
-  if (!this._isMenuOptionHidden?.("source") && Array.isArray(sourceList) && sourceList.length > 0) {
-    builtInItems.push({
-      id: "source",
-      label: localize("card.menu.source"),
-      icon: "mdi:import",
-      kind: "sheet",
-      section: "media",
-      detail: currentSource || "",
-      onClick: () => this._openSourceList(),
-    });
-  }
-
-  if (
-    !this._isMenuOptionHidden?.("sound_mode") &&
-    Array.isArray(soundModeList) &&
-    soundModeList.length > 0
-  ) {
-    builtInItems.push({
-      id: "sound_mode",
-      label: localize("card.menu.sound_mode"),
-      icon: "mdi:surround-sound",
-      kind: "sheet",
-      section: "media",
-      detail: currentSoundMode || "",
-      onClick: () => this._openSoundModeList(),
-    });
-  }
-
-  if (shouldShowPlayersMenuOption(this)) {
-    builtInItems.push({
-      id: "group_players",
-      label: localize("card.menu.players") || localize("card.menu.group_players") || "Players",
-      icon: "mdi:speaker-multiple",
-      kind: "sheet",
-      section: "media",
-      onClick: () => this._openGrouping(),
-    });
-  }
-
-  if (!this._isMenuOptionHidden?.("remote_controls") && this._hasRemoteControlSupport()) {
-    builtInItems.push({
-      id: "remote_controls",
-      label: localize("card.menu.remote_controls"),
-      icon: "mdi:remote",
-      kind: "sheet",
-      section: "device",
-      onClick: () => this._openRemoteControl(),
-    });
-  }
-
-  if (!this._isMenuOptionHidden?.("announce") && Boolean(this._getTtsEntity?.())) {
-    builtInItems.push({
-      id: "announce",
-      label: localize("card.menu.announce"),
-      icon: "mdi:bullhorn-outline",
-      kind: "sheet",
-      section: "device",
-      onClick: () => this._openAnnounceSheet(),
-    });
-  }
-
-  if (!this._isMenuOptionHidden?.("lyrics") && !this._alwaysCollapsed) {
-    builtInItems.push({
-      id: "lyrics",
-      label: localize(this._lyricsActive ? "card.menu.hide_lyrics" : "card.menu.show_lyrics"),
-      icon: "mdi:script-text-outline",
-      kind: "quick",
-      section: "display",
-      isToggle: true,
-      active: Boolean(this._lyricsActive),
-      onClick: () => {
-        if (this._lyricsController?.toggle) {
-          this._lyricsController.toggle();
-        } else {
-          this._lyricsActive = !this._lyricsActive;
-          if (this._lyricsActive) {
-            this._fetchLyrics();
-          }
-        }
-        this._dismissWithAnimation();
-      },
-    });
-  }
-
-  if (!this._isMenuOptionHidden?.("full_screen")) {
-    builtInItems.push({
-      id: "full_screen",
-      label: localize(this._isFullScreen ? "card.menu.exit_full_screen" : "card.menu.full_screen"),
-      icon: this._isFullScreen ? "mdi:fullscreen-exit" : "mdi:fullscreen",
-      kind: "quick",
-      section: "display",
-      isToggle: true,
-      active: Boolean(this._isFullScreen),
-      onClick: () => {
-        this._toggleFullScreen();
-        this._showEntityOptions = false;
-        this.requestUpdate();
-      },
-    });
-  }
-
-  if (this.config?.disable_mass_queue !== true && this._massQueueAvailable) {
-    const maEntityId =
-      this._queueController?.resolveMassQueueTargetEntityId?.() ??
-      this._getMusicAssistantState?.()?.entity_id;
-    const controlEntities = extractMassQueueControlEntities(
-      this._queueController?.getCachedEntityInfo?.(maEntityId),
-      this.hass?.states
-    );
-    /** @type {Array<{ key: string, icon: string }>} */
-    const switchControls = [
-      { key: "crossfade", icon: "mdi:shuffle-variant" },
-      { key: "autoplay", icon: "mdi:playlist-play" },
-      { key: "night_mode", icon: "mdi:weather-night" },
-      { key: "speech_enhancement", icon: "mdi:account-voice" },
-      { key: "loudness", icon: "mdi:volume-high" },
-    ];
-    for (const { key, icon } of switchControls) {
-      const entityId = controlEntities[key];
-      if (!entityId || this._isMenuOptionHidden?.(key)) continue;
-      builtInItems.push({
-        id: key,
-        label: localize(`card.menu.${key}`),
-        icon,
-        kind: "quick",
-        section: "device",
-        isToggle: true,
-        active: this.hass?.states?.[entityId]?.state === "on",
-        onClick: () => {
-          this.hass?.callService("switch", "toggle", { entity_id: entityId });
-        },
-      });
-    }
-  }
+  const builtInItems = collectBuiltInMenuItems(this, {
+    sourceList,
+    soundModeList,
+    currentSoundMode,
+  });
 
   const visibleCustomActions = (menuOnlyActions || [])
     .filter(({ action }) => !this._isMenuActionHidden?.(action))

@@ -401,38 +401,151 @@ export function normalizeMenuStyle(value) {
   return "hybrid";
 }
 
-export const CANONICAL_MENU_OPTION_MAP = Object.freeze({
-  more_info: "more_info",
-  "more-info": "more_info",
-  "more info": "more_info",
-  moreinfo: "more_info",
-  search: "search",
-  source: "source",
-  sound_mode: "sound_mode",
-  "sound-mode": "sound_mode",
-  "sound mode": "sound_mode",
-  soundmode: "sound_mode",
+/**
+ * Single source of truth for all built-in options menu items.
+ * Drives `CANONICAL_MENU_OPTION_MAP`, editor dropdowns (`menu_quick_bar` & `hidden_menu_options`),
+ * editor search keywords, and unit-test parity guards against `collectBuiltInMenuItems`.
+ * @type {ReadonlyArray<{
+ *   id: string,
+ *   labelKey: string,
+ *   secondaryLabelKey?: string,
+ *   fallbackLabel: string,
+ *   aliases?: readonly string[],
+ * }>}
+ */
+export const BUILT_IN_MENU_OPTIONS = Object.freeze([
+  Object.freeze({
+    id: "more_info",
+    labelKey: "card.menu.more_info",
+    fallbackLabel: "More Info",
+  }),
+  Object.freeze({
+    id: "search",
+    labelKey: "common.search",
+    fallbackLabel: "Search",
+  }),
+  Object.freeze({
+    id: "source",
+    labelKey: "card.menu.source",
+    fallbackLabel: "Source",
+  }),
+  Object.freeze({
+    id: "sound_mode",
+    labelKey: "card.menu.sound_mode",
+    fallbackLabel: "Sound Mode",
+  }),
+  Object.freeze({
+    id: "group_players",
+    labelKey: "card.menu.players",
+    secondaryLabelKey: "card.menu.group_players",
+    fallbackLabel: "Players",
+    aliases: Object.freeze(["players", "group", "grouping", "player"]),
+  }),
+  Object.freeze({
+    id: "remote_controls",
+    labelKey: "card.menu.remote_controls",
+    fallbackLabel: "Remote",
+    aliases: Object.freeze(["remote_control", "remote"]),
+  }),
+  Object.freeze({
+    id: "announce",
+    labelKey: "card.menu.announce",
+    fallbackLabel: "Announce",
+    aliases: Object.freeze(["announcement", "announcements", "tts"]),
+  }),
+  Object.freeze({
+    id: "lyrics",
+    labelKey: "card.sections.lyrics",
+    fallbackLabel: "Lyrics",
+    aliases: Object.freeze(["show_lyrics", "hide_lyrics"]),
+  }),
+  Object.freeze({
+    id: "full_screen",
+    labelKey: "card.menu.full_screen",
+    fallbackLabel: "Full Screen",
+  }),
+  Object.freeze({
+    id: "crossfade",
+    labelKey: "card.menu.crossfade",
+    fallbackLabel: "Crossfade",
+    aliases: Object.freeze(["cross-fade", "cross fade"]),
+  }),
+  Object.freeze({
+    id: "autoplay",
+    labelKey: "card.menu.autoplay",
+    fallbackLabel: "Autoplay",
+    aliases: Object.freeze(["auto-play", "auto play"]),
+  }),
+  Object.freeze({
+    id: "night_mode",
+    labelKey: "card.menu.night_mode",
+    fallbackLabel: "Night Mode",
+  }),
+  Object.freeze({
+    id: "speech_enhancement",
+    labelKey: "card.menu.speech_enhancement",
+    fallbackLabel: "Speech Enhancement",
+  }),
+  Object.freeze({
+    id: "loudness",
+    labelKey: "card.menu.loudness",
+    fallbackLabel: "Loudness",
+  }),
+]);
+
+/** @type {Record<string, string>} */
+const canonicalMenuOptionMap = {
+  // Legacy option kept for backwards compatibility with existing user configs
   transfer_queue: "transfer_queue",
   queue: "transfer_queue",
-  group_players: "group_players",
-  players: "group_players",
-  group: "group_players",
-  grouping: "group_players",
-  player: "group_players",
-  remote_controls: "remote_controls",
-  remote_control: "remote_controls",
-  remote: "remote_controls",
-  announce: "announce",
-  announcement: "announce",
-  announcements: "announce",
-  tts: "announce",
-  lyrics: "lyrics",
-  show_lyrics: "lyrics",
-  hide_lyrics: "lyrics",
-  full_screen: "full_screen",
-  fullscreen: "full_screen",
-  "full-screen": "full_screen",
-});
+};
+for (const opt of BUILT_IN_MENU_OPTIONS) {
+  canonicalMenuOptionMap[opt.id] = opt.id;
+  canonicalMenuOptionMap[opt.id.replace(/_/g, "-")] = opt.id;
+  canonicalMenuOptionMap[opt.id.replace(/_/g, " ")] = opt.id;
+  canonicalMenuOptionMap[opt.id.replace(/_/g, "")] = opt.id;
+  if (Array.isArray(opt.aliases)) {
+    for (const alias of opt.aliases) {
+      canonicalMenuOptionMap[alias.toLowerCase()] = opt.id;
+    }
+  }
+}
+
+export const CANONICAL_MENU_OPTION_MAP = Object.freeze(canonicalMenuOptionMap);
+
+/**
+ * Space-joined search keywords covering all built-in menu options and single-token aliases.
+ * @type {string}
+ */
+export const BUILT_IN_MENU_OPTION_SEARCH_KEYS = (() => {
+  const keys = new Set(["transfer_queue"]);
+  for (const opt of BUILT_IN_MENU_OPTIONS) {
+    keys.add(opt.id);
+    if (Array.isArray(opt.aliases)) {
+      for (const alias of opt.aliases) {
+        if (!alias.includes(" ")) {
+          keys.add(alias.toLowerCase());
+        }
+      }
+    }
+  }
+  return Array.from(keys).join(" ");
+})();
+
+/**
+ * Build localized selector options for editor dropdowns (`menu_quick_bar` and `hidden_menu_options`).
+ * @param {(key: string) => string} localizeFn
+ * @returns {Array<{ value: string, label: string }>}
+ */
+export function getBuiltInMenuEditorOptions(localizeFn) {
+  return BUILT_IN_MENU_OPTIONS.map((opt) => ({
+    value: opt.id,
+    label:
+      localizeFn(opt.labelKey) ||
+      (opt.secondaryLabelKey ? localizeFn(opt.secondaryLabelKey) : "") ||
+      opt.fallbackLabel,
+  }));
+}
 
 /**
  * Normalize menu_quick_bar favorites list while preserving user order.

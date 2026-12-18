@@ -18,7 +18,15 @@ if (!g.HTMLElement) {
 g.__VERSION__ = "1.0.0-test";
 
 const { YetAnotherMediaPlayerCard } = await import("../src/yet-another-media-player.js");
-const { renderMainMenu, partitionQuickBarItems } = await import("../src/sheets/options-sheet.js");
+const { renderMainMenu, partitionQuickBarItems, collectBuiltInMenuItems } =
+  await import("../src/sheets/options-sheet.js");
+const {
+  BUILT_IN_MENU_OPTIONS,
+  BUILT_IN_MENU_OPTION_SEARCH_KEYS,
+  CANONICAL_MENU_OPTION_MAP,
+  getBuiltInMenuEditorOptions,
+  normalizeMenuQuickBar,
+} = await import("../src/constants.js");
 const { localize } = await import("../src/localize/localize.js");
 
 /**
@@ -287,6 +295,7 @@ describe("Menu Item Labels", () => {
     assert.ok(findTemplateByMarker(groupedResult, "menu-section-card"));
     const groupedStrings = collectTemplateStrings(groupedResult);
     assert.ok(groupedStrings.includes("Media"));
+    assert.ok(groupedStrings.includes("Playback"));
     assert.ok(groupedStrings.includes("Device"));
     assert.ok(groupedStrings.includes("Display"));
     assert.ok(groupedStrings.includes("Movie"));
@@ -300,5 +309,151 @@ describe("Menu Item Labels", () => {
     assert.ok(findTemplateByMarker(listResult, "menu-style-list"));
     assert.equal(findTemplateByMarker(listResult, "menu-quick-bar"), null);
     assert.ok(collectTemplateStrings(listResult).includes("Remote"));
+  });
+
+  it("groups Sound Mode and mass_queue playback controls into a dedicated Playback section in hybrid and grouped modes", () => {
+    card._massQueueAvailable = true;
+    card.hass.states["media_player.living_room"].attributes.app_id = "music_assistant";
+    card.hass.states["switch.living_room_crossfade"] = { state: "on" };
+    card.hass.states["switch.living_room_autoplay"] = { state: "off" };
+    card._queueController.entityInfoCache.set("media_player.living_room", {
+      ts: Date.now(),
+      data: {
+        status: true,
+        control_entities: {
+          crossfade: "switch.living_room_crossfade",
+          autoplay: "switch.living_room_autoplay",
+        },
+      },
+    });
+    card.hass.services = { mass_queue: {} };
+
+    // Hybrid mode renders Playback section containing Sound Mode, Crossfade, and Autoplay
+    card.setConfig({
+      type: "custom:yet-another-media-player",
+      entities: ["media_player.living_room"],
+      menu_style: "hybrid",
+    });
+    const hybridResult = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Movie"], "Movie");
+    const playbackSection = findTemplateByMarker(hybridResult, "Playback");
+    assert.ok(playbackSection, "Expected Playback section in hybrid mode");
+    const playbackStrings = collectTemplateStrings(playbackSection);
+    assert.ok(playbackStrings.includes(localize("card.menu.sound_mode")));
+    assert.ok(playbackStrings.includes(localize("card.menu.crossfade")));
+    assert.ok(playbackStrings.includes(localize("card.menu.autoplay")));
+
+    // Primary tile grid should not duplicate Sound Mode / Crossfade / Autoplay
+    const primaryGrid = findTemplateByMarker(hybridResult, "menu-tile-grid");
+    assert.ok(primaryGrid);
+    const primaryGridStrings = collectTemplateStrings(primaryGrid);
+    assert.ok(!primaryGridStrings.includes(localize("card.menu.sound_mode")));
+    assert.ok(!primaryGridStrings.includes(localize("card.menu.crossfade")));
+    assert.ok(!primaryGridStrings.includes(localize("card.menu.autoplay")));
+
+    // Grouped mode places Sound Mode, Crossfade, and Autoplay under Playback
+    card.setConfig({
+      type: "custom:yet-another-media-player",
+      entities: ["media_player.living_room"],
+      menu_style: "grouped",
+    });
+    const groupedResult = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Movie"], "Movie");
+    const groupedPlayback = findTemplateByMarker(groupedResult, "Playback");
+    assert.ok(groupedPlayback, "Expected Playback section in grouped mode");
+    const groupedPlaybackStrings = collectTemplateStrings(groupedPlayback);
+    assert.ok(groupedPlaybackStrings.includes(localize("card.menu.sound_mode")));
+    assert.ok(groupedPlaybackStrings.includes(localize("card.menu.crossfade")));
+    assert.ok(groupedPlaybackStrings.includes(localize("card.menu.autoplay")));
+
+    // When no mass_queue switches exist and only Sound Mode is pinned to Quick Bar,
+    // Playback section is omitted and Sound Mode appears in Quick Bar without duplication
+    card._massQueueAvailable = false;
+    card.setConfig({
+      type: "custom:yet-another-media-player",
+      entities: ["media_player.living_room"],
+      menu_style: "hybrid",
+      menu_quick_bar: ["sound_mode"],
+    });
+    const pinnedResult = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Movie"], "Movie");
+    assert.equal(findTemplateByMarker(pinnedResult, "Playback"), null);
+    const quickBar = findTemplateByMarker(pinnedResult, "menu-quick-bar");
+    assert.ok(quickBar);
+    assert.ok(collectTemplateStrings(quickBar).includes(localize("card.menu.sound_mode")));
+    assert.ok(
+      !collectTemplateStrings(findTemplateByMarker(pinnedResult, "menu-tile-grid")).includes(
+        localize("card.menu.sound_mode")
+      )
+    );
+  });
+
+  it("maintains bidirectional parity between collectBuiltInMenuItems, BUILT_IN_MENU_OPTIONS, canonical aliases, and editor options", () => {
+    card._hasRemoteControlSupport = () => true;
+    card._getTtsEntity = () => "tts.speak";
+    card._massQueueAvailable = true;
+    card.hass.services = { mass_queue: {} };
+    card.hass.states["media_player.living_room"].attributes.app_id = "music_assistant";
+    card.hass.states["switch.living_room_crossfade"] = { state: "off" };
+    card.hass.states["switch.living_room_autoplay"] = { state: "off" };
+    card.hass.states["switch.living_room_night_mode"] = { state: "off" };
+    card.hass.states["switch.living_room_speech_enhancement"] = { state: "off" };
+    card.hass.states["switch.living_room_loudness"] = { state: "off" };
+    card._queueController.entityInfoCache.set("media_player.living_room", {
+      ts: Date.now(),
+      data: {
+        status: true,
+        control_entities: {
+          crossfade: "switch.living_room_crossfade",
+          autoplay: "switch.living_room_autoplay",
+          night_mode: "switch.living_room_night_mode",
+          speech_enhancement: "switch.living_room_speech_enhancement",
+          loudness: "switch.living_room_loudness",
+        },
+      },
+    });
+    card.setConfig({
+      type: "custom:yet-another-media-player",
+      entities: ["media_player.living_room"],
+    });
+
+    const renderedIds = new Set(
+      collectBuiltInMenuItems(card, {
+        sourceList: ["HDMI 1"],
+        soundModeList: ["Movie"],
+        currentSoundMode: "Movie",
+      }).map((item) => item.id)
+    );
+    const registryIds = new Set(BUILT_IN_MENU_OPTIONS.map((opt) => opt.id));
+
+    for (const id of renderedIds) {
+      assert.ok(registryIds.has(id), `Menu item "${id}" is missing from BUILT_IN_MENU_OPTIONS`);
+    }
+    for (const id of registryIds) {
+      assert.ok(renderedIds.has(id), `BUILT_IN_MENU_OPTIONS entry "${id}" is not rendered`);
+    }
+
+    const editorOptions = getBuiltInMenuEditorOptions(localize);
+    assert.equal(editorOptions.length, BUILT_IN_MENU_OPTIONS.length);
+    for (const opt of BUILT_IN_MENU_OPTIONS) {
+      assert.equal(CANONICAL_MENU_OPTION_MAP[opt.id], opt.id);
+      assert.equal(CANONICAL_MENU_OPTION_MAP[opt.id.replace(/_/g, "-")], opt.id);
+      assert.equal(CANONICAL_MENU_OPTION_MAP[opt.id.replace(/_/g, " ")], opt.id);
+      assert.equal(CANONICAL_MENU_OPTION_MAP[opt.id.replace(/_/g, "")], opt.id);
+      const editorOption = editorOptions.find((o) => o.value === opt.id);
+      assert.ok(editorOption && editorOption.label.length > 0);
+    }
+
+    assert.ok(BUILT_IN_MENU_OPTION_SEARCH_KEYS.includes("crossfade"));
+    assert.ok(BUILT_IN_MENU_OPTION_SEARCH_KEYS.includes("speech_enhancement"));
+    assert.ok(BUILT_IN_MENU_OPTION_SEARCH_KEYS.includes("transfer_queue"));
+
+    assert.deepEqual(
+      normalizeMenuQuickBar([
+        "night-mode",
+        "cross-fade",
+        "speech enhancement",
+        "autoplay",
+        "loudness",
+      ]),
+      ["night_mode", "crossfade", "speech_enhancement", "autoplay", "loudness"]
+    );
   });
 });
