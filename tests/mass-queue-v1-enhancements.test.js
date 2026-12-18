@@ -924,6 +924,104 @@ describe("mass_queue v1.0.0 Enhancements & Backwards Compatibility", () => {
       assert.equal(host._searchResults.length, 1);
       assert.equal(host._searchResults[0].title, "Lateralus");
     });
+
+    it("filters non-matching artists when loadArtistAlbums falls back to music_assistant album search", async () => {
+      const wsCalls = /** @type {any[]} */ ([]);
+      const host = /** @type {any} */ ({
+        addController() {},
+        requestUpdate() {},
+        config: { disable_mass_queue: false },
+        _selectedIndex: 0,
+        currentEntityId: "media_player.white_echo_8",
+        _massQueueAvailable: true,
+        _searchQuery: "",
+        _currentSearchQuery: "",
+        _searchResults: [],
+        _searchResultsByType: {},
+        _searchHierarchy: [{ type: "artist", name: "TOOL", uri: "library://artist/8279" }],
+        _isMusicAssistantEntity: () => true,
+        _getMusicAssistantState: () => ({ entity_id: "media_player.white_echo_8" }),
+        _getSearchEntityId: () => "media_player.white_echo_8",
+        _resolveTemplateAtActionTime: async (/** @type {any} */ id) => id,
+        _getSearchResultsLimit: () => 25,
+        hass: {
+          user: { is_admin: true },
+          services: {
+            mass_queue: { get_artist_albums: {} },
+            music_assistant: { search: {} },
+          },
+          callWS: async () => ({ mass_queue: { get_artist_albums: {} } }),
+          connection: {
+            sendMessagePromise: async (/** @type {any} */ msg) => {
+              wsCalls.push(msg);
+              if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+                return [{ entry_id: "mq_entry_tool_albums" }];
+              }
+              if (msg.type === "config_entries/get" && msg.domain === "music_assistant") {
+                return [{ entry_id: "ma_entry_tool_albums" }];
+              }
+              if (msg.type === "call_service" && msg.service === "get_artist_albums") {
+                return { response: { albums: [] } };
+              }
+              if (msg.type === "call_service" && msg.service === "browse_media") {
+                return { response: { "media_player.white_echo_8": { result: { children: [] } } } };
+              }
+              if (
+                msg.type === "call_service" &&
+                msg.domain === "music_assistant" &&
+                msg.service === "search"
+              ) {
+                return {
+                  response: {
+                    albums: [
+                      {
+                        media_type: "album",
+                        uri: "apple_music://album/6843557070",
+                        name: "Tool",
+                        artists: [{ name: "Jojomber" }],
+                      },
+                      {
+                        media_type: "album",
+                        uri: "apple_music://album/1437681103",
+                        name: "Tool",
+                        artists: [{ name: "Last Breath" }],
+                      },
+                      {
+                        media_type: "album",
+                        uri: "library://album/16717",
+                        name: "10,000 Days",
+                        artists: [{ name: "TOOL" }],
+                      },
+                      {
+                        media_type: "album",
+                        uri: "library://album/12551",
+                        name: "Lateralus",
+                        artists: [{ name: "TOOL" }],
+                      },
+                    ],
+                  },
+                };
+              }
+              return {};
+            },
+          },
+        },
+      });
+      host._queueController = new QueueController(host);
+      const sc = new SearchController(host);
+
+      await sc.loadArtistAlbums("library://artist/8279", "TOOL");
+      const searchCall = wsCalls.find(
+        (c) => c.type === "call_service" && c.domain === "music_assistant" && c.service === "search"
+      );
+      assert.ok(searchCall, "Expected fallback to music_assistant.search");
+      assert.equal(searchCall.service_data.artist, "TOOL");
+      assert.equal(host._searchResults.length, 2);
+      assert.deepEqual(
+        host._searchResults.map((/** @type {any} */ r) => r.title),
+        ["10,000 Days", "Lateralus"]
+      );
+    });
   });
 
   describe("5. Safe optional username forwarding & Clear Up Next", () => {
