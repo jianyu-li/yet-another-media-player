@@ -1,8 +1,10 @@
 import { html } from "lit";
 import { localize } from "../../localize/localize.js";
 import {
+  BUILT_IN_MENU_OPTION_SEARCH_KEYS,
   DEFAULT_BACKGROUND_FADE,
   DEFAULT_MENU_QUICK_BAR,
+  getBuiltInMenuEditorOptions,
   normalizeCollapsedMode,
   normalizeCardLayout,
   normalizeMenuQuickBar,
@@ -1057,24 +1059,7 @@ export function renderVisualTab() {
       </div>
       ${(() => {
         const isHybridMenu = (this._config.menu_style || "hybrid") === "hybrid";
-        const standardOptions = [
-          { value: "more_info", label: localize("card.menu.more_info") || "More Info" },
-          { value: "search", label: localize("common.search") || "Search" },
-          { value: "source", label: localize("card.menu.source") || "Source" },
-          { value: "sound_mode", label: localize("card.menu.sound_mode") || "Sound Mode" },
-          {
-            value: "group_players",
-            label:
-              localize("card.menu.players") || localize("card.menu.group_players") || "Players",
-          },
-          {
-            value: "remote_controls",
-            label: localize("card.menu.remote_controls") || "Remote",
-          },
-          { value: "announce", label: localize("card.menu.announce") || "Announce" },
-          { value: "lyrics", label: localize("card.sections.lyrics") || "Lyrics" },
-          { value: "full_screen", label: localize("card.menu.full_screen") || "Full Screen" },
-        ];
+        const standardOptions = getBuiltInMenuEditorOptions(localize);
         const configuredActions = Array.isArray(this._config?.actions) ? this._config.actions : [];
         const seenCustomValues = new Set();
         const customActionOptions = [];
@@ -1117,7 +1102,7 @@ export function renderVisualTab() {
         return html`
           <div
             class="form-row"
-            data-search-keys="menu_quick_bar quick_bar favorites more_info search source sound_mode group_players players remote_controls announce lyrics full_screen"
+            data-search-keys="menu_quick_bar quick_bar favorites ${BUILT_IN_MENU_OPTION_SEARCH_KEYS}"
             style="${isHybridMenu ? "" : "opacity: 0.5;"}"
             title="${isHybridMenu ? "" : localize("editor.subtitles.only_available_hybrid_menu")}"
           >

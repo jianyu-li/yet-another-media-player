@@ -444,6 +444,17 @@ export interface LyricsLine {
 
 export function normalizeCollapsedMode(value?: any): "standard" | "mini" | "tiny";
 export function normalizeMenuStyle(value?: any): "hybrid" | "grid" | "grouped" | "list";
+export const BUILT_IN_MENU_OPTIONS: ReadonlyArray<{
+  id: string;
+  labelKey: string;
+  secondaryLabelKey?: string;
+  fallbackLabel: string;
+  aliases?: readonly string[];
+}>;
+export const BUILT_IN_MENU_OPTION_SEARCH_KEYS: string;
+export function getBuiltInMenuEditorOptions(
+  localizeFn: (key: string) => string
+): Array<{ value: string; label: string }>;
 export function normalizeMenuQuickBar(value?: any): string[];
 export function normalizeCardType(type?: any): string;
 export function isOverlayCardType(cardType?: any): boolean;

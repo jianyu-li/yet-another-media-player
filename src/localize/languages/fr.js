@@ -626,6 +626,7 @@ export default {
       set_active_entity: "Définir comme entité active",
       active_entity: "Entité active",
       section_media: "Média",
+      section_playback: "Lecture",
       section_device: "Appareil",
       section_display: "Affichage",
       section_actions: "Actions",

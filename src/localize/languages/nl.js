@@ -643,6 +643,7 @@ export default {
       set_active_entity: "Instellen als actieve entiteit",
       active_entity: "Actieve entiteit",
       section_media: "Media",
+      section_playback: "Afspelen",
       section_device: "Apparaat",
       section_display: "Weergave",
       section_actions: "Acties",

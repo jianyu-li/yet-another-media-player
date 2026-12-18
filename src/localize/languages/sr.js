@@ -623,6 +623,7 @@ export default {
       set_active_entity: "Постави као активан ентитет",
       active_entity: "Активан ентитет",
       section_media: "Медији",
+      section_playback: "Репродукција",
       section_device: "Уређај",
       section_display: "Приказ",
       section_actions: "Акције",

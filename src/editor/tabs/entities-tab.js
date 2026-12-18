@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import { localize } from "../../localize/localize.js";
 import { isMusicAssistantEntity } from "../../yamp-utils.js";
+import { BUILT_IN_MENU_OPTION_SEARCH_KEYS, getBuiltInMenuEditorOptions } from "../../constants.js";
 import { VOLUME_MODE_SELECTOR, VOLUME_STEP_SELECTOR } from "../constants.js";
 
 /**
@@ -349,27 +350,7 @@ export function renderEntityEditor(entity, idx = this._entityEditorIndex, isSear
         </div>
 
         ${(() => {
-          const standardOptions = [
-            { value: "more_info", label: localize("card.menu.more_info") || "More Info" },
-            { value: "search", label: localize("common.search") || "Search" },
-            { value: "source", label: localize("card.menu.source") || "Source" },
-            { value: "sound_mode", label: localize("card.menu.sound_mode") || "Sound Mode" },
-            {
-              value: "group_players",
-              label:
-                localize("card.menu.players") || localize("card.menu.group_players") || "Players",
-            },
-            {
-              value: "remote_controls",
-              label: localize("card.menu.remote_controls") || "Remote",
-            },
-            { value: "announce", label: localize("card.menu.announce") || "Announce" },
-            { value: "lyrics", label: localize("card.sections.lyrics") || "Lyrics" },
-            {
-              value: "full_screen",
-              label: localize("card.menu.full_screen") || "Full Screen",
-            },
-          ];
+          const standardOptions = getBuiltInMenuEditorOptions(localize);
 
           const configuredActions = [
             ...(this._config?.actions || []),
@@ -424,7 +405,7 @@ export function renderEntityEditor(entity, idx = this._entityEditorIndex, isSear
           return html`
             <div
               class="form-row"
-              data-search-keys="hidden_menu_options hide_menu_options more_info search source sound_mode transfer_queue group_players players remote_controls announce announcement lyrics full_screen menu options"
+              data-search-keys="hidden_menu_options hide_menu_options ${BUILT_IN_MENU_OPTION_SEARCH_KEYS} menu options"
             >
               <ha-selector
                 .hass=${this.hass}
