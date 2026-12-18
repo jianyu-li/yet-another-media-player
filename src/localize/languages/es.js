@@ -711,6 +711,7 @@ export default {
     move_next: "Pasar a siguiente",
     remove: "Quitar de cola",
     clear_queue: "Vaciar cola siguiente",
+    top_tracks: "Canciones principales",
     drag_to_reorder: "Arrastrar para reordenar",
     added: "¡Añadido!",
     added_to_playlist: "¡Añadido a la lista de reproducción!",

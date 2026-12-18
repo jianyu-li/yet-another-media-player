@@ -35,6 +35,21 @@ export function isTrack(item) {
   return item && (item.media_class === "track" || item.media_content_type === "track");
 }
 
+/**
+ * Checks whether an item's comma-separated artist string matches the target artist (case-insensitive).
+ * @param {string | null | undefined} itemArtist
+ * @param {string | null | undefined} targetArtist
+ * @returns {boolean}
+ */
+export function matchesArtistName(itemArtist, targetArtist) {
+  if (typeof itemArtist !== "string" || typeof targetArtist !== "string") return false;
+  const raw = itemArtist.trim().toLowerCase();
+  const target = targetArtist.trim().toLowerCase();
+  if (!raw || !target) return false;
+  if (raw === target) return true;
+  return raw.split(/\s*,\s*/).some((part) => part === target);
+}
+
 export function isRadio(item) {
   return item && (item.media_class === "radio" || item.media_content_type === "radio");
 }
@@ -1358,7 +1373,12 @@ export async function searchMedia(
           }
         }
 
-        return { results: flatResults, usedMusicAssistant: true };
+        const finalResults =
+          searchParams.exactArtistMatch && searchParams.artist
+            ? flatResults.filter((item) => matchesArtistName(item.artist, searchParams.artist))
+            : flatResults;
+
+        return { results: finalResults, usedMusicAssistant: true };
       }
     } catch (error) {
       console.error("yamp: Error in searchMedia:", error);

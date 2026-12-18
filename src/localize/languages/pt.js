@@ -706,6 +706,7 @@ export default {
     move_next: "Passar para seguinte",
     remove: "Remover da fila",
     clear_queue: "Limpar fila seguinte",
+    top_tracks: "Principais faixas",
     drag_to_reorder: "Arrastar para reordenar",
     added: "Adicionado!",
     added_to_playlist: "Adicionado à playlist!",

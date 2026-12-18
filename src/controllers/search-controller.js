@@ -284,6 +284,7 @@ export class SearchController {
     this.host = host;
     this._similarStatusTimer = null;
     this._similarOpToken = 0;
+    this._artistHierarchyToken = 0;
     /** @type {ReturnType<typeof setTimeout> | null} */
     this._focusTimer = null;
     /** @type {ReturnType<typeof setTimeout> | null} */
@@ -304,6 +305,7 @@ export class SearchController {
    */
   hostDisconnected() {
     this._similarOpToken++;
+    this._artistHierarchyToken++;
     this.clearFocusTimers();
     if (this._similarStatusTimer) {
       clearTimeout(this._similarStatusTimer);
@@ -1165,7 +1167,7 @@ export class SearchController {
   async doSearch(mediaType = null, searchParams = {}) {
     if (!this.host) return;
     if (
-      mediaType === "track" &&
+      (mediaType === "track" || mediaType === "album") &&
       !searchParams.favorites &&
       !searchParams.isRecentlyPlayed &&
       !searchParams.isUpcoming &&
@@ -1177,8 +1179,24 @@ export class SearchController {
     ) {
       const topLevel = this.host._searchHierarchy[this.host._searchHierarchy.length - 1];
       if (topLevel?.type === "artist" && topLevel.uri) {
-        const loaded = await this.loadArtistTopTracks(topLevel.uri, topLevel.name);
-        if (loaded) return;
+        if (mediaType === "track") {
+          this.host._searchMediaClassFilter = "track";
+          this.host._searchBreadcrumb = `${localize("search.top_tracks")} — ${topLevel.name}`;
+          this.host._searchResults = [];
+          this.host._searchLoading = true;
+          this.host.requestUpdate();
+          const loaded = await this.loadArtistTopTracks(topLevel.uri, topLevel.name);
+          if (loaded) return;
+          this.host._searchLoading = false;
+        } else if (mediaType === "album") {
+          this.host._searchMediaClassFilter = "album";
+          this.host._searchBreadcrumb = `Albums by ${topLevel.name}`;
+          this.host._searchResults = [];
+          this.host._searchLoading = true;
+          this.host.requestUpdate();
+          await this.loadArtistAlbums(topLevel.uri, topLevel.name);
+          return;
+        }
       }
     }
     this.host._searchAttempted = true;
@@ -1909,34 +1927,68 @@ export class SearchController {
   }
 
   /**
-   * Load top tracks for an artist via `mass_queue.get_artist_top_tracks` (v1.0.0+).
+   * Load top tracks for an artist via `mass_queue.get_artist_top_tracks` (v1.0.0+),
+   * falling back to `mass_queue.get_artist_tracks` and then `doSearch("track", { artist })`.
    * @param {string} artistUri
    * @param {string} artistName
    * @returns {Promise<boolean>}
    */
   async loadArtistTopTracks(artistUri, artistName) {
+    const token = ++this._artistHierarchyToken;
     if (
-      !artistUri ||
-      !isMusicAssistantMediaUri(artistUri) ||
-      !this.host?._isMusicAssistantEntity?.() ||
-      this.host?.config?.disable_mass_queue === true ||
-      !this.host?._massQueueAvailable ||
-      typeof this.host?._queueController?.fetchMassQueueArtistTopTracks !== "function"
+      artistUri &&
+      isMusicAssistantMediaUri(artistUri) &&
+      this.host?._isMusicAssistantEntity?.() &&
+      this.host?.config?.disable_mass_queue !== true &&
+      this.host?._massQueueAvailable
     ) {
-      return false;
-    }
-    try {
-      const tracks = await this.host._queueController.fetchMassQueueArtistTopTracks(
-        artistUri,
-        artistName
-      );
-      if (Array.isArray(tracks) && tracks.length > 0) {
-        this._applyArtistHierarchyResults(tracks);
-        return true;
+      if (typeof this.host?._queueController?.fetchMassQueueArtistTopTracks === "function") {
+        try {
+          const topTracks = await this.host._queueController.fetchMassQueueArtistTopTracks(
+            artistUri,
+            artistName
+          );
+          if (this._artistHierarchyToken !== token) return true;
+          if (Array.isArray(topTracks) && topTracks.length > 0) {
+            this._applyArtistHierarchyResults(topTracks);
+            return true;
+          }
+        } catch (_e) {
+          if (this._artistHierarchyToken !== token) return true;
+          // Fall back to get_artist_tracks / search
+        }
       }
-    } catch (_e) {
-      // Fall back to regular search
+
+      if (typeof this.host?._queueController?.fetchMassQueueArtistTracks === "function") {
+        try {
+          const artistTracks = await this.host._queueController.fetchMassQueueArtistTracks(
+            artistUri,
+            artistName
+          );
+          if (this._artistHierarchyToken !== token) return true;
+          if (Array.isArray(artistTracks) && artistTracks.length > 0) {
+            this._applyArtistHierarchyResults(artistTracks);
+            return true;
+          }
+        } catch (_e) {
+          if (this._artistHierarchyToken !== token) return true;
+          // Fall back to search
+        }
+      }
     }
+
+    if (this._artistHierarchyToken !== token) return true;
+
+    if (artistName) {
+      await this.doSearch("track", {
+        artist: artistName,
+        exactArtistMatch: true,
+        clearFilters: true,
+        force: true,
+      });
+      return true;
+    }
+
     return false;
   }
 
@@ -1948,6 +2000,7 @@ export class SearchController {
    * @returns {Promise<void>}
    */
   async loadArtistAlbums(artistUri, artistName) {
+    const token = ++this._artistHierarchyToken;
     if (artistUri && this.host?._isMusicAssistantEntity?.()) {
       if (
         isMusicAssistantMediaUri(artistUri) &&
@@ -1960,11 +2013,13 @@ export class SearchController {
             artistUri,
             artistName
           );
+          if (this._artistHierarchyToken !== token) return;
           if (Array.isArray(mqAlbums) && mqAlbums.length > 0) {
             this._applyArtistHierarchyResults(mqAlbums);
             return;
           }
         } catch (_e) {
+          if (this._artistHierarchyToken !== token) return;
           // Fall back to browse_media / search
         }
       }
@@ -1975,6 +2030,7 @@ export class SearchController {
           searchEntityIdTemplate,
           this.host.currentEntityId
         );
+        if (this._artistHierarchyToken !== token) return;
 
         const browseMsg = {
           type: "call_service",
@@ -1989,6 +2045,7 @@ export class SearchController {
         };
 
         const browseRes = await this.host.hass.connection.sendMessagePromise(browseMsg);
+        if (this._artistHierarchyToken !== token) return;
         const browseResult =
           browseRes?.response?.[searchEntityId]?.result || browseRes?.result || {};
         const children = browseResult.children || [];
@@ -2001,11 +2058,14 @@ export class SearchController {
           return;
         }
       } catch (_e) {
+        if (this._artistHierarchyToken !== token) return;
         // Fall back to search
       }
     }
 
-    await this.doSearch("album", { artist: artistName, clearFilters: true });
+    if (this._artistHierarchyToken !== token) return;
+
+    await this.doSearch("album", { artist: artistName, clearFilters: true, force: true });
   }
 
   /**
@@ -2051,6 +2111,8 @@ export class SearchController {
     }
 
     if (this.host._searchHierarchy.length === 0) return;
+
+    this._artistHierarchyToken++;
 
     this.host._searchResults = [];
     this.host._searchLoading = true;

@@ -1120,6 +1120,22 @@ export class QueueController {
   }
 
   /**
+   * Fetches all tracks for an artist via `mass_queue.get_artist_tracks`.
+   * Returns `null` when disabled, unavailable, or unsupported.
+   * @param {string} artistUri
+   * @param {string} [fallbackArtist=""]
+   * @returns {Promise<any[]|null>}
+   */
+  async fetchMassQueueArtistTracks(artistUri, fallbackArtist = "") {
+    if (!artistUri || !isMusicAssistantMediaUri(artistUri)) return null;
+    const tracks = await this._callMassQueueUriService(artistUri, "get_artist_tracks", "tracks", {
+      requireServiceInRegistry: true,
+    });
+    if (!Array.isArray(tracks)) return null;
+    return normalizeMassQueueArtistTracks(tracks, fallbackArtist);
+  }
+
+  /**
    * Sets search results from fetched mass_queue tracks.
    * @param {any[]} tracks
    * @param {string} queryName

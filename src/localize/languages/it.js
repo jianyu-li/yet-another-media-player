@@ -707,6 +707,7 @@ export default {
     move_next: "Passa al successivo",
     remove: "Rimuovi da coda",
     clear_queue: "Svuota coda successiva",
+    top_tracks: "Brani popolari",
     drag_to_reorder: "Trascina per riordinare",
     added: "Aggiunto!",
     added_to_playlist: "Aggiunto alla playlist!",
