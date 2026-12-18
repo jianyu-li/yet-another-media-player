@@ -2065,7 +2065,12 @@ export class SearchController {
 
     if (this._artistHierarchyToken !== token) return;
 
-    await this.doSearch("album", { artist: artistName, clearFilters: true, force: true });
+    await this.doSearch("album", {
+      artist: artistName,
+      exactArtistMatch: true,
+      clearFilters: true,
+      force: true,
+    });
   }
 
   /**
@@ -2165,7 +2170,11 @@ export class SearchController {
           });
           return;
         }
-        this.doSearch("album", { artist: currentLevel.name });
+        this.doSearch("album", {
+          artist: currentLevel.name,
+          exactArtistMatch: true,
+          force: true,
+        });
       } else if (currentLevel.type === "album") {
         this.host._searchBreadcrumb = `Tracks from ${currentLevel.name}`;
         this.host._searchMediaClassFilter = "track";
