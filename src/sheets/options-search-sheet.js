@@ -160,15 +160,62 @@ export function renderSearchSubFilters(showSearchHeaders) {
                                   ></ha-icon>
                                   ${
                                     this._upcomingFilterActive
-                                      ? html`
-                                          <span
-                                            style="margin-left:6px;font-size:0.82em;font-weight:600;white-space:nowrap;"
-                                          >
-                                            ${localize("search.next_up")}
-                                          </span>
-                                        `
+                                      ? (() => {
+                                          const maEntityId =
+                                            this._queueController?.resolveMassQueueTargetEntityId?.() ??
+                                            this._getMusicAssistantState?.()?.entity_id;
+                                          const queueInfo =
+                                            this.config?.disable_mass_queue !== true &&
+                                            this._massQueueAvailable
+                                              ? this._queueController?.getCachedQueueInfo?.(
+                                                  maEntityId
+                                                )
+                                              : null;
+                                          const speedSuffix =
+                                            typeof queueInfo?.playback_speed === "number" &&
+                                            queueInfo.playback_speed > 0 &&
+                                            queueInfo.playback_speed !== 1
+                                              ? ` (${queueInfo.playback_speed}x)`
+                                              : "";
+                                          return html`
+                                            <span
+                                              style="margin-left:6px;font-size:0.82em;font-weight:600;white-space:nowrap;"
+                                            >
+                                              ${localize("search.next_up")}${speedSuffix}
+                                            </span>
+                                          `;
+                                        })()
                                       : nothing
                                   }
+                                </button>
+                              `
+                            : nothing
+                        }
+                        ${
+                          this._upcomingFilterActive &&
+                          this._massQueueAvailable &&
+                          this.config?.disable_mass_queue !== true &&
+                          Boolean(this.hass?.services?.mass_queue?.clear_queue_from_here) &&
+                          (this._searchResults?.length || 0) > 0
+                            ? html`
+                                <button
+                                  class="button"
+                                  style="
+                  border: none;
+                  font-size: 1.2em;
+                  cursor: pointer;
+                  padding: 4px 8px;
+                  border-radius: 50%;
+                  transition: all 0.2s ease;
+                  margin-right: 8px;
+                  display: flex;
+                  align-items: center;
+                "
+                                  @click=${() => this._clearQueueFromHere?.()}
+                                  title="${localize("search.clear_queue")}"
+                                  aria-label="${localize("search.clear_queue")}"
+                                >
+                                  <ha-icon .icon=${"mdi:playlist-remove"}></ha-icon>
                                 </button>
                               `
                             : nothing

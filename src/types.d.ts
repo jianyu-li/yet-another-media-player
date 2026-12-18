@@ -477,6 +477,11 @@ export function clearConfiguredArtworkHostnames(): void;
 export function isCastReceiver(): boolean;
 export function getCachedSecureThumbnail(url?: string | null): string | null;
 export function clearSecureThumbnailCache(url?: string): void;
+export function getMassQueueProxyImageUrl(
+  hass?: any,
+  mediaUri?: string | null,
+  options?: { configEntryId?: string | null; entityId?: string | null }
+): Promise<string | null>;
 export function resolveSecureThumbnailUrl(
   hass?: any,
   url?: string | null,
@@ -720,9 +725,20 @@ export declare class QueueController {
   transferQueueStatus: { type: string; message: string } | null;
   hasTransferQueueForCurrent: boolean;
   transferQueueAutoCloseTimer: any;
+  entityInfoCache: Map<string, { data: any; ts: number }>;
+  entityInfoInFlight: Map<string, Promise<any>>;
+  queueInfoCache: Map<string, { data: any; ts: number }>;
+  queueInfoInFlight: Map<string, Promise<any>>;
+  queueInfoSupported: boolean | null;
   constructor(host: YetAnotherMediaPlayerCard);
   hostConnected(): void;
   hostDisconnected(): void;
+  resolveMassQueueTargetEntityId(): string | null;
+  hasFreshEntityInfo(entityId?: string | null): boolean;
+  getCachedEntityInfo(entityId?: string | null): any | null;
+  getEntityInfo(entityId?: string | null): Promise<any | null>;
+  getCachedQueueInfo(entityId?: string | null): any | null;
+  getQueueInfo(entityId?: string | null): Promise<any | null>;
   isMassQueueIntegrationAvailable(hass?: HomeAssistant): Promise<boolean>;
   getUpcomingQueue(hass?: HomeAssistant, entityId?: string, limit?: number): Promise<any>;
   getUpcomingQueueWithMassQueue(
@@ -738,12 +754,15 @@ export declare class QueueController {
     limit?: number
   ): Promise<any>;
   fetchMassQueueTracks(uri: string, serviceName: string): Promise<any[] | null>;
+  fetchMassQueueArtistAlbums(artistUri: string, fallbackArtist?: string): Promise<any[] | null>;
+  fetchMassQueueArtistTopTracks(artistUri: string, fallbackArtist?: string): Promise<any[] | null>;
   setSearchResultsFromMassQueue(tracks: any[], queryName: string): void;
   enqueueQueueOperation(operationFn: () => Promise<void>): void;
   moveQueueItemUp(queueItemId: string): Promise<void>;
   moveQueueItemDown(queueItemId: string): Promise<void>;
   moveQueueItemNext(queueItemId: string): Promise<void>;
   removeQueueItem(queueItemId: string): Promise<void>;
+  clearQueueFromHere(): Promise<void>;
   onQueueItemMoved(e: { detail: { oldIndex: number; newIndex: number } }): Promise<void>;
   moveQueueItemInUI(queueItemId: string, direction: string): void;
   moveQueueItemInUIByIndex(oldIndex: number, newIndex: number): void;
@@ -766,6 +785,13 @@ export declare class QueueController {
   queueMediaFromSearch(item: any): Promise<void>;
 }
 
+export function resetMassQueueCapabilityFlagsForTests(): void;
+export function extractMassQueueControlEntities(
+  info: any,
+  hassStates?: Record<string, any> | null
+): Record<string, string>;
+export function normalizeMassQueueArtistAlbums(albums: any[], fallbackArtist?: string): any[];
+export function normalizeMassQueueArtistTracks(tracks: any[], fallbackArtist?: string): any[];
 export function checkMassQueueServices(services: any): boolean;
 export function calculateQueueMovePlan(
   oldIndex: number,
@@ -927,6 +953,7 @@ export declare class SearchController {
   performSearchOptionAction(item: any, mode: string): Promise<void>;
   invokePlayMedia(targetEntityId: string, item: any): Promise<boolean>;
   delay(ms: number): Promise<void>;
+  loadArtistTopTracks(artistUri: string, artistName: string): Promise<boolean>;
   loadArtistAlbums(artistUri: string | null, artistName: string): Promise<void>;
   searchArtistAlbums(artistName: string, artistUri?: string | null): Promise<void>;
   goBackInSearch(): void;
@@ -1219,6 +1246,7 @@ export interface YetAnotherMediaPlayerCard {
   _artworkController?: ArtworkController;
   queueController?: QueueController;
   _queueController?: QueueController;
+  _clearQueueFromHere?: () => Promise<void>;
   searchController?: SearchController;
   _searchController?: SearchController;
   _volumeHoldController?: VolumeHoldController;

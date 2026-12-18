@@ -3,6 +3,7 @@ import { localize } from "../localize/localize.js";
 import { renderChipRow } from "../chip-row.js";
 import { isValidArtworkUrl } from "../yamp-utils.js";
 import { normalizeMenuQuickBar, normalizeMenuStyle } from "../config-schema.js";
+import { extractMassQueueControlEntities } from "../controllers/queue-controller.js";
 
 /**
  * Determine whether the Players/Grouping menu option should be visible for a card instance.
@@ -557,6 +558,40 @@ export function renderMainMenu(
         this.requestUpdate();
       },
     });
+  }
+
+  if (this.config?.disable_mass_queue !== true && this._massQueueAvailable) {
+    const maEntityId =
+      this._queueController?.resolveMassQueueTargetEntityId?.() ??
+      this._getMusicAssistantState?.()?.entity_id;
+    const controlEntities = extractMassQueueControlEntities(
+      this._queueController?.getCachedEntityInfo?.(maEntityId),
+      this.hass?.states
+    );
+    /** @type {Array<{ key: string, icon: string }>} */
+    const switchControls = [
+      { key: "crossfade", icon: "mdi:shuffle-variant" },
+      { key: "autoplay", icon: "mdi:playlist-play" },
+      { key: "night_mode", icon: "mdi:weather-night" },
+      { key: "speech_enhancement", icon: "mdi:account-voice" },
+      { key: "loudness", icon: "mdi:volume-high" },
+    ];
+    for (const { key, icon } of switchControls) {
+      const entityId = controlEntities[key];
+      if (!entityId || this._isMenuOptionHidden?.(key)) continue;
+      builtInItems.push({
+        id: key,
+        label: localize(`card.menu.${key}`),
+        icon,
+        kind: "quick",
+        section: "device",
+        isToggle: true,
+        active: this.hass?.states?.[entityId]?.state === "on",
+        onClick: () => {
+          this.hass?.callService("switch", "toggle", { entity_id: entityId });
+        },
+      });
+    }
   }
 
   const visibleCustomActions = (menuOnlyActions || [])

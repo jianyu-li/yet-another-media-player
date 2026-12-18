@@ -6,7 +6,12 @@
  * background subscriptions, sequential operation locks, and transfer queue dialog state.
  */
 
-import { isMusicAssistantEntity, getEntityName, getCachedSecureThumbnail } from "../yamp-utils.js";
+import {
+  isMusicAssistantEntity,
+  isMusicAssistantMediaUri,
+  getEntityName,
+  getCachedSecureThumbnail,
+} from "../yamp-utils.js";
 import { getMassQueueConfigEntryId, playSearchedMedia } from "../search-sheet.js";
 import { localize } from "../localize/localize.js";
 
@@ -16,6 +21,162 @@ import { localize } from "../localize/localize.js";
  * @typedef {import("../types.d.ts").YetAnotherMediaPlayerCard} YetAnotherMediaPlayerCard
  */
 
+/** @type {boolean | null} */
+let massQueueUsernameSupported = null;
+
+/**
+ * Resets module-level mass_queue capability flags (for unit test isolation).
+ */
+export function resetMassQueueCapabilityFlagsForTests() {
+  massQueueUsernameSupported = null;
+}
+
+const MASS_QUEUE_INFO_CACHE_TTL_MS = 60000;
+
+const CONTROL_ENTITY_KEYS = [
+  "favorite",
+  "crossfade",
+  "autoplay",
+  "night_mode",
+  "speech_enhancement",
+  "loudness",
+];
+
+/**
+ * Extracts validated control entity IDs from a `mass_queue/get_info` response.
+ * Filters out missing, non-string, or nonexistent entities when `hassStates` is provided.
+ *
+ * @param {any} info
+ * @param {Record<string, any> | null} [hassStates]
+ * @returns {Record<string, string>}
+ */
+export function extractMassQueueControlEntities(info, hassStates = null) {
+  /** @type {Record<string, string>} */
+  const result = {};
+  const raw = info?.control_entities;
+  if (!raw || typeof raw !== "object") return result;
+
+  for (const key of CONTROL_ENTITY_KEYS) {
+    const entityId = raw[key];
+    if (typeof entityId !== "string" || entityId.trim() === "") continue;
+    const trimmed = entityId.trim();
+    if (hassStates && !hassStates[trimmed]) continue;
+    result[key] = trimmed;
+  }
+  return result;
+}
+
+/**
+ * Extracts a thumbnail URL from a Music Assistant album or track payload.
+ * @param {any} item
+ * @returns {string | null}
+ */
+function extractMassItemThumbnail(item) {
+  const thumbFromMeta =
+    item?.metadata?.images?.find((/** @type {any} */ img) => img?.type === "thumb")?.path ||
+    item?.metadata?.images?.[0]?.path ||
+    null;
+  const raw = item?.local_image_encoded || item?.media_image || item?.image || thumbFromMeta;
+  if (!raw || typeof raw !== "string") return null;
+  return getCachedSecureThumbnail(raw) || raw;
+}
+
+/**
+ * Normalizes `mass_queue.get_artist_albums` `Album[]` items into standardized YAMP search results.
+ * @param {any[]} albums
+ * @param {string} [fallbackArtist=""]
+ * @returns {any[]}
+ */
+export function normalizeMassQueueArtistAlbums(albums, fallbackArtist = "") {
+  if (!Array.isArray(albums)) return [];
+  return albums
+    .filter((album) => album && (album.uri || album.item_id || album.name))
+    .map((album) => {
+      const artistStr = Array.isArray(album.artists)
+        ? album.artists
+            .map((/** @type {any} */ a) => a?.name)
+            .filter(Boolean)
+            .join(", ")
+        : album.artist || fallbackArtist || "";
+      return {
+        media_content_id: album.uri || album.media_content_id || album.item_id,
+        media_content_type: "album",
+        media_class: "album",
+        title: album.name || album.media_title || "Unknown Album",
+        artist: artistStr || fallbackArtist || "",
+        thumbnail: extractMassItemThumbnail(album),
+        is_browsable: true,
+        year: album.year || null,
+      };
+    });
+}
+
+/**
+ * Normalizes `mass_queue.get_artist_top_tracks` `TrackItem[]` into standardized YAMP track results.
+ * @param {any[]} tracks
+ * @param {string} [fallbackArtist=""]
+ * @returns {any[]}
+ */
+export function normalizeMassQueueArtistTracks(tracks, fallbackArtist = "") {
+  if (!Array.isArray(tracks)) return [];
+  return tracks
+    .filter((track) => track && (track.media_content_id || track.uri || track.media_title))
+    .map((track) => ({
+      media_content_id: track.media_content_id || track.uri,
+      media_content_type: track.media_content_type || track.media_type || "track",
+      media_class: track.media_class || "track",
+      title: track.media_title || track.title || track.name || "Unknown Track",
+      artist: track.media_artist || track.artist || fallbackArtist || "",
+      album: track.media_album_name || track.album || "",
+      thumbnail: extractMassItemThumbnail(track),
+      duration: track.duration,
+      is_browsable: false,
+      favorite: track.favorite,
+    }));
+}
+
+/**
+ * Calls a `mass_queue` service, optionally forwarding `username` only when advertised in
+ * `hass.services.mass_queue[service].fields.username` and falling back without `username`
+ * if rejected by the server schema.
+ *
+ * @param {any} hass
+ * @param {string} service
+ * @param {Record<string, any>} serviceData
+ * @param {{ username?: string | null, returnResponse?: boolean }} [options={}]
+ * @returns {Promise<any>}
+ */
+async function sendMassQueueService(hass, service, serviceData, options = {}) {
+  const { username = null, returnResponse = false } = options;
+  const trimmedUser = typeof username === "string" ? username.trim() : "";
+  const schemaSupportsUsername = Boolean(hass?.services?.mass_queue?.[service]?.fields?.username);
+  const canTryUsername =
+    Boolean(trimmedUser) && schemaSupportsUsername && massQueueUsernameSupported !== false;
+
+  const invoke = async (/** @type {boolean} */ withUser) => {
+    const payload = withUser ? { ...serviceData, username: trimmedUser } : { ...serviceData };
+    if (!returnResponse && typeof hass?.callService === "function") {
+      return await hass.callService("mass_queue", service, payload);
+    }
+    return await hass.connection.sendMessagePromise({
+      type: "call_service",
+      domain: "mass_queue",
+      service,
+      service_data: payload,
+      ...(returnResponse ? { return_response: true } : {}),
+    });
+  };
+
+  if (canTryUsername) {
+    try {
+      return await invoke(true);
+    } catch (_err) {
+      massQueueUsernameSupported = false;
+      return await invoke(false);
+    }
+  }
+  return await invoke(false);
+}
 /**
  * Checks whether the mass_queue domain exists in Home Assistant services.
  * @param {any} services
@@ -416,6 +577,21 @@ export class QueueController {
 
     /** @type {any} */
     this.transferQueueAutoCloseTimer = null;
+
+    /** @type {Map<string, { data: any, ts: number }>} */
+    this.entityInfoCache = new Map();
+
+    /** @type {Map<string, Promise<any>>} */
+    this.entityInfoInFlight = new Map();
+
+    /** @type {Map<string, { data: any, ts: number }>} */
+    this.queueInfoCache = new Map();
+
+    /** @type {Map<string, Promise<any>>} */
+    this.queueInfoInFlight = new Map();
+
+    /** @type {boolean | null} */
+    this.queueInfoSupported = null;
   }
 
   /**
@@ -440,6 +616,186 @@ export class QueueController {
       clearTimeout(this.transferQueueAutoCloseTimer);
       this.transferQueueAutoCloseTimer = null;
     }
+    this.entityInfoCache.clear();
+    this.entityInfoInFlight.clear();
+    this.queueInfoCache.clear();
+    this.queueInfoInFlight.clear();
+  }
+
+  /**
+   * Resolves the active Music Assistant entity ID even when the player is idle
+   * (where `_getMusicAssistantState()` may return null due to missing media attributes).
+   * @returns {string | null}
+   */
+  resolveMassQueueTargetEntityId() {
+    const activeMaId = this.host?._getMusicAssistantState?.()?.entity_id;
+    if (activeMaId) return activeMaId;
+    const candidate =
+      this.host?._getActivePlaybackEntityId?.(this.host?._selectedIndex) ||
+      this.host?.currentEntityId ||
+      null;
+    if (!candidate) return null;
+    return isMusicAssistantEntity(this.host?.hass?.states?.[candidate]) ? candidate : null;
+  }
+
+  /**
+   * Resolves the configured Music Assistant username for the currently selected entity, if any.
+   * @returns {Promise<string | null>}
+   */
+  async _resolveMaUsername() {
+    try {
+      const val = await this.host?._resolveMusicAssistantUsername?.(this.host?._selectedIndex);
+      return typeof val === "string" && val.trim() !== "" ? val.trim() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Shared cached fetcher for `mass_queue/get_info` and `mass_queue/get_queue_info`.
+   * @param {Map<string, { data: any, ts: number }>} cacheMap
+   * @param {Map<string, Promise<any>>} inFlightMap
+   * @param {string} wsType
+   * @param {string} entityId
+   * @param {(err: any) => void} [onError]
+   * @returns {Promise<any>}
+   */
+  async _fetchCachedWsInfo(cacheMap, inFlightMap, wsType, entityId, onError) {
+    const hass = this.host?.hass;
+    if (
+      !entityId ||
+      this.host?.config?.disable_mass_queue === true ||
+      !checkMassQueueServices(hass?.services) ||
+      !hass?.connection?.sendMessagePromise
+    ) {
+      return null;
+    }
+
+    const now = Date.now();
+    const cached = cacheMap.get(entityId);
+    if (cached && now - cached.ts < MASS_QUEUE_INFO_CACHE_TTL_MS) {
+      return cached.data;
+    }
+
+    if (inFlightMap.has(entityId)) {
+      return inFlightMap.get(entityId);
+    }
+
+    const promise = (async () => {
+      try {
+        const res = await hass.connection.sendMessagePromise({
+          type: wsType,
+          entity_id: entityId,
+        });
+        if (res && typeof res === "object" && res.status !== false) {
+          cacheMap.set(entityId, { data: res, ts: Date.now() });
+          this.host?.requestUpdate?.();
+          return res;
+        }
+        cacheMap.set(entityId, { data: null, ts: Date.now() });
+        return null;
+      } catch (err) {
+        onError?.(err);
+        cacheMap.set(entityId, { data: null, ts: Date.now() });
+        return null;
+      } finally {
+        inFlightMap.delete(entityId);
+      }
+    })();
+
+    inFlightMap.set(entityId, promise);
+    return promise;
+  }
+
+  /**
+   * Returns true when `mass_queue/get_info` has a non-expired cache entry (including negative cache).
+   * @param {string | null | undefined} entityId
+   * @returns {boolean}
+   */
+  hasFreshEntityInfo(entityId) {
+    if (!entityId) return false;
+    const cached = this.entityInfoCache.get(entityId);
+    return Boolean(cached && Date.now() - cached.ts < MASS_QUEUE_INFO_CACHE_TTL_MS);
+  }
+
+  /**
+   * Synchronously returns cached `mass_queue/get_info` data when available and enabled.
+   * @param {string | null | undefined} entityId
+   * @returns {any | null}
+   */
+  getCachedEntityInfo(entityId) {
+    if (
+      !entityId ||
+      this.host?.config?.disable_mass_queue === true ||
+      !checkMassQueueServices(this.host?.hass?.services)
+    ) {
+      return null;
+    }
+    const cached = this.entityInfoCache.get(entityId);
+    if (!cached || Date.now() - cached.ts >= MASS_QUEUE_INFO_CACHE_TTL_MS) {
+      return null;
+    }
+    return cached.data;
+  }
+
+  /**
+   * Fetches and caches `mass_queue/get_info` for a Music Assistant entity.
+   * @param {string | null | undefined} entityId
+   * @returns {Promise<any | null>}
+   */
+  async getEntityInfo(entityId) {
+    if (!entityId) return null;
+    return this._fetchCachedWsInfo(
+      this.entityInfoCache,
+      this.entityInfoInFlight,
+      "mass_queue/get_info",
+      entityId
+    );
+  }
+
+  /**
+   * Synchronously returns cached `mass_queue/get_queue_info` data when available and enabled.
+   * @param {string | null | undefined} entityId
+   * @returns {any | null}
+   */
+  getCachedQueueInfo(entityId) {
+    if (
+      !entityId ||
+      this.queueInfoSupported === false ||
+      this.host?.config?.disable_mass_queue === true ||
+      !checkMassQueueServices(this.host?.hass?.services)
+    ) {
+      return null;
+    }
+    const cached = this.queueInfoCache.get(entityId);
+    if (!cached || Date.now() - cached.ts >= MASS_QUEUE_INFO_CACHE_TTL_MS) {
+      return null;
+    }
+    return cached.data;
+  }
+
+  /**
+   * Fetches and caches `mass_queue/get_queue_info` for a Music Assistant entity.
+   * Remembers `unknown_command` on pre-1.0.0 instances so it does not retry repeatedly.
+   * @param {string | null | undefined} entityId
+   * @returns {Promise<any | null>}
+   */
+  async getQueueInfo(entityId) {
+    if (!entityId || this.queueInfoSupported === false) return null;
+    return this._fetchCachedWsInfo(
+      this.queueInfoCache,
+      this.queueInfoInFlight,
+      "mass_queue/get_queue_info",
+      entityId,
+      (err) => {
+        if (
+          err?.code === "unknown_command" ||
+          /unknown command/i.test(String(err?.message || ""))
+        ) {
+          this.queueInfoSupported = false;
+        }
+      }
+    );
   }
 
   /**
@@ -540,6 +896,10 @@ export class QueueController {
 
       const results = transformMassQueueItems(queueItems, currentTrackId, limitAfter);
 
+      if (entityId && this.host?.config?.disable_mass_queue !== true) {
+        this.getQueueInfo(entityId);
+      }
+
       return {
         results,
         usedMusicAssistant: true,
@@ -617,17 +977,13 @@ export class QueueController {
       }
 
       const limitToUse = Math.max(limit || 0, this.host?._getSearchResultsLimit?.() || 0);
-      const message = {
-        type: "call_service",
-        domain: "mass_queue",
-        service: "get_recommendations",
-        service_data: {
-          entity: entityId,
-        },
-        return_response: true,
-      };
-
-      const response = await currentHass.connection.sendMessagePromise(message);
+      const maUsername = await this._resolveMaUsername();
+      const response = await sendMassQueueService(
+        currentHass,
+        "get_recommendations",
+        { entity: entityId },
+        { username: maUsername, returnResponse: true }
+      );
       const payload = response?.response;
       const results = normalizeRecommendations(payload, entityId, mediaType, limitToUse);
 
@@ -643,37 +999,44 @@ export class QueueController {
   }
 
   /**
-   * Fetches tracks from mass_queue for playlists or albums.
+   * Shared helper for URI-scoped `mass_queue` service calls (`get_album_tracks`,
+   * `get_playlist_tracks`, `get_artist_albums`, `get_artist_top_tracks`), using
+   * `config_entry_id` with optional `entity` fallback and safe `username` forwarding.
+   *
    * @param {string} uri
    * @param {string} serviceName
+   * @param {string} [resultKey="tracks"]
+   * @param {{ requireServiceInRegistry?: boolean }} [options={}]
    * @returns {Promise<any[]|null>}
    */
-  async fetchMassQueueTracks(uri, serviceName) {
+  async _callMassQueueUriService(uri, serviceName, resultKey = "tracks", options = {}) {
     try {
       const currentHass = this.host?.hass;
       const hasMassQueue = await this.isMassQueueIntegrationAvailable(currentHass);
       if (!hasMassQueue) return null;
+      if (options.requireServiceInRegistry && !currentHass?.services?.mass_queue?.[serviceName]) {
+        return null;
+      }
 
       const maState = this.host?._getMusicAssistantState?.();
       const maEntityId = maState?.entity_id || null;
       const configEntryId = await getMassQueueConfigEntryId(currentHass, maEntityId);
-      let tracks = [];
+      const maUsername = await this._resolveMaUsername();
+      let items = [];
 
       if (configEntryId && uri) {
         try {
-          const message = {
-            type: "call_service",
-            domain: "mass_queue",
-            service: serviceName,
-            service_data: {
+          const responseData = await sendMassQueueService(
+            currentHass,
+            serviceName,
+            {
               ...(configEntryId && configEntryId !== "auto" && { config_entry_id: configEntryId }),
-              uri: uri,
+              uri,
             },
-            return_response: true,
-          };
-          const responseData = await currentHass.connection.sendMessagePromise(message);
-          if (responseData?.response?.tracks) {
-            tracks = responseData.response.tracks;
+            { username: maUsername, returnResponse: true }
+          );
+          if (Array.isArray(responseData?.response?.[resultKey])) {
+            items = responseData.response[resultKey];
           }
         } catch (firstError) {
           console.warn(
@@ -683,20 +1046,14 @@ export class QueueController {
 
           if (maEntityId) {
             try {
-              const messageFallback = {
-                type: "call_service",
-                domain: "mass_queue",
-                service: serviceName,
-                service_data: {
-                  entity: maEntityId,
-                  uri: uri,
-                },
-                return_response: true,
-              };
-              const responseDataFallback =
-                await currentHass.connection.sendMessagePromise(messageFallback);
-              if (responseDataFallback?.response?.tracks) {
-                tracks = responseDataFallback.response.tracks;
+              const responseDataFallback = await sendMassQueueService(
+                currentHass,
+                serviceName,
+                { entity: maEntityId, uri },
+                { username: maUsername, returnResponse: true }
+              );
+              if (Array.isArray(responseDataFallback?.response?.[resultKey])) {
+                items = responseDataFallback.response[resultKey];
               }
             } catch (fallbackError) {
               console.warn(
@@ -710,11 +1067,56 @@ export class QueueController {
           }
         }
       }
-      return tracks;
+      return items;
     } catch (e) {
       console.error(`yamp: Error fetching ${serviceName} via mass_queue:`, e);
       return null;
     }
+  }
+
+  /**
+   * Fetches tracks from mass_queue for playlists or albums.
+   * @param {string} uri
+   * @param {string} serviceName
+   * @returns {Promise<any[]|null>}
+   */
+  async fetchMassQueueTracks(uri, serviceName) {
+    return this._callMassQueueUriService(uri, serviceName, "tracks");
+  }
+
+  /**
+   * Fetches exact discography albums for an artist via `mass_queue.get_artist_albums` (v1.0.0+).
+   * Returns `null` when disabled, unavailable, or unsupported.
+   * @param {string} artistUri
+   * @param {string} [fallbackArtist=""]
+   * @returns {Promise<any[]|null>}
+   */
+  async fetchMassQueueArtistAlbums(artistUri, fallbackArtist = "") {
+    if (!artistUri || !isMusicAssistantMediaUri(artistUri)) return null;
+    const albums = await this._callMassQueueUriService(artistUri, "get_artist_albums", "albums", {
+      requireServiceInRegistry: true,
+    });
+    if (!Array.isArray(albums)) return null;
+    return normalizeMassQueueArtistAlbums(albums, fallbackArtist);
+  }
+
+  /**
+   * Fetches top tracks for an artist via `mass_queue.get_artist_top_tracks` (v1.0.0+).
+   * Returns `null` when disabled, unavailable, or unsupported.
+   * @param {string} artistUri
+   * @param {string} [fallbackArtist=""]
+   * @returns {Promise<any[]|null>}
+   */
+  async fetchMassQueueArtistTopTracks(artistUri, fallbackArtist = "") {
+    if (!artistUri || !isMusicAssistantMediaUri(artistUri)) return null;
+    const tracks = await this._callMassQueueUriService(
+      artistUri,
+      "get_artist_top_tracks",
+      "tracks",
+      { requireServiceInRegistry: true }
+    );
+    if (!Array.isArray(tracks)) return null;
+    return normalizeMassQueueArtistTracks(tracks, fallbackArtist);
   }
 
   /**
@@ -794,10 +1196,12 @@ export class QueueController {
   }
 
   /**
-   * Moves a queue item one step upward.
+   * Shared helper for optimistic single-item queue mutations (`move_queue_item_*`, `remove_queue_item`).
    * @param {string} queueItemId
+   * @param {string} serviceName
+   * @param {() => void} optimisticUpdateFn
    */
-  async moveQueueItemUp(queueItemId) {
+  async _executeQueueItemMutation(queueItemId, serviceName, optimisticUpdateFn) {
     try {
       const maState = this.host?._getMusicAssistantState?.();
       const maEntityId = maState?.entity_id;
@@ -805,17 +1209,30 @@ export class QueueController {
         throw new Error("No Music Assistant entity found");
       }
 
-      this.moveQueueItemInUI(queueItemId, "up");
+      optimisticUpdateFn();
 
       this.enqueueQueueOperation(async () => {
-        await this.host?.hass?.callService("mass_queue", "move_queue_item_up", {
-          entity: maEntityId,
-          queue_item_id: queueItemId,
-        });
+        const maUsername = await this._resolveMaUsername();
+        await sendMassQueueService(
+          this.host?.hass,
+          serviceName,
+          { entity: maEntityId, queue_item_id: queueItemId },
+          { username: maUsername }
+        );
       });
     } catch (_error) {
       this.refreshQueue();
     }
+  }
+
+  /**
+   * Moves a queue item one step upward.
+   * @param {string} queueItemId
+   */
+  async moveQueueItemUp(queueItemId) {
+    return this._executeQueueItemMutation(queueItemId, "move_queue_item_up", () =>
+      this.moveQueueItemInUI(queueItemId, "up")
+    );
   }
 
   /**
@@ -823,24 +1240,9 @@ export class QueueController {
    * @param {string} queueItemId
    */
   async moveQueueItemDown(queueItemId) {
-    try {
-      const maState = this.host?._getMusicAssistantState?.();
-      const maEntityId = maState?.entity_id;
-      if (!maEntityId) {
-        throw new Error("No Music Assistant entity found");
-      }
-
-      this.moveQueueItemInUI(queueItemId, "down");
-
-      this.enqueueQueueOperation(async () => {
-        await this.host?.hass?.callService("mass_queue", "move_queue_item_down", {
-          entity: maEntityId,
-          queue_item_id: queueItemId,
-        });
-      });
-    } catch (_error) {
-      this.refreshQueue();
-    }
+    return this._executeQueueItemMutation(queueItemId, "move_queue_item_down", () =>
+      this.moveQueueItemInUI(queueItemId, "down")
+    );
   }
 
   /**
@@ -848,24 +1250,9 @@ export class QueueController {
    * @param {string} queueItemId
    */
   async moveQueueItemNext(queueItemId) {
-    try {
-      const maState = this.host?._getMusicAssistantState?.();
-      const maEntityId = maState?.entity_id;
-      if (!maEntityId) {
-        throw new Error("No Music Assistant entity found");
-      }
-
-      this.moveQueueItemInUI(queueItemId, "next");
-
-      this.enqueueQueueOperation(async () => {
-        await this.host?.hass?.callService("mass_queue", "move_queue_item_next", {
-          entity: maEntityId,
-          queue_item_id: queueItemId,
-        });
-      });
-    } catch (_error) {
-      this.refreshQueue();
-    }
+    return this._executeQueueItemMutation(queueItemId, "move_queue_item_next", () =>
+      this.moveQueueItemInUI(queueItemId, "next")
+    );
   }
 
   /**
@@ -873,24 +1260,42 @@ export class QueueController {
    * @param {string} queueItemId
    */
   async removeQueueItem(queueItemId) {
-    try {
-      const maState = this.host?._getMusicAssistantState?.();
-      const maEntityId = maState?.entity_id;
-      if (!maEntityId) {
-        throw new Error("No Music Assistant entity found");
-      }
+    return this._executeQueueItemMutation(queueItemId, "remove_queue_item", () =>
+      this.removeQueueItemFromUI(queueItemId)
+    );
+  }
 
-      this.removeQueueItemFromUI(queueItemId);
+  /**
+   * Clears all upcoming items from the Music Assistant queue via `mass_queue.clear_queue_from_here`.
+   * Optimistically empties the visible upcoming list and restores via `refreshQueue()` on failure.
+   */
+  async clearQueueFromHere() {
+    if (this.host?.config?.disable_mass_queue === true) return;
+    const hass = this.host?.hass;
+    const maEntityId = this.resolveMassQueueTargetEntityId();
+    const serviceMeta = hass?.services?.mass_queue?.clear_queue_from_here;
+    if (!maEntityId || !serviceMeta) return;
 
-      this.enqueueQueueOperation(async () => {
-        await this.host?.hass?.callService("mass_queue", "remove_queue_item", {
-          entity: maEntityId,
-          queue_item_id: queueItemId,
-        });
-      });
-    } catch (_error) {
-      this.refreshQueue();
+    const cacheKey = `${this.host?._searchMediaClassFilter || "all"}_upcoming_sort_default`;
+    if (this.host._searchResultsByType) {
+      this.host._searchResultsByType[cacheKey] = [];
     }
+    if (this.host._upcomingFilterActive) {
+      this.host._searchResults = [];
+      this.host._searchTotalRows = 0;
+    }
+    this.host.requestUpdate?.();
+
+    const requiresResponse = Boolean(serviceMeta.response);
+    this.enqueueQueueOperation(async () => {
+      const maUsername = await this._resolveMaUsername();
+      await sendMassQueueService(
+        hass,
+        "clear_queue_from_here",
+        { entity: maEntityId },
+        { username: maUsername, returnResponse: requiresResponse }
+      );
+    });
   }
 
   /**
@@ -930,11 +1335,14 @@ export class QueueController {
 
       this.enqueueQueueOperation(async () => {
         const plan = calculateQueueMovePlan(oldIndex, newIndex);
+        const maUsername = await this._resolveMaUsername();
         for (const step of plan.steps) {
-          await this.host?.hass?.callService("mass_queue", step.service, {
-            entity: maEntityId,
-            queue_item_id: queueItemId,
-          });
+          await sendMassQueueService(
+            this.host?.hass,
+            step.service,
+            { entity: maEntityId, queue_item_id: queueItemId },
+            { username: maUsername }
+          );
         }
       });
     } catch (error) {
