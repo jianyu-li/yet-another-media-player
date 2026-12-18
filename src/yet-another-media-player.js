@@ -285,6 +285,25 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
       this._lastEntitiesRef = currentEntities;
     }
 
+    if (
+      this.config?.disable_mass_queue !== true &&
+      this._massQueueAvailable &&
+      isMusicAssistantEntity(activeState)
+    ) {
+      const cachedInfo = this._queueController?.getCachedEntityInfo?.(activeEntityId);
+      if (cachedInfo) {
+        const mqFavorite = cachedInfo?.control_entities?.favorite;
+        if (typeof mqFavorite === "string" && mqFavorite.trim() !== "") {
+          const trimmedFavorite = mqFavorite.trim();
+          if (this.hass?.states?.[trimmedFavorite]) {
+            return trimmedFavorite;
+          }
+        }
+      } else if (!this._queueController?.hasFreshEntityInfo?.(activeEntityId)) {
+        this._queueController?.getEntityInfo?.(activeEntityId);
+      }
+    }
+
     if (this._favoriteButtonCache.has(activeEntityId)) {
       const cachedId = this._favoriteButtonCache.get(activeEntityId);
       if (!cachedId || this.hass?.states?.[cachedId]) {
@@ -2522,6 +2541,10 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
   async _removeQueueItem(queueItemId) {
     return this._queueController.removeQueueItem(queueItemId);
+  }
+
+  async _clearQueueFromHere() {
+    return this._queueController.clearQueueFromHere();
   }
 
   _showQueueError(message) {
@@ -10117,6 +10140,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
 
     await this._updateTransferQueueAvailability({ refresh: true });
 
+    if (this.config?.disable_mass_queue !== true && this._massQueueAvailable) {
+      const maEntityId = this._queueController?.resolveMassQueueTargetEntityId?.();
+      if (maEntityId) {
+        this._queueController?.getEntityInfo?.(maEntityId);
+        this._queueController?.getQueueInfo?.(maEntityId);
+      }
+    }
 
     this._idleScreenApplied = false;
     this._showEntityOptions = true;

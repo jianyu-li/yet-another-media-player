@@ -436,8 +436,11 @@ export class SearchController {
 
     if (toFetch.length === 0) return;
 
-    const maEntityId = this.host?._getMusicAssistantState?.()?.entity_id || null;
-    const resolvedMqEntryId = !maEntityId ? await getMassQueueConfigEntryId(this.host.hass) : null;
+    const maEntityId =
+      this.host?._queueController?.resolveMassQueueTargetEntityId?.() ??
+      this.host?._getMusicAssistantState?.()?.entity_id ??
+      null;
+    const resolvedMqEntryId = await getMassQueueConfigEntryId(this.host.hass, maEntityId);
     const configEntryId =
       resolvedMqEntryId && resolvedMqEntryId !== "auto" ? resolvedMqEntryId : null;
     const promises = toFetch.map(async (item) => {
@@ -1161,6 +1164,23 @@ export class SearchController {
    */
   async doSearch(mediaType = null, searchParams = {}) {
     if (!this.host) return;
+    if (
+      mediaType === "track" &&
+      !searchParams.favorites &&
+      !searchParams.isRecentlyPlayed &&
+      !searchParams.isUpcoming &&
+      !searchParams.isRecommendations &&
+      !searchParams.artist &&
+      !searchParams.album &&
+      Array.isArray(this.host._searchHierarchy) &&
+      this.host._searchHierarchy.length > 0
+    ) {
+      const topLevel = this.host._searchHierarchy[this.host._searchHierarchy.length - 1];
+      if (topLevel?.type === "artist" && topLevel.uri) {
+        const loaded = await this.loadArtistTopTracks(topLevel.uri, topLevel.name);
+        if (loaded) return;
+      }
+    }
     this.host._searchAttempted = true;
     this.closeMenuIfOpen();
     this.setSearchHeadersRetracted(false);
@@ -1875,13 +1895,80 @@ export class SearchController {
   }
 
   /**
-   * Loads albums for an artist via browse_media or search.
+   * Shared helper to populate search results from artist discography/top-track lookups.
+   * @param {any[]} items
+   */
+  _applyArtistHierarchyResults(items) {
+    this.host._searchQuery = "";
+    this.host._searchResults = this.sortSearchResults(items);
+    this.resolveInsecureResultThumbnails(this.host._searchResults);
+    this.host._searchTotalRows = Math.max(15, items.length);
+    this.host._searchAttempted = true;
+    this.host._searchLoading = false;
+    this.host.requestUpdate();
+  }
+
+  /**
+   * Load top tracks for an artist via `mass_queue.get_artist_top_tracks` (v1.0.0+).
+   * @param {string} artistUri
+   * @param {string} artistName
+   * @returns {Promise<boolean>}
+   */
+  async loadArtistTopTracks(artistUri, artistName) {
+    if (
+      !artistUri ||
+      !isMusicAssistantMediaUri(artistUri) ||
+      !this.host?._isMusicAssistantEntity?.() ||
+      this.host?.config?.disable_mass_queue === true ||
+      !this.host?._massQueueAvailable ||
+      typeof this.host?._queueController?.fetchMassQueueArtistTopTracks !== "function"
+    ) {
+      return false;
+    }
+    try {
+      const tracks = await this.host._queueController.fetchMassQueueArtistTopTracks(
+        artistUri,
+        artistName
+      );
+      if (Array.isArray(tracks) && tracks.length > 0) {
+        this._applyArtistHierarchyResults(tracks);
+        return true;
+      }
+    } catch (_e) {
+      // Fall back to regular search
+    }
+    return false;
+  }
+
+  /**
+   * Loads albums for an artist via `mass_queue.get_artist_albums` (v1.0.0+),
+   * browse_media, or search.
    * @param {string | null} artistUri
    * @param {string} artistName
    * @returns {Promise<void>}
    */
   async loadArtistAlbums(artistUri, artistName) {
     if (artistUri && this.host?._isMusicAssistantEntity?.()) {
+      if (
+        isMusicAssistantMediaUri(artistUri) &&
+        this.host?.config?.disable_mass_queue !== true &&
+        this.host?._massQueueAvailable &&
+        typeof this.host?._queueController?.fetchMassQueueArtistAlbums === "function"
+      ) {
+        try {
+          const mqAlbums = await this.host._queueController.fetchMassQueueArtistAlbums(
+            artistUri,
+            artistName
+          );
+          if (Array.isArray(mqAlbums) && mqAlbums.length > 0) {
+            this._applyArtistHierarchyResults(mqAlbums);
+            return;
+          }
+        } catch (_e) {
+          // Fall back to browse_media / search
+        }
+      }
+
       try {
         const searchEntityIdTemplate = this.host._getSearchEntityId(this.host._selectedIndex);
         const searchEntityId = await this.host._resolveTemplateAtActionTime(
@@ -1910,13 +1997,7 @@ export class SearchController {
           .map((c) => normalizeBrowseMediaChild(c, { fallbackArtist: artistName }));
 
         if (albums.length > 0) {
-          this.host._searchQuery = "";
-          this.host._searchResults = this.sortSearchResults(albums);
-          this.resolveInsecureResultThumbnails(this.host._searchResults);
-          this.host._searchTotalRows = Math.max(15, albums.length);
-          this.host._searchAttempted = true;
-          this.host._searchLoading = false;
-          this.host.requestUpdate();
+          this._applyArtistHierarchyResults(albums);
           return;
         }
       } catch (_e) {

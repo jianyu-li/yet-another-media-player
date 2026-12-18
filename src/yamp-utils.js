@@ -1148,6 +1148,11 @@ export function applyHostnameToUrl(url, hostname) {
 const secureThumbnailCache = new Map();
 const inFlightThumbnailRequests = new Map();
 const MAX_SECURE_THUMBNAIL_CACHE_SIZE = 500;
+const massQueueProxyTokenCache = new Map();
+const inFlightProxyTokenRequests = new Map();
+const MASS_QUEUE_TOKEN_TTL_MS = 300000;
+/** @type {boolean | null} */
+let massQueueAccessTokenSupported = null;
 /** @type {boolean | null} */
 let massQueueGetImageSupported = null;
 /** @type {boolean | null} */
@@ -1252,21 +1257,103 @@ export function clearSecureThumbnailCache(url) {
   } else {
     secureThumbnailCache.clear();
     inFlightThumbnailRequests.clear();
+    massQueueProxyTokenCache.clear();
+    inFlightProxyTokenRequests.clear();
+    massQueueAccessTokenSupported = null;
     massQueueGetImageSupported = null;
     massQueueDownloadEncodeSupported = null;
   }
 }
 
 /**
- * Asynchronously resolves an insecure http:// thumbnail URL to a data:image;base64 URI
- * (or secure proxied image) using `mass_queue/get_image` (v1.0.0+) when a Music Assistant
- * media URI and entity/config entry are available, falling back to `mass_queue/download_and_encode_image`
- * (pre-1.0.0). Caches resolved images in memory with an LRU cap.
+ * Resolves a browser-cached `/api/mass_queue_proxy/image/...` URL for a Music Assistant
+ * media URI using `mass_queue/get_access_token` (v1.0.0+). Returns `null` when unavailable
+ * or unsupported (e.g., pre-1.0.0 `mass_queue`, missing `configEntryId`).
+ *
+ * @param {any} hass
+ * @param {string | null | undefined} mediaUri
+ * @param {{ configEntryId?: string | null, entityId?: string | null }} [options={}]
+ * @returns {Promise<string | null>}
+ */
+export async function getMassQueueProxyImageUrl(hass, mediaUri, options = {}) {
+  if (
+    massQueueAccessTokenSupported === false ||
+    !hass?.callWS ||
+    !mediaUri ||
+    typeof mediaUri !== "string"
+  ) {
+    return null;
+  }
+  const trimmedUri = mediaUri.trim();
+  if (!isMusicAssistantMediaUri(trimmedUri)) {
+    return null;
+  }
+  const configEntryId =
+    typeof options?.configEntryId === "string" && options.configEntryId.trim() !== ""
+      ? options.configEntryId.trim()
+      : null;
+  if (!configEntryId || configEntryId === "auto") {
+    return null;
+  }
+
+  const now = Date.now();
+  const cachedEntry = massQueueProxyTokenCache.get(configEntryId);
+  let token =
+    cachedEntry && now - cachedEntry.ts < MASS_QUEUE_TOKEN_TTL_MS ? cachedEntry.token : null;
+
+  if (!token) {
+    if (inFlightProxyTokenRequests.has(configEntryId)) {
+      token = await inFlightProxyTokenRequests.get(configEntryId);
+    } else {
+      const tokenPromise = (async () => {
+        try {
+          const response = await hass.callWS({
+            type: "mass_queue/get_access_token",
+            config_entry_id: configEntryId,
+          });
+          if (typeof response?.status === "boolean") {
+            massQueueAccessTokenSupported = true;
+          }
+          if (response?.status === true && typeof response?.token === "string" && response.token) {
+            massQueueProxyTokenCache.set(configEntryId, {
+              token: response.token,
+              ts: Date.now(),
+            });
+            return response.token;
+          }
+          return null;
+        } catch (err) {
+          if (isUnknownWsCommandError(err)) {
+            massQueueAccessTokenSupported = false;
+          }
+          return null;
+        } finally {
+          inFlightProxyTokenRequests.delete(configEntryId);
+        }
+      })();
+      inFlightProxyTokenRequests.set(configEntryId, tokenPromise);
+      token = await tokenPromise;
+    }
+  }
+
+  if (!token) {
+    return null;
+  }
+  return `/api/mass_queue_proxy/image/${encodeURIComponent(configEntryId)}/${encodeURIComponent(
+    trimmedUri
+  )}?token=${encodeURIComponent(token)}`;
+}
+
+/**
+ * Asynchronously resolves an insecure http:// thumbnail URL to a browser-cached proxy URL
+ * (`mass_queue/get_access_token`, v1.0.0+) or data:image;base64 URI using `mass_queue/get_image`
+ * (v1.0.0+), falling back to `mass_queue/download_and_encode_image` (pre-1.0.0).
+ * Caches resolved images in memory with an LRU cap.
  *
  * @param {any} hass - Home Assistant connection object with callWS
  * @param {string | null | undefined} [url] - Insecure artwork URL
  * @param {{ mediaUri?: string | null, entityId?: string | null, configEntryId?: string | null }} [options={}]
- * @returns {Promise<string | null>} Base64 data URI or null if resolution fails
+ * @returns {Promise<string | null>} Secure/proxied URL or base64 data URI, or null if resolution fails
  */
 export async function resolveSecureThumbnailUrl(hass, url, options = {}) {
   if (!url || typeof url !== "string" || !hass?.callWS) {
@@ -1295,6 +1382,22 @@ export async function resolveSecureThumbnailUrl(hass, url, options = {}) {
       const mediaUri = typeof options?.mediaUri === "string" ? options.mediaUri.trim() : "";
       const entityId = options?.entityId || null;
       const configEntryId = options?.configEntryId || null;
+
+      if (
+        mediaUri &&
+        isMusicAssistantMediaUri(mediaUri) &&
+        configEntryId &&
+        massQueueAccessTokenSupported !== false
+      ) {
+        const proxyUrl = await getMassQueueProxyImageUrl(hass, mediaUri, {
+          configEntryId,
+          entityId,
+        });
+        if (proxyUrl && !isInsecureHttpUrlOnHttps(proxyUrl)) {
+          cacheSecureThumbnail(url, proxyUrl);
+          return proxyUrl;
+        }
+      }
 
       if (
         mediaUri &&
@@ -1328,7 +1431,11 @@ export async function resolveSecureThumbnailUrl(hass, url, options = {}) {
         }
       }
 
-      if (massQueueGetImageSupported !== true && massQueueDownloadEncodeSupported !== false) {
+      if (
+        massQueueAccessTokenSupported !== true &&
+        massQueueGetImageSupported !== true &&
+        massQueueDownloadEncodeSupported !== false
+      ) {
         try {
           const response = await hass.callWS({
             type: "mass_queue/download_and_encode_image",
