@@ -712,6 +712,7 @@ export default {
     move_next: "Помери на следеће",
     remove: "Уклони из реда",
     clear_queue: "Очисти следеће",
+    albums: "Албуми",
     top_tracks: "Најпопуларније песме",
     drag_to_reorder: "Превуци за промену редоследа",
     added: "Додато у ред!",

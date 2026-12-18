@@ -545,7 +545,7 @@ export function renderSearchInOptions(showSearchHeaders, pinSearchHeaders = fals
                         ?selected=${filter !== "track"}
                         @click=${() => this._doSearch("album")}
                       >
-                        ${localize("search.filters.album")}
+                        ${localize("search.albums")}
                       </button>
                       <button
                         class="chip"

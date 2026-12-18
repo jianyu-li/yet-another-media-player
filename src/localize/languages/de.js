@@ -722,6 +722,7 @@ export default {
     move_next: "Als Nächstes verschieben",
     remove: "Aus Warteschlange entfernen",
     clear_queue: "Warteschlange leeren",
+    albums: "Alben",
     top_tracks: "Top-Titel",
     drag_to_reorder: "Ziehen zum Sortieren",
     added: "Zur Warteschlange hinzugefügt!",

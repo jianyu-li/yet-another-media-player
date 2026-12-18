@@ -606,7 +606,7 @@ describe("mass_queue v1.0.0 Enhancements & Backwards Compatibility", () => {
       assert.equal(host._searchResults[0].title, "Legend (Browse)");
     });
 
-    it("renders Album and Top Tracks chips inside artist hierarchy only when get_artist_top_tracks is available and enabled", () => {
+    it("renders Albums and Top Tracks chips inside artist hierarchy only when get_artist_top_tracks is available and enabled", () => {
       const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
       card.setConfig({
         type: "custom:yet-another-media-player",
@@ -639,7 +639,7 @@ describe("mass_queue v1.0.0 Enhancements & Backwards Compatibility", () => {
 
       const artistHtml = flattenTemplateText(renderSearchInOptions.call(card, true));
       assert.ok(artistHtml.includes("search-filter-chip-row"));
-      assert.ok(artistHtml.includes("Album"));
+      assert.ok(artistHtml.includes("Albums"));
       assert.ok(artistHtml.includes("Top Tracks"));
 
       // Hidden when get_artist_top_tracks service is absent (pre-1.0.0)
