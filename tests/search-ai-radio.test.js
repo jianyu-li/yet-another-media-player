@@ -192,6 +192,29 @@ describe("Music Assistant AI Radio Shows Search & Playback", () => {
       const available = await isAiRadioAvailable(hassNoMq, "media_player.test_speaker");
       assert.strictEqual(available, false);
     });
+
+    it("returns true with mass_queue v1.0.0 { response: { result: [...] } } payload", async () => {
+      const hassV1 = {
+        ...mockHass,
+        connection: {
+          sendMessagePromise: async (/** @type {any} */ message) => {
+            if (message.type === "config_entries/get") {
+              return [{ entry_id: "mq_entry_456" }];
+            }
+            if (
+              message.type === "call_service" &&
+              message.domain === "mass_queue" &&
+              message.service_data?.command === "ai_radio/stations/list"
+            ) {
+              return { response: { result: [{ id: "s1", name: "Station 1" }] } };
+            }
+            return {};
+          },
+        },
+      };
+      const available = await isAiRadioAvailable(hassV1, "media_player.test_speaker");
+      assert.strictEqual(available, true);
+    });
   });
 
   describe("getAiRadioShows", () => {
@@ -236,6 +259,40 @@ describe("Music Assistant AI Radio Shows Search & Playback", () => {
         "NonExistentQuery"
       );
       assert.strictEqual(noMatches.length, 0);
+    });
+
+    it("unwraps mass_queue v1.0.0 { response: { result: [...] } } payloads for stations and hosts", async () => {
+      const hassV1 = {
+        ...mockHass,
+        connection: {
+          sendMessagePromise: async (/** @type {any} */ message) => {
+            if (message.type === "config_entries/get") {
+              return [{ entry_id: "mq_entry_456" }];
+            }
+            if (message.type === "call_service" && message.domain === "mass_queue") {
+              if (message.service_data?.command === "ai_radio/stations/list") {
+                return {
+                  response: {
+                    result: [{ id: "v1_station", name: "V1 Show", host_id: "h1" }],
+                  },
+                };
+              }
+              if (message.service_data?.command === "ai_radio/hosts/list") {
+                return {
+                  response: {
+                    result: [{ id: "h1", name: "Host One" }],
+                  },
+                };
+              }
+            }
+            return {};
+          },
+        },
+      };
+      const shows = await getAiRadioShows(hassV1, "media_player.test_speaker");
+      assert.strictEqual(shows.length, 1);
+      assert.strictEqual(shows[0].title, "V1 Show");
+      assert.strictEqual(shows[0].subtitle, "Host: Host One");
     });
   });
 

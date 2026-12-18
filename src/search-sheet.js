@@ -6,6 +6,7 @@ import {
   isValidArtworkUrl,
   getCachedSecureThumbnail,
   getMediaPlayerEntityIds,
+  unwrapMassQueueCommandResponse,
 } from "./yamp-utils.js";
 import { localize } from "./localize/localize.js";
 import { playMedia } from "./services/ha-media-services.js";
@@ -284,7 +285,7 @@ export async function isAiRadioAvailable(hass, entityId = null) {
       return_response: true,
     };
     const res = await hass.connection.sendMessagePromise(message);
-    const stations = res?.response?.response || res?.response || res?.result;
+    const stations = unwrapMassQueueCommandResponse(res);
     cachedAiRadioAvailable = Array.isArray(stations);
     cachedAiRadioAvailableTs = now;
     return cachedAiRadioAvailable;
@@ -330,9 +331,8 @@ export async function getAiRadioShows(hass, entityId = null, query = "") {
         .catch(() => null),
     ]);
 
-    const rawStations =
-      stationsRes?.response?.response || stationsRes?.response || stationsRes?.result;
-    const rawHosts = hostsRes?.response?.response || hostsRes?.response || hostsRes?.result;
+    const rawStations = unwrapMassQueueCommandResponse(stationsRes);
+    const rawHosts = unwrapMassQueueCommandResponse(hostsRes);
 
     if (!Array.isArray(rawStations)) return [];
 
@@ -1680,7 +1680,7 @@ export async function isTrackFavorited(
             return_response: true,
           };
           const trackRes = await hass.connection.sendMessagePromise(trackMsg);
-          const item = trackRes?.response?.response || trackRes?.response || trackRes?.result;
+          const item = unwrapMassQueueCommandResponse(trackRes);
           if (item && typeof item === "object") {
             const fav =
               typeof item.favorite === "boolean"

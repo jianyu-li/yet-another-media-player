@@ -655,5 +655,51 @@ describe("QueueController & Pure Queue Helpers", () => {
       assert.strictEqual(controller.transferQueueAutoCloseTimer, null);
       assert.strictEqual(unsubscribed, true);
     });
+
+    it("passes maEntityId to getMassQueueConfigEntryId in fetchMassQueueTracks for non-admin users", async () => {
+      const { getMassQueueConfigEntryId } = await import("../src/search-sheet.js");
+      await getMassQueueConfigEntryId({ services: {} });
+
+      const wsCalls = /** @type {any[]} */ ([]);
+      mockHost.hass = {
+        user: { is_admin: false },
+        services: { mass_queue: { get_album_tracks: {} } },
+        states: mockHost.hass.states,
+        callWS: async () => ({ mass_queue: {} }),
+        connection: {
+          sendMessagePromise: async (/** @type {any} */ msg) => {
+            wsCalls.push(msg);
+            if (msg.type === "mass_queue/get_info" && msg.entity_id === "media_player.kitchen") {
+              return { entries: { mass_queue: "nonadmin_mq_entry_99" } };
+            }
+            if (
+              msg.type === "call_service" &&
+              msg.domain === "mass_queue" &&
+              msg.service === "get_album_tracks"
+            ) {
+              return { response: { tracks: [{ media_title: "Track A" }] } };
+            }
+            return {};
+          },
+        },
+      };
+
+      try {
+        const tracks = await controller.fetchMassQueueTracks(
+          "library://album/77",
+          "get_album_tracks"
+        );
+        assert.strictEqual(tracks?.length, 1);
+        assert.strictEqual(tracks?.[0]?.media_title, "Track A");
+        const getInfoCall = wsCalls.find((c) => c.type === "mass_queue/get_info");
+        assert.strictEqual(getInfoCall?.entity_id, "media_player.kitchen");
+        const serviceCall = wsCalls.find(
+          (c) => c.type === "call_service" && c.service === "get_album_tracks"
+        );
+        assert.strictEqual(serviceCall?.service_data?.config_entry_id, "nonadmin_mq_entry_99");
+      } finally {
+        await getMassQueueConfigEntryId({ services: {} });
+      }
+    });
   });
 });

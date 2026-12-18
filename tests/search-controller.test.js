@@ -570,6 +570,123 @@ describe("SearchController & Pure Search Helpers", () => {
           clearSecureThumbnailCache();
         }
       });
+
+      it("passes mediaUri and resolved maEntityId to use mass_queue/get_image on v1.0.0", async () => {
+        clearSecureThumbnailCache();
+        const origWindow = globalThis.window;
+        try {
+          globalThis.window = /** @type {any} */ ({ location: { protocol: "https:" } });
+          const wsCalls = /** @type {any[]} */ ([]);
+          mockCard.config = {};
+          mockCard._getMusicAssistantState = () => ({ entity_id: "media_player.white_echo_8" });
+          mockCard.hass = {
+            services: { mass_queue: {} },
+            callWS: async (/** @type {any} */ msg) => {
+              wsCalls.push(msg);
+              if (msg.type === "mass_queue/get_image") {
+                return { status: true, image: "data:image/png;base64,V1_THUMB" };
+              }
+              return null;
+            },
+          };
+          const results = [
+            {
+              media_content_id: "library://track/42",
+              thumbnail: "http://192.168.6.90:8095/imageproxy/42?size=0",
+            },
+          ];
+          await controller.resolveInsecureResultThumbnails(results);
+          assert.strictEqual(results[0].thumbnail, "data:image/png;base64,V1_THUMB");
+          assert.deepStrictEqual(wsCalls, [
+            {
+              type: "mass_queue/get_image",
+              media_uri: "library://track/42",
+              force_download: true,
+              entity_id: "media_player.white_echo_8",
+            },
+          ]);
+        } finally {
+          globalThis.window = origWindow;
+          clearSecureThumbnailCache();
+        }
+      });
+    });
+
+    describe("Add-to-playlist editable playlist fetch (mass_queue v1.0.0)", () => {
+      it("unwraps { response: { result: [...] } } from music/playlists/library_items", async () => {
+        const { getMassQueueConfigEntryId } = await import("../src/search-sheet.js");
+        await getMassQueueConfigEntryId({ services: {} });
+        const origWindow = globalThis.window;
+
+        try {
+          globalThis.window = /** @type {any} */ ({ setTimeout, clearTimeout });
+          mockCard._favoritesFilterActive = false;
+          mockCard._recentlyPlayedFilterActive = false;
+          mockCard._upcomingFilterActive = false;
+          mockCard._recommendationsFilterActive = false;
+          mockCard._initialFavoritesLoaded = false;
+          mockCard._searchResultsByType = {};
+          mockCard._addToPlaylistTarget = { media_content_id: "library://track/1" };
+          mockCard._massQueueAvailable = true;
+          mockCard._searchQuery = "";
+          mockCard._searchMediaClassFilter = "playlist";
+          mockCard._getSearchEntityId = () => "media_player.main";
+          mockCard._resolveTemplateAtActionTime = async (/** @type {any} */ id) => id;
+          mockCard._getResolvedMusicAssistantUsernameSync = () => null;
+          mockCard.getSearchResultsLimit = () => 30;
+          mockCard._getSearchResultsLimit = () => 30;
+          mockCard._getSearchSortMode = () => "default";
+          mockCard.hass = {
+            user: { is_admin: true },
+            services: { mass_queue: {}, music_assistant: {} },
+            states: mockCard.hass.states,
+            connection: {
+              sendMessagePromise: async (/** @type {any} */ msg) => {
+                if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+                  return [{ entry_id: "mq_entry_playlist_v1" }];
+                }
+                if (
+                  msg.type === "call_service" &&
+                  msg.domain === "mass_queue" &&
+                  msg.service === "send_command" &&
+                  msg.service_data?.command === "music/playlists/library_items"
+                ) {
+                  return {
+                    response: {
+                      result: [
+                        {
+                          item_id: "10",
+                          uri: "library://playlist/10",
+                          name: "Editable Mix",
+                          media_type: "playlist",
+                          is_editable: true,
+                        },
+                        {
+                          item_id: "11",
+                          uri: "library://playlist/11",
+                          name: "Read Only Mix",
+                          media_type: "playlist",
+                          is_editable: false,
+                        },
+                      ],
+                    },
+                  };
+                }
+                return {};
+              },
+            },
+          };
+
+          await controller.doSearch("playlist");
+          assert.strictEqual(mockCard._searchResults.length, 1);
+          assert.strictEqual(mockCard._searchResults[0].title, "Editable Mix");
+          assert.strictEqual(mockCard._searchResults[0].media_content_id, "library://playlist/10");
+        } finally {
+          controller.hostDisconnected();
+          globalThis.window = origWindow;
+          await getMassQueueConfigEntryId({ services: {} });
+        }
+      });
     });
 
     describe("Hierarchical browse_media calls (Issue #559)", () => {

@@ -1148,6 +1148,57 @@ export function applyHostnameToUrl(url, hostname) {
 const secureThumbnailCache = new Map();
 const inFlightThumbnailRequests = new Map();
 const MAX_SECURE_THUMBNAIL_CACHE_SIZE = 500;
+/** @type {boolean | null} */
+let massQueueGetImageSupported = null;
+/** @type {boolean | null} */
+let massQueueDownloadEncodeSupported = null;
+
+/**
+ * Unwraps the inner payload from a `mass_queue.send_command` Home Assistant service response.
+ * Supports v1.0.0 (`{ response: { result: payload } }`), pre-1.0.0 (`{ response: { response: payload } }`),
+ * flat `{ response: payload }`, and `{ result: payload }`.
+ *
+ * @param {any} res
+ * @returns {any}
+ */
+export function unwrapMassQueueCommandResponse(res) {
+  if (res == null) return undefined;
+  const inner = res.response;
+  if (inner !== undefined && inner !== null) {
+    if (typeof inner === "object" && !Array.isArray(inner)) {
+      if ("result" in inner && inner.result !== undefined) {
+        return inner.result;
+      }
+      if ("response" in inner && inner.response !== undefined) {
+        return inner.response;
+      }
+    }
+    return inner;
+  }
+  return res.result;
+}
+
+/**
+ * Checks whether a WebSocket error indicates an unregistered/unknown command.
+ * @param {any} err
+ * @returns {boolean}
+ */
+function isUnknownWsCommandError(err) {
+  return err?.code === "unknown_command" || /unknown command/i.test(String(err?.message || ""));
+}
+
+/**
+ * Stores a resolved thumbnail URI in the LRU-capped cache.
+ * @param {string} url
+ * @param {string} resolvedImage
+ */
+function cacheSecureThumbnail(url, resolvedImage) {
+  if (secureThumbnailCache.size >= MAX_SECURE_THUMBNAIL_CACHE_SIZE) {
+    const oldestKey = secureThumbnailCache.keys().next().value;
+    secureThumbnailCache.delete(oldestKey);
+  }
+  secureThumbnailCache.set(url, resolvedImage);
+}
 
 /**
  * Checks if a URL is an insecure http:// URL while running in an https: browser context.
@@ -1201,19 +1252,23 @@ export function clearSecureThumbnailCache(url) {
   } else {
     secureThumbnailCache.clear();
     inFlightThumbnailRequests.clear();
+    massQueueGetImageSupported = null;
+    massQueueDownloadEncodeSupported = null;
   }
 }
 
 /**
  * Asynchronously resolves an insecure http:// thumbnail URL to a data:image;base64 URI
- * using the mass_queue/download_and_encode_image WebSocket command if available.
- * Caches resolved images in memory with an LRU cap.
+ * (or secure proxied image) using `mass_queue/get_image` (v1.0.0+) when a Music Assistant
+ * media URI and entity/config entry are available, falling back to `mass_queue/download_and_encode_image`
+ * (pre-1.0.0). Caches resolved images in memory with an LRU cap.
  *
  * @param {any} hass - Home Assistant connection object with callWS
  * @param {string | null | undefined} [url] - Insecure artwork URL
+ * @param {{ mediaUri?: string | null, entityId?: string | null, configEntryId?: string | null }} [options={}]
  * @returns {Promise<string | null>} Base64 data URI or null if resolution fails
  */
-export async function resolveSecureThumbnailUrl(hass, url) {
+export async function resolveSecureThumbnailUrl(hass, url, options = {}) {
   if (!url || typeof url !== "string" || !hass?.callWS) {
     return null;
   }
@@ -1237,19 +1292,64 @@ export async function resolveSecureThumbnailUrl(hass, url) {
 
   const fetchPromise = (async () => {
     try {
-      const response = await hass.callWS({
-        type: "mass_queue/download_and_encode_image",
-        url: fetchUrl,
-      });
+      const mediaUri = typeof options?.mediaUri === "string" ? options.mediaUri.trim() : "";
+      const entityId = options?.entityId || null;
+      const configEntryId = options?.configEntryId || null;
 
-      if (response?.image && typeof response.image === "string") {
-        if (secureThumbnailCache.size >= MAX_SECURE_THUMBNAIL_CACHE_SIZE) {
-          const oldestKey = secureThumbnailCache.keys().next().value;
-          secureThumbnailCache.delete(oldestKey);
+      if (
+        mediaUri &&
+        isMusicAssistantMediaUri(mediaUri) &&
+        (entityId || configEntryId) &&
+        massQueueGetImageSupported !== false
+      ) {
+        try {
+          const response = await hass.callWS({
+            type: "mass_queue/get_image",
+            media_uri: mediaUri,
+            force_download: true,
+            ...(entityId ? { entity_id: entityId } : { config_entry_id: configEntryId }),
+          });
+          if (typeof response?.status === "boolean") {
+            massQueueGetImageSupported = true;
+          }
+          if (
+            response?.image &&
+            typeof response.image === "string" &&
+            !isInsecureHttpUrlOnHttps(response.image)
+          ) {
+            massQueueGetImageSupported = true;
+            cacheSecureThumbnail(url, response.image);
+            return response.image;
+          }
+        } catch (err) {
+          if (isUnknownWsCommandError(err)) {
+            massQueueGetImageSupported = false;
+          }
         }
-        secureThumbnailCache.set(url, response.image);
-        return response.image;
       }
+
+      if (massQueueGetImageSupported !== true && massQueueDownloadEncodeSupported !== false) {
+        try {
+          const response = await hass.callWS({
+            type: "mass_queue/download_and_encode_image",
+            url: fetchUrl,
+          });
+          if (
+            response?.image &&
+            typeof response.image === "string" &&
+            !isInsecureHttpUrlOnHttps(response.image)
+          ) {
+            massQueueDownloadEncodeSupported = true;
+            cacheSecureThumbnail(url, response.image);
+            return response.image;
+          }
+        } catch (err) {
+          if (isUnknownWsCommandError(err)) {
+            massQueueDownloadEncodeSupported = false;
+          }
+        }
+      }
+
       return null;
     } catch (_error) {
       return null;
