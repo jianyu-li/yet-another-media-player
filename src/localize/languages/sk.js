@@ -721,6 +721,7 @@ export default {
     move_next: "Presunúť na nasledujúce",
     remove: "Odstrániť z fronty",
     clear_queue: "Vymazať nasledujúce",
+    albums: "Albumy",
     top_tracks: "Najlepšie skladby",
     drag_to_reorder: "Potiahnite pre zmenu poradia",
     added: "Pridané do fronty!",

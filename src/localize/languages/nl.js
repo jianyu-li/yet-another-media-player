@@ -732,6 +732,7 @@ export default {
     move_next: "Als volgende afspelen",
     remove: "Verwijderen uit wachtrij",
     clear_queue: "Wachtrij wissen",
+    albums: "Albums",
     top_tracks: "Topnummers",
     drag_to_reorder: "Sleep om te herordenen",
     added: "Toegevoegd aan wachtrij!",

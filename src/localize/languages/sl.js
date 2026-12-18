@@ -704,6 +704,7 @@ export default {
     move_next: "Premakni na naslednje",
     remove: "Odstrani iz čakalne vrste",
     clear_queue: "Počisti naslednje",
+    albums: "Albumi",
     top_tracks: "Priljubljene skladbe",
     drag_to_reorder: "Povlecite za prerazvrstitev",
     added: "Dodano v čakalno vrsto!",
