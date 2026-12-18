@@ -710,6 +710,7 @@ export default {
     move_next: "Move to Next",
     remove: "Remove from Queue",
     clear_queue: "Clear Up Next",
+    top_tracks: "Top Tracks",
     drag_to_reorder: "Drag to reorder",
     added: "Added to queue!",
     added_to_playlist: "Added to playlist!",

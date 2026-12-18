@@ -711,6 +711,7 @@ export default {
     move_next: "Pomeri na sledeće",
     remove: "Ukloni iz reda",
     clear_queue: "Očisti sledeće",
+    top_tracks: "Najpopularnije pesme",
     drag_to_reorder: "Prevuci za promenu redosleda",
     added: "Dodato u red!",
     added_to_playlist: "Dodato u plejlistu!",

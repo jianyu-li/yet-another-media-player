@@ -19,7 +19,8 @@ g.__VERSION__ = "1.0.0-test";
 
 const { YetAnotherMediaPlayerCard } = await import("../src/yet-another-media-player.js");
 const { renderMainMenu } = await import("../src/sheets/options-sheet.js");
-const { renderSearchSubFilters } = await import("../src/sheets/options-search-sheet.js");
+const { renderSearchSubFilters, renderSearchInOptions } =
+  await import("../src/sheets/options-search-sheet.js");
 const {
   getMassQueueProxyImageUrl,
   resolveSecureThumbnailUrl,
@@ -582,19 +583,346 @@ describe("mass_queue v1.0.0 Enhancements & Backwards Compatibility", () => {
       assert.equal(host._searchResults.length, 1);
       assert.equal(host._searchResults[0].title, "Legend (MQ)");
 
-      // Top tracks via artist hierarchy + doSearch("track")
+      // Top tracks via artist hierarchy + doSearch("track"), then toggle back to doSearch("album")
       host._searchHierarchy = [
         { type: "artist", name: "Bob Marley", uri: "apple_music://artist/3174628" },
       ];
       await sc.doSearch("track");
+      assert.equal(host._searchMediaClassFilter, "track");
+      assert.ok(host._searchBreadcrumb.includes("Bob Marley"));
       assert.equal(host._searchResults.length, 1);
       assert.equal(host._searchResults[0].title, "Could You Be Loved");
+
+      await sc.doSearch("album");
+      assert.equal(host._searchMediaClassFilter, "album");
+      assert.equal(host._searchBreadcrumb, "Albums by Bob Marley");
+      assert.equal(host._searchResults.length, 1);
+      assert.equal(host._searchResults[0].title, "Legend (MQ)");
 
       // When get_artist_albums is absent (pre-1.0.0), falls back to browse_media
       host.hass.services = { mass_queue: {} };
       await sc.loadArtistAlbums("apple_music://artist/3174628", "Bob Marley");
       assert.equal(host._searchResults.length, 1);
       assert.equal(host._searchResults[0].title, "Legend (Browse)");
+    });
+
+    it("renders Album and Top Tracks chips inside artist hierarchy only when get_artist_top_tracks is available and enabled", () => {
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card.setConfig({
+        type: "custom:yet-another-media-player",
+        entities: ["media_player.white_echo_8"],
+      });
+      card._selectedIndex = 0;
+      card._massQueueAvailable = true;
+      card._usingMusicAssistant = true;
+      card._searchAttempted = true;
+      card._searchMediaClassFilter = "album";
+      card._searchBreadcrumb = "Albums by Bob Marley";
+      card._searchResults = [{ title: "Legend", media_class: "album" }];
+      card._searchHierarchy = [
+        { type: "artist", name: "Bob Marley", uri: "apple_music://artist/3174628" },
+      ];
+      card.hass = {
+        services: {
+          mass_queue: {
+            get_artist_top_tracks: {},
+          },
+        },
+        states: {
+          "media_player.white_echo_8": {
+            entity_id: "media_player.white_echo_8",
+            state: "playing",
+            attributes: { app_id: "music_assistant", active_queue: "q1" },
+          },
+        },
+      };
+
+      const artistHtml = flattenTemplateText(renderSearchInOptions.call(card, true));
+      assert.ok(artistHtml.includes("search-filter-chip-row"));
+      assert.ok(artistHtml.includes("Album"));
+      assert.ok(artistHtml.includes("Top Tracks"));
+
+      // Hidden when get_artist_top_tracks service is absent (pre-1.0.0)
+      card.hass.services = { mass_queue: {} };
+      const preV1Html = flattenTemplateText(renderSearchInOptions.call(card, true));
+      assert.ok(!preV1Html.includes("Top Tracks"));
+
+      // Hidden when disable_mass_queue is true
+      card.hass.services = { mass_queue: { get_artist_top_tracks: {} } };
+      card.setConfig({
+        type: "custom:yet-another-media-player",
+        disable_mass_queue: true,
+        entities: ["media_player.white_echo_8"],
+      });
+      const disabledHtml = flattenTemplateText(renderSearchInOptions.call(card, true));
+      assert.ok(!disabledHtml.includes("Top Tracks"));
+    });
+
+    it("hides top-level Favorites/Recents/Next Up/Recommendations sub-filters inside browse hierarchy while keeping Radio Mode", () => {
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card.setConfig({
+        type: "custom:yet-another-media-player",
+        entities: ["media_player.white_echo_8"],
+      });
+      card._selectedIndex = 0;
+      card._massQueueAvailable = true;
+      card._hasMassQueueIntegration = true;
+      card._usingMusicAssistant = true;
+      card._searchAttempted = true;
+      card._searchResults = [{ title: "Legend", media_class: "album" }];
+      card.hass = {
+        services: { mass_queue: {} },
+        states: {
+          "media_player.white_echo_8": {
+            entity_id: "media_player.white_echo_8",
+            state: "playing",
+            attributes: { app_id: "music_assistant", active_queue: "q1" },
+          },
+        },
+      };
+
+      // Top-level search view shows sub-filters
+      card._searchHierarchy = [];
+      const topHtml = flattenTemplateText(renderSearchSubFilters.call(card, true));
+      assert.ok(topHtml.includes("Favorites"));
+      assert.ok(topHtml.includes("Recently Played"));
+      assert.ok(topHtml.includes("Next Up"));
+      assert.ok(topHtml.includes("Recommendations"));
+      assert.ok(topHtml.includes("Radio Mode"));
+
+      // Inside artist hierarchy hides top-level filters while preserving Radio Mode and count
+      card._searchHierarchy = [
+        { type: "artist", name: "Bob Marley", uri: "apple_music://artist/3174628" },
+      ];
+      const hierarchyHtml = flattenTemplateText(renderSearchSubFilters.call(card, true));
+      assert.ok(!hierarchyHtml.includes("Favorites"));
+      assert.ok(!hierarchyHtml.includes("Recently Played"));
+      assert.ok(!hierarchyHtml.includes("Next Up"));
+      assert.ok(!hierarchyHtml.includes("Recommendations"));
+      assert.ok(hierarchyHtml.includes("Radio Mode"));
+      assert.ok(hierarchyHtml.includes("1 result"));
+    });
+
+    it("falls back from empty get_artist_top_tracks to get_artist_tracks, then to music_assistant track search", async () => {
+      const wsCalls = /** @type {any[]} */ ([]);
+      let artistTracksResult = /** @type {any[]} */ ([
+        {
+          media_title: "Californication",
+          media_content_id: "apple_music://track/945575413",
+          media_artist: "Red Hot Chili Peppers",
+        },
+      ]);
+      const host = /** @type {any} */ ({
+        addController() {},
+        requestUpdate() {},
+        config: { disable_mass_queue: false },
+        _selectedIndex: 0,
+        currentEntityId: "media_player.white_echo_8",
+        _massQueueAvailable: true,
+        _searchQuery: "",
+        _currentSearchQuery: "",
+        _searchResults: [],
+        _searchResultsByType: {},
+        _searchHierarchy: [
+          {
+            type: "artist",
+            name: "Red Hot Chili Peppers",
+            uri: "library://artist/7858",
+          },
+        ],
+        _isMusicAssistantEntity: () => true,
+        _getMusicAssistantState: () => ({ entity_id: "media_player.white_echo_8" }),
+        _getSearchEntityId: () => "media_player.white_echo_8",
+        _resolveTemplateAtActionTime: async (/** @type {any} */ id) => id,
+        _getSearchResultsLimit: () => 20,
+        hass: {
+          user: { is_admin: true },
+          services: {
+            mass_queue: {
+              get_artist_top_tracks: {},
+              get_artist_tracks: {},
+            },
+            music_assistant: {
+              search: {},
+            },
+          },
+          callWS: async () => ({
+            mass_queue: {
+              get_artist_top_tracks: {},
+              get_artist_tracks: {},
+            },
+          }),
+          connection: {
+            sendMessagePromise: async (/** @type {any} */ msg) => {
+              wsCalls.push(msg);
+              if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+                return [{ entry_id: "mq_entry_rhcp" }];
+              }
+              if (msg.type === "config_entries/get" && msg.domain === "music_assistant") {
+                return [{ entry_id: "ma_entry_rhcp" }];
+              }
+              if (msg.type === "call_service" && msg.service === "get_artist_top_tracks") {
+                return { response: { tracks: [] } };
+              }
+              if (msg.type === "call_service" && msg.service === "get_artist_tracks") {
+                return { response: { tracks: artistTracksResult } };
+              }
+              if (
+                msg.type === "call_service" &&
+                msg.domain === "music_assistant" &&
+                msg.service === "search"
+              ) {
+                return {
+                  response: {
+                    tracks: [
+                      {
+                        media_type: "track",
+                        uri: "soundcloud://track/999",
+                        name: "Snakepit Tool",
+                        artists: [{ name: "The Dispatcher" }],
+                        album: { name: "Tools" },
+                      },
+                      {
+                        media_type: "track",
+                        uri: "apple_music://track/948446131",
+                        name: "Scar Tissue",
+                        artists: [{ name: "Red Hot Chili Peppers" }],
+                        album: { name: "Californication" },
+                      },
+                      {
+                        media_type: "track",
+                        uri: "apple_music://track/948446132",
+                        name: "Under the Bridge",
+                        artists: [{ name: "Red Hot Chili Peppers" }, { name: "Guest" }],
+                        album: { name: "Blood Sugar Sex Magik" },
+                      },
+                    ],
+                  },
+                };
+              }
+              return {};
+            },
+          },
+        },
+      });
+      host._queueController = new QueueController(host);
+      const sc = new SearchController(host);
+
+      // Tier 2 fallback: get_artist_top_tracks [] -> get_artist_tracks
+      await sc.doSearch("track");
+      assert.equal(host._searchResults.length, 1);
+      assert.equal(host._searchResults[0].title, "Californication");
+      assert.equal(host._searchMediaClassFilter, "track");
+      assert.ok(host._searchBreadcrumb.includes("Red Hot Chili Peppers"));
+
+      // Tier 3 fallback: get_artist_top_tracks [] + get_artist_tracks [] -> music_assistant.search
+      // Must filter out non-matching artists while keeping single and featured matches
+      artistTracksResult = [];
+      await sc.doSearch("track");
+      const searchCall = wsCalls.find(
+        (c) => c.type === "call_service" && c.domain === "music_assistant" && c.service === "search"
+      );
+      assert.ok(searchCall, "Expected fallback to music_assistant.search");
+      assert.equal(searchCall.service_data.artist, "Red Hot Chili Peppers");
+      assert.equal(host._searchResults.length, 2);
+      assert.deepEqual(
+        host._searchResults.map((/** @type {any} */ r) => r.title),
+        ["Scar Tissue", "Under the Bridge"]
+      );
+      assert.equal(host._searchHierarchy.length, 1);
+      assert.ok(host._searchBreadcrumb.includes("Red Hot Chili Peppers"));
+    });
+
+    it("discards stale in-flight artist Top Tracks responses when switching to Album before completion", async () => {
+      /** @type {(val: any) => void} */
+      let resolveTopTracks = () => {};
+      const topTracksPromise = new Promise((resolve) => {
+        resolveTopTracks = resolve;
+      });
+      const host = /** @type {any} */ ({
+        addController() {},
+        requestUpdate() {},
+        config: { disable_mass_queue: false },
+        _selectedIndex: 0,
+        currentEntityId: "media_player.white_echo_8",
+        _massQueueAvailable: true,
+        _searchQuery: "",
+        _currentSearchQuery: "",
+        _searchResults: [],
+        _searchResultsByType: {},
+        _searchHierarchy: [{ type: "artist", name: "TOOL", uri: "library://artist/42" }],
+        _isMusicAssistantEntity: () => true,
+        _getMusicAssistantState: () => ({ entity_id: "media_player.white_echo_8" }),
+        _getSearchEntityId: () => "media_player.white_echo_8",
+        _resolveTemplateAtActionTime: async (/** @type {any} */ id) => id,
+        hass: {
+          user: { is_admin: true },
+          services: {
+            mass_queue: {
+              get_artist_top_tracks: {},
+              get_artist_albums: {},
+            },
+          },
+          callWS: async () => ({
+            mass_queue: {
+              get_artist_top_tracks: {},
+              get_artist_albums: {},
+            },
+          }),
+          connection: {
+            sendMessagePromise: async (/** @type {any} */ msg) => {
+              if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+                return [{ entry_id: "mq_entry_tool" }];
+              }
+              if (msg.type === "call_service" && msg.service === "get_artist_top_tracks") {
+                return await topTracksPromise;
+              }
+              if (msg.type === "call_service" && msg.service === "get_artist_albums") {
+                return {
+                  response: {
+                    albums: [
+                      {
+                        item_id: "100",
+                        name: "Lateralus",
+                        uri: "apple_music://album/100",
+                        artists: [{ name: "TOOL" }],
+                      },
+                    ],
+                  },
+                };
+              }
+              return {};
+            },
+          },
+        },
+      });
+      host._queueController = new QueueController(host);
+      const sc = new SearchController(host);
+
+      const pendingTopTracks = sc.doSearch("track");
+      // Immediately switch to Album before Top Tracks resolves
+      await sc.doSearch("album");
+      assert.equal(host._searchMediaClassFilter, "album");
+      assert.equal(host._searchResults.length, 1);
+      assert.equal(host._searchResults[0].title, "Lateralus");
+
+      // Now resolve the stale Top Tracks request — results must remain Lateralus
+      resolveTopTracks({
+        response: {
+          tracks: [
+            {
+              media_title: "Schism",
+              media_content_id: "apple_music://track/1",
+              media_artist: "TOOL",
+            },
+          ],
+        },
+      });
+      await pendingTopTracks;
+      assert.equal(host._searchMediaClassFilter, "album");
+      assert.equal(host._searchBreadcrumb, "Albums by TOOL");
+      assert.equal(host._searchResults.length, 1);
+      assert.equal(host._searchResults[0].title, "Lateralus");
     });
   });
 

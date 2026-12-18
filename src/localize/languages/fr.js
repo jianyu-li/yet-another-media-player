@@ -714,6 +714,7 @@ export default {
     move_next: "Passer au suivant",
     remove: "Retirer de la file",
     clear_queue: "Vider la file d'attente",
+    top_tracks: "Titres populaires",
     drag_to_reorder: "Glisser pour réorganiser",
     added: "Ajouté à la file !",
     added_to_playlist: "Ajouté à la playlist !",

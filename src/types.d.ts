@@ -756,6 +756,7 @@ export declare class QueueController {
   fetchMassQueueTracks(uri: string, serviceName: string): Promise<any[] | null>;
   fetchMassQueueArtistAlbums(artistUri: string, fallbackArtist?: string): Promise<any[] | null>;
   fetchMassQueueArtistTopTracks(artistUri: string, fallbackArtist?: string): Promise<any[] | null>;
+  fetchMassQueueArtistTracks(artistUri: string, fallbackArtist?: string): Promise<any[] | null>;
   setSearchResultsFromMassQueue(tracks: any[], queryName: string): void;
   enqueueQueueOperation(operationFn: () => Promise<void>): void;
   moveQueueItemUp(queueItemId: string): Promise<void>;
