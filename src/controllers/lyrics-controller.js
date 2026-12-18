@@ -10,7 +10,11 @@
 import { parseLrc } from "../lyrics-parser.js";
 import { localize } from "../localize/localize.js";
 import { getMassQueueConfigEntryId } from "../search-sheet.js";
-import { isInsecureHttpUrlOnHttps, isMusicAssistantMediaUri } from "../yamp-utils.js";
+import {
+  isInsecureHttpUrlOnHttps,
+  isMusicAssistantMediaUri,
+  unwrapMassQueueCommandResponse,
+} from "../yamp-utils.js";
 
 /**
  * @typedef {import("../types.d.ts").HassEntity} HassEntity
@@ -560,7 +564,7 @@ export class LyricsController {
       const trackRes = await host.hass.connection.sendMessagePromise(trackMsg);
       if (this.currentFetchToken !== fetchToken) return [];
 
-      const validTrack = trackRes?.response?.response || trackRes?.response || trackRes?.result;
+      const validTrack = unwrapMassQueueCommandResponse(trackRes);
       if (!validTrack) return [];
 
       const lyricsMsg = {
@@ -579,7 +583,7 @@ export class LyricsController {
       const lyricsRes = await host.hass.connection.sendMessagePromise(lyricsMsg);
       if (this.currentFetchToken !== fetchToken) return [];
 
-      const lyricsArray = lyricsRes?.response?.response || lyricsRes?.response || lyricsRes?.result;
+      const lyricsArray = unwrapMassQueueCommandResponse(lyricsRes);
       if (lyricsArray) {
         let lrcString = "";
         if (Array.isArray(lyricsArray)) {

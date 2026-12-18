@@ -477,7 +477,11 @@ export function clearConfiguredArtworkHostnames(): void;
 export function isCastReceiver(): boolean;
 export function getCachedSecureThumbnail(url?: string | null): string | null;
 export function clearSecureThumbnailCache(url?: string): void;
-export function resolveSecureThumbnailUrl(hass?: any, url?: string | null): Promise<string | null>;
+export function resolveSecureThumbnailUrl(
+  hass?: any,
+  url?: string | null,
+  options?: { mediaUri?: string | null; entityId?: string | null; configEntryId?: string | null }
+): Promise<string | null>;
 export function applyHostnameToUrl(url?: string | null, hostname?: string): string | null;
 export function buildFontColorCssVars(cardFontColor?: string | null): string | null;
 export function getFixedContainingBlockOffset(root?: ShadowRoot | Element | null): {
@@ -1105,6 +1109,7 @@ export const DEFAULT_SKIP_SECONDS: number;
 export const ANDROIDTV_REMOTE_COMMAND_MAP: Readonly<Record<string, string>>;
 export function isPodcastOrAudiobook(stateObj?: any): boolean;
 export function isMusicAssistantMediaUri(uri: unknown): boolean;
+export function unwrapMassQueueCommandResponse(res: any): any;
 export function renderControlsRow(params: {
   stateObj?: any;
   showStop?: boolean;

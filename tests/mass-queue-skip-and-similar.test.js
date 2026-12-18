@@ -1706,6 +1706,68 @@ describe("mass_queue v0.11.0 Skip & Similar Songs + Non-Admin get_info Fallback"
       );
     });
 
+    it("unwraps mass_queue v1.0.0 { response: { result: { favorite: true } } } in isTrackFavorited", async () => {
+      const { getMassQueueConfigEntryId } = await import("../src/search-sheet.js");
+      await getMassQueueConfigEntryId({ services: {} });
+
+      const wsCalls = /** @type {any[]} */ ([]);
+      const hass = {
+        user: { is_admin: true },
+        services: { music_assistant: {}, mass_queue: {} },
+        entities: {
+          "media_player.ma_bedroom": {
+            entity_id: "media_player.ma_bedroom",
+            platform: "music_assistant",
+            config_entry_id: "ma_entry_1",
+          },
+        },
+        states: {
+          "media_player.ma_bedroom": {
+            entity_id: "media_player.ma_bedroom",
+            state: "playing",
+            attributes: { app_id: "music_assistant", active_queue: "q1" },
+          },
+        },
+        connection: {
+          sendMessagePromise: async (/** @type {any} */ msg) => {
+            wsCalls.push(msg);
+            if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+              return [{ entry_id: "mq_entry_v1_fav" }];
+            }
+            if (
+              msg.type === "call_service" &&
+              msg.domain === "mass_queue" &&
+              msg.service === "send_command" &&
+              msg.service_data?.command === "music/item_by_uri"
+            ) {
+              return { response: { result: { favorite: true } } };
+            }
+            return {};
+          },
+        },
+      };
+
+      try {
+        assert.equal(
+          await isTrackFavorited(
+            hass,
+            "library://track/999",
+            "media_player.ma_bedroom",
+            "Test Song",
+            "Test Artist",
+            10
+          ),
+          true
+        );
+        assert.equal(
+          wsCalls.some((c) => c.domain === "music_assistant" && c.service === "get_library"),
+          false
+        );
+      } finally {
+        await getMassQueueConfigEntryId({ services: {} });
+      }
+    });
+
     it("SearchController.handlePlaySimilar treats apple-device://... as invalid MA track URI and falls back to artist param", async () => {
       const maAirplayState = {
         entity_id: "media_player.ma_bedroom",

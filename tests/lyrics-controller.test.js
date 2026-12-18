@@ -1285,6 +1285,67 @@ describe("LyricsController & Lyric Helpers", () => {
           dateMock.mock.restore();
         }
       });
+
+      it("unwraps mass_queue v1.0.0 { response: { result: ... } } payloads in getMassLyrics", async () => {
+        const { getMassQueueConfigEntryId } = await import("../src/search-sheet.js");
+        let fakeNow = Date.now() + 240_000;
+        const dateMock = mock.method(Date, "now", () => fakeNow);
+        await getMassQueueConfigEntryId({ services: {} });
+
+        const wsCalls = /** @type {any[]} */ ([]);
+        mockHost.hass = {
+          user: { is_admin: true },
+          services: { mass_queue: {} },
+          connection: {
+            sendMessagePromise: async (/** @type {any} */ msg) => {
+              wsCalls.push(msg);
+              if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+                return [{ entry_id: "mq_entry_v1_lyrics" }];
+              }
+              if (msg.type === "call_service" && msg.service === "send_command") {
+                if (msg.service_data?.command === "music/item_by_uri") {
+                  return {
+                    response: { result: { item_id: "28561", uri: "library://track/28561" } },
+                  };
+                }
+                if (msg.service_data?.command === "metadata/get_track_lyrics") {
+                  return { response: { result: ["", "[00:02.00] v1.0.0 MA lyric line"] } };
+                }
+              }
+              return {};
+            },
+          },
+        };
+        mockHost._isMassQueueIntegrationAvailable = async () => true;
+        mockHost.config = { lyrics_source: "mass" };
+        mockHost.currentEntityId = "media_player.ma_bedroom";
+
+        try {
+          const controller = new LyricsController(/** @type {any} */ (mockHost));
+          const token = Symbol("token_v1");
+          controller.currentFetchToken = token;
+
+          const result = await controller.getMassLyrics(
+            /** @type {any} */ ({ attributes: { media_content_id: "library://track/28561" } }),
+            token
+          );
+
+          assert.strictEqual(result?.length, 1);
+          assert.strictEqual(result?.[0]?.text, "v1.0.0 MA lyric line");
+          const lyricsCall = wsCalls.find(
+            (c) =>
+              c.type === "call_service" && c.service_data?.command === "metadata/get_track_lyrics"
+          );
+          assert.deepStrictEqual(lyricsCall?.service_data?.data?.track, {
+            item_id: "28561",
+            uri: "library://track/28561",
+          });
+        } finally {
+          fakeNow += 60_000;
+          await getMassQueueConfigEntryId({ services: {} });
+          dateMock.mock.restore();
+        }
+      });
     });
   });
 });

@@ -26,6 +26,7 @@ import {
   isMusicAssistantMediaUri,
   getCachedSecureThumbnail,
   resolveSecureThumbnailUrl,
+  unwrapMassQueueCommandResponse,
 } from "../yamp-utils.js";
 import { checkMassQueueServices } from "./queue-controller.js";
 import { localize } from "../localize/localize.js";
@@ -435,10 +436,18 @@ export class SearchController {
 
     if (toFetch.length === 0) return;
 
+    const maEntityId = this.host?._getMusicAssistantState?.()?.entity_id || null;
+    const resolvedMqEntryId = !maEntityId ? await getMassQueueConfigEntryId(this.host.hass) : null;
+    const configEntryId =
+      resolvedMqEntryId && resolvedMqEntryId !== "auto" ? resolvedMqEntryId : null;
     const promises = toFetch.map(async (item) => {
       const rawUrl = item.thumbnail;
       try {
-        const secureUrl = await resolveSecureThumbnailUrl(this.host.hass, rawUrl);
+        const secureUrl = await resolveSecureThumbnailUrl(this.host.hass, rawUrl, {
+          mediaUri: item.media_content_id,
+          entityId: maEntityId,
+          configEntryId,
+        });
         if (secureUrl && item.thumbnail === rawUrl) {
           item.thumbnail = secureUrl;
           return true;
@@ -1298,16 +1307,15 @@ export class SearchController {
             };
 
             const res = await this.host.hass.connection.sendMessagePromise(message);
+            const unwrapped = unwrapMassQueueCommandResponse(res);
             let rawPlaylists = [];
 
-            if (Array.isArray(res?.response)) {
-              rawPlaylists = res.response;
-            } else if (Array.isArray(res?.response?.response)) {
-              rawPlaylists = res.response.response;
-            } else if (Array.isArray(res?.response?.items)) {
-              rawPlaylists = res.response.items;
-            } else if (Array.isArray(res?.response?.results)) {
-              rawPlaylists = res.response.results;
+            if (Array.isArray(unwrapped)) {
+              rawPlaylists = unwrapped;
+            } else if (Array.isArray(unwrapped?.items)) {
+              rawPlaylists = unwrapped.items;
+            } else if (Array.isArray(unwrapped?.results)) {
+              rawPlaylists = unwrapped.results;
             }
 
             if (Array.isArray(rawPlaylists)) {

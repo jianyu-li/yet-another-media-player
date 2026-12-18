@@ -654,7 +654,9 @@ export class QueueController {
       const hasMassQueue = await this.isMassQueueIntegrationAvailable(currentHass);
       if (!hasMassQueue) return null;
 
-      const configEntryId = await getMassQueueConfigEntryId(currentHass);
+      const maState = this.host?._getMusicAssistantState?.();
+      const maEntityId = maState?.entity_id || null;
+      const configEntryId = await getMassQueueConfigEntryId(currentHass, maEntityId);
       let tracks = [];
 
       if (configEntryId && uri) {
@@ -678,8 +680,6 @@ export class QueueController {
             `yamp: mass_queue.${serviceName} failed with config_entry_id, trying fallback with entity_id`,
             firstError
           );
-          const maState = this.host?._getMusicAssistantState?.();
-          const maEntityId = maState?.entity_id;
 
           if (maEntityId) {
             try {
