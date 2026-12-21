@@ -1578,18 +1578,25 @@ export const menusSheetsStyles = css`
 
   /* Announcement Sheet */
   .announce-sheet-wrapper {
-    align-items: center;
-    padding: 8px 16px 16px;
+    align-items: stretch;
+    padding: 6px 6px 12px 6px;
     box-sizing: border-box;
+  }
+
+  .announce-sheet-wrapper.announce-compact {
+    padding: 4px 4px 8px 4px;
   }
 
   .announce-sheet {
     width: 100%;
-    max-width: 480px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
     box-sizing: border-box;
+  }
+
+  .announce-sheet-wrapper.announce-compact .announce-sheet {
+    gap: 8px;
   }
 
   .announce-sr-only {
@@ -1614,45 +1621,69 @@ export const menusSheetsStyles = css`
   .announce-input {
     flex: 1;
     min-width: 0;
-    background: var(--search-input-bg);
-    color: var(--search-input-text);
-    border: 1px solid var(--search-border);
-    border-radius: var(--button-border-radius, 8px);
-    padding: 10px 12px;
-    font-size: 0.98em;
+    background: var(--yamp-grouped-card-bg, rgba(255, 255, 255, 0.06));
+    color: var(--yamp-overlay-text);
+    border: 1px solid var(--yamp-grouped-card-border, var(--yamp-overlay-divider));
+    border-radius: var(--button-border-radius, 10px);
+    padding: 11px 12px;
+    font-size: 0.92em;
     font-family: inherit;
     outline: none;
     box-sizing: border-box;
+    transition:
+      background var(--transition-fast, 0.13s),
+      border-color var(--transition-fast, 0.13s);
+  }
+
+  .announce-input::placeholder {
+    color: var(--yamp-overlay-text-secondary);
   }
 
   .announce-input:focus {
-    border-color: var(--custom-accent);
+    border-color: var(--custom-accent, var(--primary-color, #ff9800));
+    background: color-mix(
+      in srgb,
+      var(--custom-accent, var(--primary-color, #ff9800)) 8%,
+      var(--yamp-grouped-card-bg, transparent)
+    );
   }
 
   .announce-send-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    min-height: 42px;
+    align-self: stretch;
     flex-shrink: 0;
-    border-radius: var(--button-border-radius, 8px);
-    border: none;
-    background: var(--custom-accent);
-    color: #fff;
+    border-radius: var(--button-border-radius, 10px);
+    border: 1px solid var(--custom-accent, var(--primary-color, #ff9800));
+    background: color-mix(
+      in srgb,
+      var(--custom-accent, var(--primary-color, #ff9800)) 16%,
+      transparent
+    );
+    color: var(--custom-accent, var(--primary-color, #ff9800));
     cursor: pointer;
     transition:
       opacity var(--transition-fast, 0.13s),
       transform var(--transition-fast, 0.13s),
-      background var(--transition-fast, 0.13s);
+      background var(--transition-fast, 0.13s),
+      border-color var(--transition-fast, 0.13s),
+      color var(--transition-fast, 0.13s);
   }
 
   .announce-send-btn.sent {
-    background: var(--yamp-success-color, #4caf50);
+    border-color: var(--yamp-success-color, #4caf50);
+    background: var(--yamp-success-bg-light, rgba(76, 175, 80, 0.2));
+    color: var(--yamp-success-color, #4caf50);
   }
 
   .announce-send-btn:disabled {
-    opacity: 0.45;
+    border-color: var(--yamp-grouped-card-border, var(--yamp-overlay-divider));
+    background: var(--yamp-grouped-card-bg, rgba(255, 255, 255, 0.06));
+    color: var(--yamp-overlay-text-secondary);
+    opacity: 0.55;
     cursor: not-allowed;
   }
 
@@ -1682,76 +1713,138 @@ export const menusSheetsStyles = css`
   .announce-section {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
   }
 
   .announce-section-label {
-    font-size: 0.85em;
+    font-size: 0.74em;
     font-weight: 600;
     color: var(--yamp-overlay-text-secondary);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
+    padding: 0 4px;
   }
 
   .announce-chips,
   .announce-presets {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
-  .announce-chip {
-    display: inline-flex;
-    align-items: center;
+  .announce-sheet-wrapper.announce-compact .announce-chips,
+  .announce-sheet-wrapper.announce-compact .announce-presets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
-    padding: 6px 12px;
-    border-radius: var(--chip-border-radius, 24px);
-    border: 1px solid var(--yamp-button-border, rgba(255, 255, 255, 0.2));
-    background: var(--yamp-chip-bg);
-    color: var(--yamp-chip-text);
+  }
+
+  .announce-chip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 11px 12px;
+    border-radius: var(--button-border-radius, 10px);
+    border: 1px solid var(--yamp-grouped-card-border, var(--yamp-overlay-divider));
+    background: var(--yamp-grouped-card-bg, rgba(255, 255, 255, 0.06));
+    color: var(--yamp-overlay-text);
     font: inherit;
-    font-size: 0.9em;
+    text-align: left;
     cursor: pointer;
     transition:
       background var(--transition-fast, 0.13s),
-      color var(--transition-fast, 0.13s),
-      border-color var(--transition-fast, 0.13s);
+      border-color var(--transition-fast, 0.13s),
+      color var(--transition-fast, 0.13s);
+  }
+
+  .announce-sheet-wrapper.announce-compact .announce-chip {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    gap: 4px;
+    padding: 9px 6px;
   }
 
   .announce-chip ha-icon {
-    --mdc-icon-size: 16px;
-    --ha-icon-size: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    flex-shrink: 0;
+    --mdc-icon-size: 20px;
+    --ha-icon-size: 20px;
+    width: 20px;
+    height: 20px;
     color: inherit;
   }
 
+  .announce-chip-label {
+    color: var(--yamp-overlay-text);
+    font-size: 0.92em;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1;
+    max-width: 100%;
+  }
+
   .announce-chip.active {
-    background: var(--yamp-chip-selected-bg, var(--custom-accent));
-    color: var(--yamp-chip-selected-text, #fff);
-    border-color: var(--yamp-chip-selected-bg, var(--custom-accent));
+    color: var(--custom-accent, var(--primary-color, #ff9800));
+    border-color: var(--custom-accent, var(--primary-color, #ff9800));
+    background: color-mix(
+      in srgb,
+      var(--custom-accent, var(--primary-color, #ff9800)) 16%,
+      transparent
+    );
   }
 
   .announce-preset-btn {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 7px 12px;
-    border-radius: var(--button-border-radius, 8px);
-    border: 1px solid var(--yamp-button-border, rgba(255, 255, 255, 0.2));
-    background: var(--yamp-button-bg, rgba(255, 255, 255, 0.1));
+    gap: 10px;
+    min-width: 0;
+    padding: 11px 12px;
+    border-radius: var(--button-border-radius, 10px);
+    border: 1px solid var(--yamp-grouped-card-border, var(--yamp-overlay-divider));
+    background: var(--yamp-grouped-card-bg, rgba(255, 255, 255, 0.06));
     color: var(--yamp-overlay-text);
     font: inherit;
-    font-size: 0.9em;
-    cursor: pointer;
     text-align: left;
+    cursor: pointer;
     transition:
       background var(--transition-fast, 0.13s),
-      border-color var(--transition-fast, 0.13s);
+      border-color var(--transition-fast, 0.13s),
+      color var(--transition-fast, 0.13s);
   }
 
   @media (hover: hover) {
+    .announce-chip:hover {
+      border-color: var(--custom-accent, var(--primary-color, #ff9800));
+      background: var(--yamp-hover-bg, rgba(255, 255, 255, 0.12));
+    }
+
+    .announce-chip.active:hover {
+      border-color: var(--custom-accent, var(--primary-color, #ff9800));
+      background: color-mix(
+        in srgb,
+        var(--custom-accent, var(--primary-color, #ff9800)) 22%,
+        transparent
+      );
+    }
+
     .announce-preset-btn:hover:not(:disabled) {
-      border-color: var(--custom-accent);
-      background: color-mix(in srgb, var(--custom-accent) 18%, transparent);
+      border-color: var(--custom-accent, var(--primary-color, #ff9800));
+      background: var(--yamp-hover-bg, rgba(255, 255, 255, 0.12));
+    }
+
+    .announce-send-btn:hover:not(:disabled) {
+      background: color-mix(
+        in srgb,
+        var(--custom-accent, var(--primary-color, #ff9800)) 26%,
+        transparent
+      );
     }
   }
 
@@ -1761,10 +1854,27 @@ export const menusSheetsStyles = css`
   }
 
   .announce-preset-btn ha-icon {
-    --mdc-icon-size: 16px;
-    --ha-icon-size: 16px;
-    color: var(--custom-accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
     flex-shrink: 0;
+    --mdc-icon-size: 20px;
+    --ha-icon-size: 20px;
+    width: 20px;
+    height: 20px;
+    color: inherit;
+  }
+
+  .announce-preset-label {
+    color: inherit;
+    font-size: 0.92em;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1;
   }
 
   .announce-empty {

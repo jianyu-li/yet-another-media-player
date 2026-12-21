@@ -350,6 +350,45 @@ describe("renderAnnounceSheet", () => {
     });
     assert.equal(closed, 1);
   });
+
+  it("resolves custom speaker icons and falls back to mdi:speaker", () => {
+    /** @type {any} */
+    const card = {
+      _getTtsEntity: () => "tts.piper",
+      entityIds: ["media_player.office", "media_player.kitchen"],
+      _announceTargets: ["media_player.office"],
+      _announceMessage: "",
+      _announceStatus: "idle",
+      _announceError: null,
+      getChipName: (id) => (id === "media_player.office" ? "Office" : "Kitchen"),
+      hass: {
+        states: {
+          "media_player.office": { attributes: { icon: "mdi:home-sound-out" } },
+          "media_player.kitchen": { attributes: {} },
+        },
+      },
+      config: { announcement_presets: [] },
+    };
+
+    const collectedValues = [];
+    const walkValues = (node) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const item of node) walkValues(item);
+        return;
+      }
+      if (Array.isArray(node.values)) {
+        for (const v of node.values) {
+          if (typeof v === "string") collectedValues.push(v);
+          else walkValues(v);
+        }
+      }
+    };
+
+    walkValues(renderAnnounceSheet.call(card));
+    assert.equal(collectedValues.includes("mdi:home-sound-out"), true);
+    assert.equal(collectedValues.includes("mdi:speaker"), true);
+  });
 });
 
 describe("YetAnotherMediaPlayerCard announcement lifecycle", () => {
