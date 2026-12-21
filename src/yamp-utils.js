@@ -730,6 +730,24 @@ export function isMusicAssistantMediaUri(uri) {
 }
 
 /**
+ * Parses a Music Assistant URI (`<provider>://<media_type>/<item_id>`) into its components.
+ * Preserves original case of `provider` (e.g. `apple_music--oJ7y23gg`) and `itemId` (including `/`).
+ * @param {unknown} uri
+ * @returns {{ provider: string, mediaType: string, itemId: string } | null}
+ */
+export function parseMusicAssistantUri(uri) {
+  if (!isMusicAssistantMediaUri(uri)) return null;
+  const trimmed = String(uri).trim();
+  const sepIdx = trimmed.indexOf("://");
+  const provider = trimmed.slice(0, sepIdx);
+  const rest = trimmed.slice(sepIdx + 3);
+  const slashIdx = rest.indexOf("/");
+  const mediaType = rest.slice(0, slashIdx).toLowerCase();
+  const itemId = rest.slice(slashIdx + 1);
+  return { provider, mediaType, itemId };
+}
+
+/**
  * Get search result click title for an item
  * @param {Object} item - Search result item
  * @returns {string} Title to display
