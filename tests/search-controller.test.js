@@ -8,6 +8,7 @@ import {
   sortSearchResultsList,
   filterHierarchySearchResults,
   matchResolvedMediaUri,
+  extractBrowseMediaResult,
   normalizeBrowseMediaChild,
   snapshotPlaybackStateMap,
   hasPlaybackStateChanged,
@@ -854,6 +855,72 @@ describe("SearchController & Pure Search Helpers", () => {
 
         assert.strictEqual(mockCard._searchResults.length, 2);
         assert.strictEqual(mockCard._searchResults[0].artist, "Mac DeMarco");
+        assert.strictEqual(mockCard._searchResults[0].is_browsable, true);
+      });
+
+      it("extractBrowseMediaResult unwraps direct HA response payloads and legacy .result wrappers", async () => {
+        assert.deepStrictEqual(
+          extractBrowseMediaResult(
+            {
+              response: {
+                "media_player.mass_player": {
+                  title: "TOOL",
+                  media_class: "artist",
+                  children: [{ title: "TOOL - Lateralus" }],
+                },
+              },
+            },
+            "media_player.mass_player"
+          ).children,
+          [{ title: "TOOL - Lateralus" }]
+        );
+
+        assert.deepStrictEqual(
+          extractBrowseMediaResult(
+            {
+              response: {
+                "media_player.mass_player": {
+                  result: { children: [{ title: "Nested" }] },
+                },
+              },
+            },
+            "media_player.mass_player"
+          ).children,
+          [{ title: "Nested" }]
+        );
+
+        assert.deepStrictEqual(
+          extractBrowseMediaResult(
+            { result: { children: [{ title: "TopLevel" }] } },
+            "media_player.mass_player"
+          ).children,
+          [{ title: "TopLevel" }]
+        );
+
+        mockCard.hass.connection.sendMessagePromise = async (/** @type {any} */ msg) => {
+          sentMessages.push(msg);
+          return {
+            response: {
+              "media_player.mass_player": {
+                title: "TOOL",
+                media_class: "artist",
+                children: [
+                  {
+                    title: "TOOL - 10,000 Days",
+                    media_class: "album",
+                    media_content_id: "library://album/16717",
+                    can_expand: true,
+                  },
+                ],
+              },
+            },
+          };
+        };
+
+        await controller.loadArtistAlbums("library://artist/8279", "TOOL");
+        assert.strictEqual(mockCard._searchResults.length, 1);
+        assert.strictEqual(mockCard._searchResults[0].title, "10,000 Days");
+        assert.strictEqual(mockCard._searchResults[0].artist, "TOOL");
         assert.strictEqual(mockCard._searchResults[0].is_browsable, true);
       });
 

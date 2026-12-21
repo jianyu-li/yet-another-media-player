@@ -26,6 +26,7 @@ const {
   resolveSecureThumbnailUrl,
   getCachedSecureThumbnail,
   clearSecureThumbnailCache,
+  parseMusicAssistantUri,
 } = await import("../src/yamp-utils.js");
 const {
   QueueController,
@@ -1021,6 +1022,378 @@ describe("mass_queue v1.0.0 Enhancements & Backwards Compatibility", () => {
         host._searchResults.map((/** @type {any} */ r) => r.title),
         ["10,000 Days", "Lateralus"]
       );
+    });
+
+    it("parseMusicAssistantUri preserves provider case and slash-containing item IDs", () => {
+      assert.deepEqual(parseMusicAssistantUri("library://artist/8279"), {
+        provider: "library",
+        mediaType: "artist",
+        itemId: "8279",
+      });
+      assert.deepEqual(parseMusicAssistantUri("apple_music--oJ7y23gg://artist/140870416"), {
+        provider: "apple_music--oJ7y23gg",
+        mediaType: "artist",
+        itemId: "140870416",
+      });
+      assert.deepEqual(parseMusicAssistantUri("filesystem_local--1://artist/Rock/TOOL"), {
+        provider: "filesystem_local--1",
+        mediaType: "artist",
+        itemId: "Rock/TOOL",
+      });
+      assert.equal(parseMusicAssistantUri("https://example.com/artist/1"), null);
+      assert.equal(parseMusicAssistantUri("apple-device://artist/1"), null);
+      assert.equal(parseMusicAssistantUri(null), null);
+    });
+
+    it("normalizes native Music Assistant artist albums and tracks with image objects and nested album objects", () => {
+      const albums = normalizeMassQueueArtistAlbums(
+        [
+          {
+            item_id: "12551",
+            uri: "library://album/12551",
+            name: "Lateralus",
+            year: 2001,
+            artists: [{ name: "TOOL" }],
+            metadata: {
+              images: [
+                {
+                  type: "thumb",
+                  path: "/local/cache/lateralus.jpg",
+                  remotely_accessible: false,
+                },
+                {
+                  type: "thumb",
+                  path: "https://cdn.example.com/lateralus.jpg",
+                  remotely_accessible: true,
+                },
+              ],
+            },
+          },
+        ],
+        "Fallback"
+      );
+      assert.equal(albums.length, 1);
+      assert.equal(albums[0].title, "Lateralus");
+      assert.equal(albums[0].artist, "TOOL");
+      assert.equal(albums[0].thumbnail, "https://cdn.example.com/lateralus.jpg");
+
+      const tracks = normalizeMassQueueArtistTracks(
+        [
+          {
+            item_id: "44244",
+            uri: "library://track/44244",
+            name: "Schism",
+            duration: 407,
+            favorite: true,
+            artists: [{ name: "TOOL" }],
+            album: {
+              name: "Lateralus",
+              uri: "library://album/12551",
+              image: {
+                type: "thumb",
+                path: "https://cdn.example.com/schism.jpg",
+                remotely_accessible: true,
+              },
+            },
+          },
+        ],
+        "Fallback"
+      );
+      assert.equal(tracks.length, 1);
+      assert.equal(tracks[0].title, "Schism");
+      assert.equal(tracks[0].artist, "TOOL");
+      assert.equal(tracks[0].album, "Lateralus");
+      assert.equal(tracks[0].thumbnail, "https://cdn.example.com/schism.jpg");
+    });
+
+    it("uses mass_queue.send_command for library artist albums and top tracks without calling get_artist_albums/get_artist_top_tracks", async () => {
+      const wsCalls = /** @type {any[]} */ ([]);
+      const host = /** @type {any} */ ({
+        addController() {},
+        requestUpdate() {},
+        config: { disable_mass_queue: false },
+        _selectedIndex: 0,
+        currentEntityId: "media_player.white_echo_8",
+        _massQueueAvailable: true,
+        _searchQuery: "",
+        _currentSearchQuery: "",
+        _searchResults: [],
+        _searchResultsByType: {},
+        _searchHierarchy: [{ type: "artist", name: "TOOL", uri: "library://artist/8279" }],
+        _isMusicAssistantEntity: () => true,
+        _getMusicAssistantState: () => ({ entity_id: "media_player.white_echo_8" }),
+        _getSearchEntityId: () => "media_player.white_echo_8",
+        _resolveTemplateAtActionTime: async (/** @type {any} */ id) => id,
+        hass: {
+          user: { is_admin: true },
+          services: {
+            mass_queue: {
+              send_command: {},
+              get_artist_albums: {},
+              get_artist_top_tracks: {},
+            },
+          },
+          callWS: async () => ({
+            mass_queue: {
+              send_command: {},
+              get_artist_albums: {},
+              get_artist_top_tracks: {},
+            },
+          }),
+          connection: {
+            sendMessagePromise: async (/** @type {any} */ msg) => {
+              wsCalls.push(msg);
+              if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+                return [{ entry_id: "mq_entry_tool_native" }];
+              }
+              if (
+                msg.type === "call_service" &&
+                msg.domain === "mass_queue" &&
+                msg.service === "send_command" &&
+                msg.service_data?.command === "music/artists/artist_albums"
+              ) {
+                return {
+                  response: {
+                    result: [
+                      {
+                        uri: "library://album/16717",
+                        name: "10,000 Days",
+                        year: 2006,
+                        artists: [{ name: "TOOL" }],
+                      },
+                      {
+                        uri: "library://album/12551",
+                        name: "Lateralus",
+                        year: 2001,
+                        artists: [{ name: "TOOL" }],
+                      },
+                    ],
+                  },
+                };
+              }
+              if (
+                msg.type === "call_service" &&
+                msg.domain === "mass_queue" &&
+                msg.service === "send_command" &&
+                msg.service_data?.command === "music/artists/top_tracks"
+              ) {
+                return {
+                  response: {
+                    result: [
+                      {
+                        uri: "library://track/44244",
+                        name: "Schism",
+                        duration: 407,
+                        artists: [{ name: "TOOL" }],
+                        album: { name: "Lateralus" },
+                      },
+                    ],
+                  },
+                };
+              }
+              return {};
+            },
+          },
+        },
+      });
+      host._queueController = new QueueController(host);
+      const sc = new SearchController(host);
+
+      await sc.loadArtistAlbums("library://artist/8279", "TOOL");
+      assert.deepEqual(
+        host._searchResults.map((/** @type {any} */ r) => r.title),
+        ["10,000 Days", "Lateralus"]
+      );
+
+      await sc.loadArtistTopTracks("library://artist/8279", "TOOL");
+      assert.equal(host._searchResults.length, 1);
+      assert.equal(host._searchResults[0].title, "Schism");
+      assert.equal(host._searchResults[0].artist, "TOOL");
+      assert.equal(host._searchResults[0].album, "Lateralus");
+
+      const albumCmd = wsCalls.find(
+        (c) =>
+          c.type === "call_service" &&
+          c.service === "send_command" &&
+          c.service_data?.command === "music/artists/artist_albums"
+      );
+      assert.deepEqual(albumCmd?.service_data?.data, {
+        item_id: "8279",
+        provider_instance_id_or_domain: "library",
+      });
+      assert.equal(albumCmd?.service_data?.username, undefined);
+
+      const topTracksCmd = wsCalls.find(
+        (c) =>
+          c.type === "call_service" &&
+          c.service === "send_command" &&
+          c.service_data?.command === "music/artists/top_tracks"
+      );
+      assert.deepEqual(topTracksCmd?.service_data?.data, {
+        item_id: "8279",
+        provider_instance_id_or_domain: "library",
+      });
+      assert.equal(topTracksCmd?.service_data?.username, undefined);
+
+      assert.equal(
+        wsCalls.some(
+          (c) =>
+            c.type === "call_service" &&
+            (c.service === "get_artist_albums" || c.service === "get_artist_top_tracks")
+        ),
+        false
+      );
+    });
+
+    it("does not fall back to get_artist_albums/get_artist_top_tracks when send_command throws NoneType for a library artist", async () => {
+      const wsCalls = /** @type {any[]} */ ([]);
+      const host = /** @type {any} */ ({
+        addController() {},
+        requestUpdate() {},
+        config: { disable_mass_queue: false },
+        _selectedIndex: 0,
+        currentEntityId: "media_player.white_echo_8",
+        _massQueueAvailable: true,
+        _searchQuery: "",
+        _currentSearchQuery: "",
+        _searchResults: [],
+        _searchResultsByType: {},
+        _searchHierarchy: [{ type: "artist", name: "TOOL", uri: "library://artist/8279" }],
+        _isMusicAssistantEntity: () => true,
+        _getMusicAssistantState: () => ({ entity_id: "media_player.white_echo_8" }),
+        _getSearchEntityId: () => "media_player.white_echo_8",
+        _resolveTemplateAtActionTime: async (/** @type {any} */ id) => id,
+        _getSearchResultsLimit: () => 25,
+        hass: {
+          user: { is_admin: true },
+          services: {
+            mass_queue: {
+              send_command: {},
+              get_artist_albums: {},
+              get_artist_top_tracks: {},
+              get_artist_tracks: {},
+            },
+            music_assistant: { search: {} },
+          },
+          callWS: async () => ({
+            mass_queue: {
+              send_command: {},
+              get_artist_albums: {},
+              get_artist_top_tracks: {},
+              get_artist_tracks: {},
+            },
+          }),
+          connection: {
+            sendMessagePromise: async (/** @type {any} */ msg) => {
+              wsCalls.push(msg);
+              if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+                return [{ entry_id: "mq_entry_tool_none" }];
+              }
+              if (
+                msg.type === "call_service" &&
+                msg.domain === "mass_queue" &&
+                msg.service === "send_command"
+              ) {
+                throw new Error("expected a dictionary, but got <class 'NoneType'>");
+              }
+              if (msg.type === "call_service" && msg.service === "browse_media") {
+                return {
+                  response: {
+                    "media_player.white_echo_8": {
+                      title: "TOOL",
+                      media_class: "artist",
+                      children: [
+                        {
+                          title: "TOOL - Lateralus",
+                          media_class: "album",
+                          media_content_id: "library://album/12551",
+                          can_expand: true,
+                        },
+                      ],
+                    },
+                  },
+                };
+              }
+              if (
+                msg.type === "call_service" &&
+                msg.domain === "music_assistant" &&
+                msg.service === "search"
+              ) {
+                return {
+                  response: {
+                    tracks: [
+                      {
+                        media_type: "track",
+                        uri: "library://track/44244",
+                        name: "Schism",
+                        artists: [{ name: "TOOL" }],
+                        album: { name: "Lateralus" },
+                      },
+                    ],
+                  },
+                };
+              }
+              return {};
+            },
+          },
+        },
+      });
+      host._queueController = new QueueController(host);
+      const sc = new SearchController(host);
+
+      await sc.loadArtistAlbums("library://artist/8279", "TOOL");
+      assert.equal(host._searchResults.length, 1);
+      assert.equal(host._searchResults[0].title, "Lateralus");
+      assert.equal(host._searchResults[0].artist, "TOOL");
+
+      await sc.loadArtistTopTracks("library://artist/8279", "TOOL");
+      assert.equal(host._searchResults.length, 1);
+      assert.equal(host._searchResults[0].title, "Schism");
+
+      assert.equal(
+        wsCalls.some(
+          (c) =>
+            c.type === "call_service" &&
+            (c.service === "get_artist_albums" ||
+              c.service === "get_artist_top_tracks" ||
+              c.service === "get_artist_tracks")
+        ),
+        false
+      );
+    });
+
+    it("shows Albums and Top Tracks chips when mass_queue.send_command is present without get_artist_top_tracks", () => {
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card.setConfig({
+        type: "custom:yet-another-media-player",
+        entities: ["media_player.white_echo_8"],
+      });
+      card._selectedIndex = 0;
+      card._massQueueAvailable = true;
+      card._usingMusicAssistant = true;
+      card._searchAttempted = true;
+      card._searchMediaClassFilter = "album";
+      card._searchBreadcrumb = "Albums by TOOL";
+      card._searchResults = [{ title: "Lateralus", media_class: "album" }];
+      card._searchHierarchy = [{ type: "artist", name: "TOOL", uri: "library://artist/8279" }];
+      card.hass = {
+        services: {
+          mass_queue: {
+            send_command: {},
+          },
+        },
+        states: {
+          "media_player.white_echo_8": {
+            entity_id: "media_player.white_echo_8",
+            state: "playing",
+            attributes: { app_id: "music_assistant", active_queue: "q1" },
+          },
+        },
+      };
+
+      const artistHtml = flattenTemplateText(renderSearchInOptions.call(card, true));
+      assert.ok(artistHtml.includes("Albums"));
+      assert.ok(artistHtml.includes("Top Tracks"));
     });
   });
 

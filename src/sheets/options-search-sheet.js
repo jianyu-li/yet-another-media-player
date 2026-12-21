@@ -529,7 +529,10 @@ export function renderSearchInOptions(showSearchHeaders, pinSearchHeaders = fals
                     this._isMusicAssistantEntity?.() &&
                     this._massQueueAvailable &&
                     this.config?.disable_mass_queue !== true &&
-                    Boolean(this.hass?.services?.mass_queue?.get_artist_top_tracks) &&
+                    Boolean(
+                      this.hass?.services?.mass_queue?.get_artist_top_tracks ||
+                      this.hass?.services?.mass_queue?.send_command
+                    ) &&
                     isMusicAssistantMediaUri(currentLevel.uri);
                   if (!canShowArtistTopTracks) return nothing;
 

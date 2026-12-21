@@ -9,6 +9,8 @@
 import {
   isMusicAssistantEntity,
   isMusicAssistantMediaUri,
+  parseMusicAssistantUri,
+  unwrapMassQueueCommandResponse,
   getEntityName,
   getCachedSecureThumbnail,
 } from "../yamp-utils.js";
@@ -67,16 +69,48 @@ export function extractMassQueueControlEntities(info, hassStates = null) {
 }
 
 /**
+ * Extracts a usable image path/URL from a string or Music Assistant MediaItemImage object.
+ * @param {any} image
+ * @returns {string | null}
+ */
+function extractImagePath(image) {
+  if (typeof image === "string") {
+    return image || null;
+  }
+  if (image && typeof image === "object" && typeof image.path === "string" && image.path) {
+    if (image.remotely_accessible === false && !/^(https?:\/\/|data:|\/api\/)/i.test(image.path)) {
+      return null;
+    }
+    return image.path;
+  }
+  return null;
+}
+
+/**
  * Extracts a thumbnail URL from a Music Assistant album or track payload.
  * @param {any} item
  * @returns {string | null}
  */
 function extractMassItemThumbnail(item) {
-  const thumbFromMeta =
-    item?.metadata?.images?.find((/** @type {any} */ img) => img?.type === "thumb")?.path ||
-    item?.metadata?.images?.[0]?.path ||
+  const metaImages = Array.isArray(item?.metadata?.images) ? item.metadata.images : [];
+  const preferredMetaImage =
+    metaImages.find(
+      (/** @type {any} */ img) =>
+        img?.type === "thumb" && img?.remotely_accessible !== false && extractImagePath(img)
+    ) ||
+    metaImages.find((/** @type {any} */ img) => img?.type === "thumb" && extractImagePath(img)) ||
+    metaImages.find(
+      (/** @type {any} */ img) => img?.remotely_accessible !== false && extractImagePath(img)
+    ) ||
+    metaImages.find((/** @type {any} */ img) => extractImagePath(img)) ||
     null;
-  const raw = item?.local_image_encoded || item?.media_image || item?.image || thumbFromMeta;
+  const thumbFromMeta = extractImagePath(preferredMetaImage);
+  const raw =
+    extractImagePath(item?.local_image_encoded) ||
+    extractImagePath(item?.media_image) ||
+    extractImagePath(item?.image) ||
+    thumbFromMeta ||
+    extractImagePath(item?.album?.image);
   if (!raw || typeof raw !== "string") return null;
   return getCachedSecureThumbnail(raw) || raw;
 }
@@ -90,11 +124,13 @@ function extractMassItemThumbnail(item) {
 export function normalizeMassQueueArtistAlbums(albums, fallbackArtist = "") {
   if (!Array.isArray(albums)) return [];
   return albums
-    .filter((album) => album && (album.uri || album.item_id || album.name))
+    .filter(
+      (album) => album && (album.uri || album.media_content_id || album.item_id || album.name)
+    )
     .map((album) => {
       const artistStr = Array.isArray(album.artists)
         ? album.artists
-            .map((/** @type {any} */ a) => a?.name)
+            .map((/** @type {any} */ a) => (typeof a === "string" ? a : a?.name))
             .filter(Boolean)
             .join(", ")
         : album.artist || fallbackArtist || "";
@@ -120,19 +156,33 @@ export function normalizeMassQueueArtistAlbums(albums, fallbackArtist = "") {
 export function normalizeMassQueueArtistTracks(tracks, fallbackArtist = "") {
   if (!Array.isArray(tracks)) return [];
   return tracks
-    .filter((track) => track && (track.media_content_id || track.uri || track.media_title))
-    .map((track) => ({
-      media_content_id: track.media_content_id || track.uri,
-      media_content_type: track.media_content_type || track.media_type || "track",
-      media_class: track.media_class || "track",
-      title: track.media_title || track.title || track.name || "Unknown Track",
-      artist: track.media_artist || track.artist || fallbackArtist || "",
-      album: track.media_album_name || track.album || "",
-      thumbnail: extractMassItemThumbnail(track),
-      duration: track.duration,
-      is_browsable: false,
-      favorite: track.favorite,
-    }));
+    .filter(
+      (track) => track && (track.media_content_id || track.uri || track.media_title || track.name)
+    )
+    .map((track) => {
+      const artistStr = Array.isArray(track.artists)
+        ? track.artists
+            .map((/** @type {any} */ a) => (typeof a === "string" ? a : a?.name))
+            .filter(Boolean)
+            .join(", ")
+        : track.media_artist || track.artist || "";
+      const albumStr =
+        track.album && typeof track.album === "object"
+          ? track.album.name || ""
+          : track.media_album_name || track.album || "";
+      return {
+        media_content_id: track.media_content_id || track.uri,
+        media_content_type: track.media_content_type || track.media_type || "track",
+        media_class: track.media_class || "track",
+        title: track.media_title || track.title || track.name || "Unknown Track",
+        artist: artistStr || fallbackArtist || "",
+        album: albumStr,
+        thumbnail: extractMassItemThumbnail(track),
+        duration: track.duration,
+        is_browsable: false,
+        favorite: track.favorite,
+      };
+    });
 }
 
 /**
@@ -1085,14 +1135,80 @@ export class QueueController {
   }
 
   /**
-   * Fetches exact discography albums for an artist via `mass_queue.get_artist_albums` (v1.0.0+).
-   * Returns `null` when disabled, unavailable, or unsupported.
+   * Calls a native Music Assistant artist command via `mass_queue.send_command`, preserving
+   * `provider_instance_id_or_domain` (e.g. `"library"`) instead of letting `mass_queue`'s
+   * `get_proper_provider_uri` pick an arbitrary unordered `provider_mappings` entry.
+   *
+   * Returns `null` when `send_command` is unavailable (or failed on a non-library URI) so
+   * callers can fall back to the URI-scoped `mass_queue` service. Returns `[]` when the
+   * command returns empty/NoneType or fails on a `library://` URI so we never fall back to
+   * a wrong-artist mapping.
+   *
+   * @param {string} artistUri
+   * @param {string} command
+   * @returns {Promise<any[]|null>}
+   */
+  async _callMassQueueArtistCommand(artistUri, command) {
+    const parsed = parseMusicAssistantUri(artistUri);
+    if (!parsed) return null;
+
+    const currentHass = this.host?.hass;
+    const hasMassQueue = await this.isMassQueueIntegrationAvailable(currentHass);
+    if (!hasMassQueue || !currentHass?.services?.mass_queue?.send_command) {
+      return null;
+    }
+
+    const maState = this.host?._getMusicAssistantState?.();
+    const maEntityId = maState?.entity_id || null;
+    const configEntryId = await getMassQueueConfigEntryId(currentHass, maEntityId);
+    if (!configEntryId) return null;
+
+    try {
+      const responseData = await sendMassQueueService(
+        currentHass,
+        "send_command",
+        {
+          ...(configEntryId !== "auto" && { config_entry_id: configEntryId }),
+          command,
+          data: {
+            item_id: parsed.itemId,
+            provider_instance_id_or_domain: parsed.provider,
+          },
+        },
+        { returnResponse: true }
+      );
+      const unwrapped = unwrapMassQueueCommandResponse(responseData);
+      if (Array.isArray(unwrapped)) return unwrapped;
+      return [];
+    } catch (err) {
+      const message = String(err?.message || err || "");
+      // mass_queue/services.py returns None on empty MA lists, causing HA to raise a NoneType error
+      if (parsed.provider === "library" || /NoneType/i.test(message)) {
+        return [];
+      }
+      console.warn(`yamp: mass_queue.send_command (${command}) failed:`, err);
+      return null;
+    }
+  }
+
+  /**
+   * Fetches exact discography albums for an artist via Music Assistant's native API
+   * (`mass_queue.send_command` with `music/artists/artist_albums`), falling back to
+   * `mass_queue.get_artist_albums` (v1.0.0+) for non-library URIs or when `send_command`
+   * is unavailable.
    * @param {string} artistUri
    * @param {string} [fallbackArtist=""]
    * @returns {Promise<any[]|null>}
    */
   async fetchMassQueueArtistAlbums(artistUri, fallbackArtist = "") {
     if (!artistUri || !isMusicAssistantMediaUri(artistUri)) return null;
+    const cmdAlbums = await this._callMassQueueArtistCommand(
+      artistUri,
+      "music/artists/artist_albums"
+    );
+    if (Array.isArray(cmdAlbums)) {
+      return normalizeMassQueueArtistAlbums(cmdAlbums, fallbackArtist);
+    }
     const albums = await this._callMassQueueUriService(artistUri, "get_artist_albums", "albums", {
       requireServiceInRegistry: true,
     });
@@ -1101,14 +1217,20 @@ export class QueueController {
   }
 
   /**
-   * Fetches top tracks for an artist via `mass_queue.get_artist_top_tracks` (v1.0.0+).
-   * Returns `null` when disabled, unavailable, or unsupported.
+   * Fetches top tracks for an artist via Music Assistant's native API
+   * (`mass_queue.send_command` with `music/artists/top_tracks`), falling back to
+   * `mass_queue.get_artist_top_tracks` (v1.0.0+) for non-library URIs or when `send_command`
+   * is unavailable.
    * @param {string} artistUri
    * @param {string} [fallbackArtist=""]
    * @returns {Promise<any[]|null>}
    */
   async fetchMassQueueArtistTopTracks(artistUri, fallbackArtist = "") {
     if (!artistUri || !isMusicAssistantMediaUri(artistUri)) return null;
+    const cmdTracks = await this._callMassQueueArtistCommand(artistUri, "music/artists/top_tracks");
+    if (Array.isArray(cmdTracks)) {
+      return normalizeMassQueueArtistTracks(cmdTracks, fallbackArtist);
+    }
     const tracks = await this._callMassQueueUriService(
       artistUri,
       "get_artist_top_tracks",
@@ -1120,14 +1242,22 @@ export class QueueController {
   }
 
   /**
-   * Fetches all tracks for an artist via `mass_queue.get_artist_tracks`.
-   * Returns `null` when disabled, unavailable, or unsupported.
+   * Fetches all tracks for an artist via Music Assistant's native API
+   * (`mass_queue.send_command` with `music/artists/artist_tracks`), falling back to
+   * `mass_queue.get_artist_tracks` for non-library URIs or when `send_command` is unavailable.
    * @param {string} artistUri
    * @param {string} [fallbackArtist=""]
    * @returns {Promise<any[]|null>}
    */
   async fetchMassQueueArtistTracks(artistUri, fallbackArtist = "") {
     if (!artistUri || !isMusicAssistantMediaUri(artistUri)) return null;
+    const cmdTracks = await this._callMassQueueArtistCommand(
+      artistUri,
+      "music/artists/artist_tracks"
+    );
+    if (Array.isArray(cmdTracks)) {
+      return normalizeMassQueueArtistTracks(cmdTracks, fallbackArtist);
+    }
     const tracks = await this._callMassQueueUriService(artistUri, "get_artist_tracks", "tracks", {
       requireServiceInRegistry: true,
     });

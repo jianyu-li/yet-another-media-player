@@ -168,6 +168,29 @@ export function matchResolvedMediaUri(items, mediaType, name, artist = "") {
 }
 
 /**
+ * Extracts the BrowseMedia payload from Home Assistant's `media_player.browse_media` response,
+ * supporting both direct entity payloads (`response[entityId].children`) and legacy `.result` wrappers.
+ * @param {any} browseRes
+ * @param {string | null | undefined} entityId
+ * @returns {Record<string, any>}
+ */
+export function extractBrowseMediaResult(browseRes, entityId) {
+  const entityResponse = entityId ? browseRes?.response?.[entityId] : null;
+  if (entityResponse && typeof entityResponse === "object") {
+    if (entityResponse.result && typeof entityResponse.result === "object") {
+      return entityResponse.result;
+    }
+    if ("children" in entityResponse || "media_content_id" in entityResponse) {
+      return entityResponse;
+    }
+  }
+  if (browseRes?.result && typeof browseRes.result === "object") {
+    return browseRes.result;
+  }
+  return {};
+}
+
+/**
  * Normalizes a Home Assistant BrowseMedia child item into YAMP's search result item shape.
  * @param {any} child
  * @param {{ fallbackArtist?: string | null, fallbackAlbum?: string | null }} [context]
@@ -2046,8 +2069,7 @@ export class SearchController {
 
         const browseRes = await this.host.hass.connection.sendMessagePromise(browseMsg);
         if (this._artistHierarchyToken !== token) return;
-        const browseResult =
-          browseRes?.response?.[searchEntityId]?.result || browseRes?.result || {};
+        const browseResult = extractBrowseMediaResult(browseRes, searchEntityId);
         const children = browseResult.children || [];
         const albums = children
           .filter((c) => c.media_class === "album" || c.media_content_type === "album")
@@ -2941,8 +2963,7 @@ export class SearchController {
         };
 
         const browseRes = await this.host.hass.connection.sendMessagePromise(browseMsg);
-        const browseResult =
-          browseRes?.response?.[searchEntityId]?.result || browseRes?.result || {};
+        const browseResult = extractBrowseMediaResult(browseRes, searchEntityId);
         const tracks = (browseResult.children || []).map((c) =>
           normalizeBrowseMediaChild(c, { fallbackArtist: artistName, fallbackAlbum: albumName })
         );
@@ -3039,8 +3060,7 @@ export class SearchController {
         };
 
         const browseRes = await this.host.hass.connection.sendMessagePromise(browseMsg);
-        const browseResult =
-          browseRes?.response?.[searchEntityId]?.result || browseRes?.result || {};
+        const browseResult = extractBrowseMediaResult(browseRes, searchEntityId);
         const tracks = (browseResult.children || []).map((c) => normalizeBrowseMediaChild(c));
 
         if (tracks.length > 0) {

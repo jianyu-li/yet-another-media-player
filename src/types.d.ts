@@ -878,6 +878,10 @@ export function matchResolvedMediaUri(
   name?: string,
   artist?: string
 ): string | null;
+export function extractBrowseMediaResult(
+  browseRes: any,
+  entityId?: string | null
+): Record<string, any>;
 export function normalizeBrowseMediaChild(
   child: any,
   context?: { fallbackArtist?: string | null; fallbackAlbum?: string | null }
@@ -1148,6 +1152,9 @@ export const DEFAULT_SKIP_SECONDS: number;
 export const ANDROIDTV_REMOTE_COMMAND_MAP: Readonly<Record<string, string>>;
 export function isPodcastOrAudiobook(stateObj?: any): boolean;
 export function isMusicAssistantMediaUri(uri: unknown): boolean;
+export function parseMusicAssistantUri(
+  uri: unknown
+): { provider: string; mediaType: string; itemId: string } | null;
 export function unwrapMassQueueCommandResponse(res: any): any;
 export function renderControlsRow(params: {
   stateObj?: any;
