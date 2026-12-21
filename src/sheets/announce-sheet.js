@@ -23,6 +23,7 @@ export function renderAnnounceSheet() {
     ? this.config.announcement_presets
     : [];
   const allSelected = entityIds.length > 0 && entityIds.every((id) => selectedSet.has(id));
+  const isCompact = this._collapsedMode === "mini";
 
   const getTargetLabel = (id) => {
     if (typeof this.getChipName === "function") {
@@ -31,6 +32,8 @@ export function renderAnnounceSheet() {
     const state = this.hass?.states?.[id];
     return getEntityName(this.hass, state || id);
   };
+
+  const getTargetIcon = (id) => this.hass?.states?.[id]?.attributes?.icon || "mdi:speaker";
 
   return html`
     <div class="entity-options-header">
@@ -49,7 +52,9 @@ export function renderAnnounceSheet() {
       </button>
       <div class="entity-options-divider"></div>
     </div>
-    <div class="entity-options-scroll announce-sheet-wrapper">
+    <div
+      class="entity-options-scroll announce-sheet-wrapper${isCompact ? " announce-compact" : ""}"
+    >
       <div
         class="announce-sheet"
         role="region"
@@ -134,7 +139,9 @@ export function renderAnnounceSheet() {
                                       @click=${() => this._toggleAllAnnounceTargets()}
                                     >
                                       <ha-icon icon="mdi:speaker-multiple"></ha-icon>
-                                      <span>${localize("card.announce.all_speakers")}</span>
+                                      <span class="announce-chip-label"
+                                        >${localize("card.announce.all_speakers")}</span
+                                      >
                                     </button>
                                   `
                                 : nothing
@@ -148,7 +155,8 @@ export function renderAnnounceSheet() {
                                   aria-pressed="${String(isSelected)}"
                                   @click=${() => this._toggleAnnounceTarget(id)}
                                 >
-                                  <span>${getTargetLabel(id)}</span>
+                                  <ha-icon .icon=${getTargetIcon(id)}></ha-icon>
+                                  <span class="announce-chip-label">${getTargetLabel(id)}</span>
                                 </button>
                               `;
                             })}
@@ -170,11 +178,12 @@ export function renderAnnounceSheet() {
                                 <button
                                   type="button"
                                   class="announce-preset-btn"
+                                  title=${preset}
                                   ?disabled=${isSending || selectedTargets.length === 0}
                                   @click=${() => this._sendAnnouncement(preset)}
                                 >
                                   <ha-icon icon="mdi:bullhorn-outline"></ha-icon>
-                                  <span>${preset}</span>
+                                  <span class="announce-preset-label">${preset}</span>
                                 </button>
                               `
                             )}
