@@ -8263,6 +8263,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     const lyricsFade = backgroundFade;
     const lyricsBlurPx = lyricsFade === 0 ? 0 : Math.min(5, Number(((lyricsFade / 80) * 5).toFixed(1)));
     const lyricsBackdropFilter = lyricsBlurPx === 0 ? "none" : `blur(${lyricsBlurPx}px)`;
+    const isLyricsVisible = Boolean(this._lyricsActive && !this._isIdle);
 
     const shouldAdaptMenuIconColor =
       this._artworkGradientDisabled ||
@@ -8314,7 +8315,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           detailStyleParts.push(`min-height:${detailsMinHeight}px`);
           if (!shouldShowDetails) detailStyleParts.push('opacity:0');
           if (!isLandscape && !this._lastSpacerRendered) {
-            if (!this._lyricsActive) {
+            if (!isLyricsVisible) {
               detailStyleParts.push('flex: 1');
             } else {
               detailStyleParts.push('margin-top: auto');
@@ -8602,13 +8603,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
             data-card-layout="${isLandscape ? "landscape" : "standard"}"
             data-landscape-plain-bg="${String(isLandscapePlainBg)}"
             data-has-background-image="${String(hasCardBg)}"
-            data-lyrics-active="${String(this._lyricsActive === true)}"
+            data-lyrics-active="${String(isLyricsVisible)}"
             data-options-active="${String(this._showEntityOptions === true)}"
             style=${[
               (hasCustomCardHeight && (!collapsed || this._alwaysCollapsed)) ? `height:${customCardHeight}px;` : null,
               `--yamp-background-fade: ${backgroundFade}%`,
               `--yamp-overlay-bg: color-mix(in srgb, var(--yamp-overlay-base, #000) ${backgroundFade}%, transparent)`,
-              this._lyricsActive ? `--yamp-lyrics-fade: ${lyricsFade}%; --yamp-lyrics-backdrop-filter: ${lyricsBackdropFilter}` : null,
+              isLyricsVisible ? `--yamp-lyrics-fade: ${lyricsFade}%; --yamp-lyrics-backdrop-filter: ${lyricsBackdropFilter}` : null,
               hasFontColor ? buildFontColorCssVars(cardFontColor) : null
             ].filter(Boolean).join('; ') || nothing}
             class=${classMap({
@@ -8626,7 +8627,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
             ` : nothing}
             ${artworkFullBleed && hasBackgroundImage ? html`
               <div class="full-bleed-artwork-bg" style="${sharedBackgroundStyle}"></div>
-              ${!isLandscape && !this._artworkGradientDisabled && !(dimIdleFrame || this._isIdle || this._lyricsActive || this._showEntityOptions) ? html`<div class="full-bleed-artwork-fade"></div>` : nothing}
+              ${!isLandscape && !this._artworkGradientDisabled && !(dimIdleFrame || this._isIdle || isLyricsVisible || this._showEntityOptions) ? html`<div class="full-bleed-artwork-fade"></div>` : nothing}
             ` : nothing}
             ${(!isLandscape && !useInsetArtwork && !artworkUrl && !idleImageUrl && !hasCardBg) ? html`
               <div class="media-artwork-placeholder"
@@ -8647,7 +8648,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
                 </svg>
               </div>
             ` : nothing}
-            ${(!isLandscape && this._lyricsActive && !this._isIdle) ? renderLyricsView(showChipsInline ? 48 : 0, lyricsBottomOffset) : nothing}
+            ${(!isLandscape && isLyricsVisible) ? renderLyricsView(showChipsInline ? 48 : 0, lyricsBottomOffset) : nothing}
             ${chipsHiddenInline
         ? html`${this._renderInlineActionRow(rowActions)}${this._renderInlineChipRow(showChipsInline, chipsHiddenInline)}`
         : html`${this._renderInlineChipRow(showChipsInline, chipsHiddenInline)}${this._renderInlineActionRow(rowActions)}`}
@@ -8686,7 +8687,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
         return styles.join('; ');
       })()}"
               ></div>
-              ${!isLandscape && !this._artworkGradientDisabled && !(dimIdleFrame || this._isIdle || this._lyricsActive || this._showEntityOptions || (!artworkUrl && hasCardBg)) && (!useInsetArtwork || activeArtworkFit === "scaled-contain") ? html`<div class="card-lower-fade" style="--yamp-lyrics-bottom-offset: ${lyricsBottomOffset}px;"></div>` : nothing}
+              ${!isLandscape && !this._artworkGradientDisabled && !(dimIdleFrame || this._isIdle || isLyricsVisible || this._showEntityOptions || (!artworkUrl && hasCardBg)) && (!useInsetArtwork || activeArtworkFit === "scaled-contain") ? html`<div class="card-lower-fade" style="--yamp-lyrics-bottom-offset: ${lyricsBottomOffset}px;"></div>` : nothing}
               <div class="card-lower-content${collapsed ? ' collapsed transitioning' : ' transitioning'}${collapsed && artworkUrl && collapsedArtworkSize > 0 ? ' has-artwork' : ''}${isLandscape ? ' landscape' : ''}" style="${(() => {
         if (!hideControlsNow) return '';
         return collapsed
@@ -8694,14 +8695,14 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           : `min-height: ${hasCustomCardHeight ? `${effectiveCustomLowerHeight}px` : `${this._lastNonLyricsLowerContentHeight || (isLandscape ? 220 : 350)}px`};`;
       })()}">
                 ${isLandscape ? html`
-                  ${(activeArtworkFit !== "no_artwork" || (this._lyricsActive && !this._isIdle)) ? html`
+                  ${(activeArtworkFit !== "no_artwork" || isLyricsVisible) ? html`
                     <div
                       class="landscape-artwork-pane"
-                      @pointerdown=${!this._lyricsActive ? this._onTapAreaPointerDown : nothing}
-                      @pointermove=${!this._lyricsActive ? this._onTapAreaPointerMove : nothing}
-                      @pointerup=${!this._lyricsActive ? this._onTapAreaPointerUp : nothing}
-                      @pointercancel=${!this._lyricsActive ? this._onTapAreaPointerCancel : nothing}
-                      style="${this._getGestureStyles(!this._lyricsActive)}"
+                      @pointerdown=${!isLyricsVisible ? this._onTapAreaPointerDown : nothing}
+                      @pointermove=${!isLyricsVisible ? this._onTapAreaPointerMove : nothing}
+                      @pointerup=${!isLyricsVisible ? this._onTapAreaPointerUp : nothing}
+                      @pointercancel=${!isLyricsVisible ? this._onTapAreaPointerCancel : nothing}
+                      style="${this._getGestureStyles(!isLyricsVisible)}"
                     >
                       <div class="landscape-artwork-frame">
                         ${(landscapeArtUrl && isValidArtworkUrl(landscapeArtUrl) && activeArtworkFit !== "no_artwork") ? html`
@@ -8726,7 +8727,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
                           </div>
                         `}
                       </div>
-                      ${(this._lyricsActive && !this._isIdle) ? renderLyricsView(0, 0) : nothing}
+                      ${isLyricsVisible ? renderLyricsView(0, 0) : nothing}
                     </div>
                   ` : nothing}
                   <div class="landscape-controls-pane">
@@ -8766,13 +8767,13 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
                   ` : nothing}
                   ${this._lastSpacerRendered ? html`
                     <div class="card-artwork-spacer${showCollapsedPlaceholder ? ' show-placeholder' : ''}"
-                      @pointerdown=${!this._lyricsActive ? this._onTapAreaPointerDown : nothing}
-                      @pointermove=${!this._lyricsActive ? this._onTapAreaPointerMove : nothing}
-                      @pointerup=${!this._lyricsActive ? this._onTapAreaPointerUp : nothing}
-                      @pointercancel=${!this._lyricsActive ? this._onTapAreaPointerCancel : nothing}
+                      @pointerdown=${!isLyricsVisible ? this._onTapAreaPointerDown : nothing}
+                      @pointermove=${!isLyricsVisible ? this._onTapAreaPointerMove : nothing}
+                      @pointerup=${!isLyricsVisible ? this._onTapAreaPointerUp : nothing}
+                      @pointercancel=${!isLyricsVisible ? this._onTapAreaPointerCancel : nothing}
                       style="${[
-                        this._lyricsActive ? 'pointer-events: none;' : '',
-                        this._getGestureStyles(!this._lyricsActive)
+                        isLyricsVisible ? 'pointer-events: none;' : '',
+                        this._getGestureStyles(!isLyricsVisible)
                       ].filter(Boolean).join('; ')}"
                     >
                       ${useInsetArtwork && artworkUrl ? html`
