@@ -1599,18 +1599,29 @@ export function playSearchedMedia(hass, entityId, item, options = {}) {
   ) {
     return playAiRadioStation(hass, entityId, item.station_id || item.item_id);
   }
+  const mediaIds = Array.isArray(item?.media_content_id) ? item.media_content_id : null;
   const username = typeof options?.username === "string" ? options.username.trim() : "";
+  const isMaUri = mediaIds
+    ? mediaIds.some((id) => isMusicAssistantMediaUri(id))
+    : isMusicAssistantMediaUri(item?.media_content_id);
   const isMaTarget =
     Boolean(options?.isMusicAssistant) ||
-    isMusicAssistantMediaUri(item?.media_content_id) ||
+    isMaUri ||
     isMusicAssistantEntity(hass?.states?.[entityId]);
-  if (username && isMaTarget && hass?.services?.music_assistant && hass?.callService) {
+  if (
+    (username || mediaIds) &&
+    isMaTarget &&
+    hass?.services?.music_assistant &&
+    hass?.callService
+  ) {
     /** @type {Record<string, any>} */
     const playParams = {
       entity_id: entityId,
-      media_id: item.media_content_id,
-      username,
+      media_id: mediaIds || item.media_content_id,
     };
+    if (username) {
+      playParams.username = username;
+    }
     if (item?.media_content_type && MA_PLAY_MEDIA_TYPES.has(item.media_content_type)) {
       playParams.media_type = item.media_content_type;
     }
@@ -1619,13 +1630,11 @@ export function playSearchedMedia(hass, entityId, item, options = {}) {
     }
     return hass.callService("music_assistant", "play_media", playParams);
   }
-  return playMedia(
-    hass,
-    entityId,
-    item.media_content_id,
-    item.media_content_type,
-    options?.enqueue
-  );
+  const fallbackMediaId = mediaIds ? mediaIds[0] : item?.media_content_id;
+  if (!fallbackMediaId) {
+    return Promise.resolve();
+  }
+  return playMedia(hass, entityId, fallbackMediaId, item?.media_content_type, options?.enqueue);
 }
 
 /**
