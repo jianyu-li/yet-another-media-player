@@ -2,6 +2,7 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { SearchController } from "../src/controllers/search-controller.js";
 import { QueueController } from "../src/controllers/queue-controller.js";
+import { playSearchedMedia } from "../src/search-sheet.js";
 
 describe("Album & Playlist Collection Play Loading & URI Resolution", () => {
   describe("SearchController: playCurrentCollection", () => {
@@ -208,6 +209,172 @@ describe("Album & Playlist Collection Play Loading & URI Resolution", () => {
       }, /Playback failed/);
 
       assert.strictEqual(mockCard._loadingSearchRowMenuId, null);
+    });
+
+    it("plays displayed tracks instead of artist URI when viewing artist Top Tracks", async () => {
+      const artistLevel = {
+        name: "Stone Temple Pilots",
+        uri: "library://artist/42",
+        type: "artist",
+      };
+      mockCard._searchHierarchy = [artistLevel];
+      mockCard._searchMediaClassFilter = "track";
+      mockCard._searchLoading = false;
+      mockCard._searchQuery = "";
+      mockCard._searchResults = [
+        { title: "Plush", media_content_id: "library://track/1", media_content_type: "track" },
+        {
+          title: "Sex Type Thing",
+          media_content_id: "library://track/2",
+          media_content_type: "track",
+        },
+        { title: "Creep", media_content_id: "library://track/3", media_content_type: "track" },
+      ];
+
+      await controller.playCurrentCollection();
+
+      assert.strictEqual(playMediaCalls.length, 1);
+      assert.deepStrictEqual(playMediaCalls[0].item, {
+        media_content_id: ["library://track/1", "library://track/2", "library://track/3"],
+        media_content_type: "track",
+        loading_id: "library://artist/42",
+      });
+      assert.strictEqual(playMediaCalls[0].loadingIdDuringCall, "library://artist/42");
+      assert.strictEqual(mockCard._loadingSearchRowMenuId, null);
+    });
+
+    it("respects search query filter and plays single track string when only one Top Track matches", async () => {
+      const artistLevel = {
+        name: "Stone Temple Pilots",
+        uri: "library://artist/42",
+        type: "artist",
+      };
+      mockCard._searchHierarchy = [artistLevel];
+      mockCard._searchMediaClassFilter = "track";
+      mockCard._searchLoading = false;
+      mockCard._searchQuery = "plush";
+      mockCard._searchResults = [
+        { title: "Plush", media_content_id: "library://track/1", media_content_type: "track" },
+        { title: "Creep", media_content_id: "library://track/3", media_content_type: "track" },
+      ];
+
+      await controller.playCurrentCollection();
+
+      assert.strictEqual(playMediaCalls.length, 1);
+      assert.deepStrictEqual(playMediaCalls[0].item, {
+        media_content_id: "library://track/1",
+        media_content_type: "track",
+        loading_id: "library://artist/42",
+      });
+    });
+
+    it("returns early when Top Tracks are still loading and sets error when no displayed tracks exist", async () => {
+      const artistLevel = {
+        name: "Stone Temple Pilots",
+        uri: "library://artist/42",
+        type: "artist",
+      };
+      mockCard._searchHierarchy = [artistLevel];
+      mockCard._searchMediaClassFilter = "track";
+      mockCard._searchLoading = true;
+      mockCard._searchResults = [];
+
+      await controller.playCurrentCollection();
+      assert.strictEqual(playMediaCalls.length, 0);
+      assert.strictEqual(mockCard._searchError, "");
+
+      mockCard._searchLoading = false;
+      await controller.playCurrentCollection();
+      assert.strictEqual(playMediaCalls.length, 0);
+      assert.ok(mockCard._searchError.length > 0);
+    });
+
+    it("continues playing artist URI when viewing artist Albums tab", async () => {
+      const artistLevel = {
+        name: "Stone Temple Pilots",
+        uri: "library://artist/42",
+        type: "artist",
+      };
+      mockCard._searchHierarchy = [artistLevel];
+      mockCard._searchMediaClassFilter = "album";
+      mockCard._searchResults = [
+        { title: "Core", media_content_id: "library://album/10", media_content_type: "album" },
+      ];
+
+      await controller.playCurrentCollection();
+
+      assert.strictEqual(playMediaCalls.length, 1);
+      assert.deepStrictEqual(playMediaCalls[0].item, {
+        media_content_id: "library://artist/42",
+        media_content_type: "artist",
+      });
+    });
+  });
+
+  describe("playSearchedMedia: multi-track array playback", () => {
+    it("routes array media_content_id to music_assistant.play_media even without username", async () => {
+      /** @type {Array<{ domain: string, service: string, data: Record<string, any> }>} */
+      const calls = [];
+      const hass = {
+        services: { music_assistant: { play_media: {} } },
+        states: { "media_player.office": { attributes: { mass_player_type: "player" } } },
+        callService: async (
+          /** @type {string} */ domain,
+          /** @type {string} */ service,
+          /** @type {Record<string, any>} */ data
+        ) => {
+          calls.push({ domain, service, data });
+        },
+      };
+
+      await playSearchedMedia(
+        hass,
+        "media_player.office",
+        {
+          media_content_id: ["library://track/1", "library://track/2"],
+          media_content_type: "track",
+        },
+        { isMusicAssistant: true }
+      );
+
+      assert.strictEqual(calls.length, 1);
+      assert.strictEqual(calls[0].domain, "music_assistant");
+      assert.strictEqual(calls[0].service, "play_media");
+      assert.deepStrictEqual(calls[0].data, {
+        entity_id: "media_player.office",
+        media_id: ["library://track/1", "library://track/2"],
+        media_type: "track",
+      });
+    });
+
+    it("falls back to media_player.play_media with first track when music_assistant service is unavailable", async () => {
+      /** @type {Array<{ domain: string, service: string, data: Record<string, any> }>} */
+      const calls = [];
+      const hass = {
+        services: {},
+        states: { "media_player.office": { attributes: {} } },
+        callService: async (
+          /** @type {string} */ domain,
+          /** @type {string} */ service,
+          /** @type {Record<string, any>} */ data
+        ) => {
+          calls.push({ domain, service, data });
+        },
+      };
+
+      await playSearchedMedia(hass, "media_player.office", {
+        media_content_id: ["https://example.com/1.mp3", "https://example.com/2.mp3"],
+        media_content_type: "track",
+      });
+
+      assert.strictEqual(calls.length, 1);
+      assert.strictEqual(calls[0].domain, "media_player");
+      assert.strictEqual(calls[0].service, "play_media");
+      assert.deepStrictEqual(calls[0].data, {
+        entity_id: "media_player.office",
+        media_content_id: "https://example.com/1.mp3",
+        media_content_type: "track",
+      });
     });
   });
 
