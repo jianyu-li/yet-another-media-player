@@ -461,3 +461,41 @@ export async function unjoinPlayer(hass, entityId) {
     console.error(`YAMP: Error calling media_player.unjoin on ${entityId}:`, err);
   }
 }
+
+/**
+ * Sends a TTS spoken announcement via Home Assistant `tts.speak`.
+ *
+ * @param {HomeAssistant|any} hass - Home Assistant instance
+ * @param {string} ttsEntityId - Target TTS engine entity ID (`tts.*`)
+ * @param {string|string[]} mediaPlayerEntityIds - One or more target `media_player.*` entity IDs
+ * @param {string} message - Message text to announce
+ * @returns {Promise<{ ok: boolean, error?: string }>}
+ */
+export async function sendTtsAnnouncement(hass, ttsEntityId, mediaPlayerEntityIds, message) {
+  const trimmedMessage = typeof message === "string" ? message.trim() : "";
+  const rawTargets = Array.isArray(mediaPlayerEntityIds)
+    ? mediaPlayerEntityIds
+    : [mediaPlayerEntityIds];
+  const targets = Array.from(
+    new Set(
+      rawTargets
+        .filter((id) => typeof id === "string")
+        .map((id) => id.trim())
+        .filter(Boolean)
+    )
+  );
+  if (!hass?.callService || !ttsEntityId || !trimmedMessage || targets.length === 0) {
+    return { ok: false, error: "Invalid announcement parameters" };
+  }
+  try {
+    await hass.callService("tts", "speak", {
+      entity_id: ttsEntityId,
+      media_player_entity_id: targets.length === 1 ? targets[0] : targets,
+      message: trimmedMessage,
+    });
+    return { ok: true };
+  } catch (err) {
+    console.error(`YAMP: Error calling tts.speak on ${ttsEntityId}:`, err);
+    return { ok: false, error: err?.message || String(err) };
+  }
+}

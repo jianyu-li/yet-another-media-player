@@ -2,7 +2,7 @@ import { html, nothing } from "lit";
 import { virtualize } from "@lit-labs/virtualizer/virtualize.js";
 import { localize } from "../localize/localize.js";
 import { renderSearchResultItem } from "../search-sheet.js";
-import { isValidArtworkUrl } from "../yamp-utils.js";
+import { isValidArtworkUrl, isMusicAssistantMediaUri } from "../yamp-utils.js";
 import { yampGrid } from "../yamp-grid-layout.js";
 
 /**
@@ -13,6 +13,26 @@ import { yampGrid } from "../yamp-grid-layout.js";
 export function renderSearchSubFilters(showSearchHeaders) {
   if (!showSearchHeaders || !this._usingMusicAssistant || this._searchLoading) return nothing;
 
+  if (this._cardType === "up_next" && this._isDualPaneSecondary && !this._searchHierarchy?.length) {
+    return html`
+      <div class="dual-pane-sheet-header">
+        <span class="dual-pane-sheet-title">
+          <ha-icon icon="mdi:playlist-music"></ha-icon>
+          <span>${localize("search.next_up")}</span>
+        </span>
+        ${
+          this._shouldShowSearchResultsCount()
+            ? html`
+                <span class="search-results-count">${this._getSearchResultsCountLabel()}</span>
+              `
+            : nothing
+        }
+      </div>
+    `;
+  }
+
+  const inHierarchy = Boolean(this._searchHierarchy?.length);
+
   return html`
     <div
       class="search-sub-filters"
@@ -22,94 +42,106 @@ export function renderSearchSubFilters(showSearchHeaders) {
         ${
           this._cardType !== "up_next"
             ? html`
-                <button
-                  class="button${
-                    this._initialFavoritesLoaded || this._favoritesFilterActive ? " active" : ""
-                  }"
-                  style="
-              border: none;
-              font-size: 1.2em;
-              cursor: ${this._searchAttempted ? "pointer" : "default"};
-              padding: 4px 8px;
-              border-radius: 50%;
-              transition: all 0.2s ease;
-              margin-right: 8px;
-              display: flex;
-              align-items: center;
-              opacity: ${this._searchAttempted ? "1" : "0.5"};
-            "
-                  @click=${
-                    this._searchAttempted
-                      ? () => {
-                          this._toggleFavoritesFilter();
-                        }
-                      : () => {}
-                  }
-                  title="${localize("search.favorites")}"
-                >
-                  <ha-icon
-                    .icon=${
-                      this._initialFavoritesLoaded || this._favoritesFilterActive
-                        ? "mdi:cards-heart"
-                        : "mdi:cards-heart-outline"
-                    }
-                  ></ha-icon>
-                  ${
-                    this._initialFavoritesLoaded || this._favoritesFilterActive
-                      ? html`
-                          <span
-                            style="margin-left:6px;font-size:0.82em;font-weight:600;white-space:nowrap;"
-                          >
-                            ${localize("search.favorites")}
-                          </span>
-                        `
-                      : nothing
-                  }
-                </button>
-                <button
-                  class="button${this._recentlyPlayedFilterActive ? " active" : ""}"
-                  style="
-              border: none;
-              font-size: 1.2em;
-              cursor: ${this._searchAttempted ? "pointer" : "default"};
-              padding: 4px 8px;
-              border-radius: 50%;
-              transition: all 0.2s ease;
-              margin-right: 8px;
-              display: flex;
-              align-items: center;
-              opacity: ${this._searchAttempted ? "1" : "0.5"};
-            "
-                  @click=${
-                    this._searchAttempted
-                      ? () => {
-                          this._toggleRecentlyPlayedFilter();
-                        }
-                      : () => {}
-                  }
-                  title="${localize("search.recently_played")}"
-                >
-                  <ha-icon
-                    .icon=${this._recentlyPlayedFilterActive ? "mdi:clock" : "mdi:clock-outline"}
-                  ></ha-icon>
-                  ${
-                    this._recentlyPlayedFilterActive
-                      ? html`
-                          <span
-                            style="margin-left:6px;font-size:0.82em;font-weight:600;white-space:nowrap;"
-                          >
-                            ${localize("search.recently_played")}
-                          </span>
-                        `
-                      : nothing
-                  }
-                </button>
                 ${
-                  this._isMusicAssistantEntity()
+                  !inHierarchy
                     ? html`
                         <button
-                          class="button${this._upcomingFilterActive ? " active" : ""}"
+                          class="button${
+                            this._initialFavoritesLoaded || this._favoritesFilterActive
+                              ? " active"
+                              : ""
+                          }"
                           style="
+              border: none;
+              font-size: 1.2em;
+              cursor: ${this._searchAttempted ? "pointer" : "default"};
+              padding: 4px 8px;
+              border-radius: 50%;
+              transition: all 0.2s ease;
+              margin-right: 8px;
+              display: flex;
+              align-items: center;
+              opacity: ${this._searchAttempted ? "1" : "0.5"};
+            "
+                          @click=${
+                            this._searchAttempted
+                              ? () => {
+                                  this._toggleFavoritesFilter();
+                                }
+                              : () => {}
+                          }
+                          title="${localize("search.favorites")}"
+                        >
+                          <ha-icon
+                            .icon=${
+                              this._initialFavoritesLoaded || this._favoritesFilterActive
+                                ? "mdi:cards-heart"
+                                : "mdi:cards-heart-outline"
+                            }
+                          ></ha-icon>
+                          ${
+                            this._initialFavoritesLoaded || this._favoritesFilterActive
+                              ? html`
+                                  <span
+                                    style="margin-left:6px;font-size:0.82em;font-weight:600;white-space:nowrap;"
+                                  >
+                                    ${localize("search.favorites")}
+                                  </span>
+                                `
+                              : nothing
+                          }
+                        </button>
+                        <button
+                          class="button${this._recentlyPlayedFilterActive ? " active" : ""}"
+                          style="
+              border: none;
+              font-size: 1.2em;
+              cursor: ${this._searchAttempted ? "pointer" : "default"};
+              padding: 4px 8px;
+              border-radius: 50%;
+              transition: all 0.2s ease;
+              margin-right: 8px;
+              display: flex;
+              align-items: center;
+              opacity: ${this._searchAttempted ? "1" : "0.5"};
+            "
+                          @click=${
+                            this._searchAttempted
+                              ? () => {
+                                  this._toggleRecentlyPlayedFilter();
+                                }
+                              : () => {}
+                          }
+                          title="${localize("search.recently_played")}"
+                        >
+                          <ha-icon
+                            .icon=${
+                              this._recentlyPlayedFilterActive ? "mdi:clock" : "mdi:clock-outline"
+                            }
+                          ></ha-icon>
+                          ${
+                            this._recentlyPlayedFilterActive
+                              ? html`
+                                  <span
+                                    style="margin-left:6px;font-size:0.82em;font-weight:600;white-space:nowrap;"
+                                  >
+                                    ${localize("search.recently_played")}
+                                  </span>
+                                `
+                              : nothing
+                          }
+                        </button>
+                        ${
+                          this._isMusicAssistantEntity()
+                            ? html`
+                                ${
+                                  this._dualPaneCompanionCardType !== "up_next"
+                                    ? html`
+                                        <button
+                                          class="button${
+                                            this._upcomingFilterActive ? " active" : ""
+                                          }"
+                                          style="
                 border: none;
                 font-size: 1.2em;
                 cursor: ${this._searchAttempted ? "pointer" : "default"};
@@ -121,40 +153,92 @@ export function renderSearchSubFilters(showSearchHeaders) {
                 align-items: center;
                 opacity: ${this._searchAttempted ? "1" : "0.5"};
               "
-                          @click=${
-                            this._searchAttempted
-                              ? () => {
-                                  this._toggleUpcomingFilter();
+                                          @click=${
+                                            this._searchAttempted
+                                              ? () => {
+                                                  this._toggleUpcomingFilter();
+                                                }
+                                              : () => {}
+                                          }
+                                          title="${localize("search.next_up")}"
+                                        >
+                                          <ha-icon
+                                            .icon=${
+                                              this._upcomingFilterActive
+                                                ? "mdi:playlist-music"
+                                                : "mdi:playlist-music-outline"
+                                            }
+                                          ></ha-icon>
+                                          ${
+                                            this._upcomingFilterActive
+                                              ? (() => {
+                                                  const maEntityId =
+                                                    this._queueController?.resolveMassQueueTargetEntityId?.() ??
+                                                    this._getMusicAssistantState?.()?.entity_id;
+                                                  const queueInfo =
+                                                    this.config?.disable_mass_queue !== true &&
+                                                    this._massQueueAvailable
+                                                      ? this._queueController?.getCachedQueueInfo?.(
+                                                          maEntityId
+                                                        )
+                                                      : null;
+                                                  const speedSuffix =
+                                                    typeof queueInfo?.playback_speed === "number" &&
+                                                    queueInfo.playback_speed > 0 &&
+                                                    queueInfo.playback_speed !== 1
+                                                      ? ` (${queueInfo.playback_speed}x)`
+                                                      : "";
+                                                  return html`
+                                                    <span
+                                                      style="margin-left:6px;font-size:0.82em;font-weight:600;white-space:nowrap;"
+                                                    >
+                                                      ${localize("search.next_up")}${speedSuffix}
+                                                    </span>
+                                                  `;
+                                                })()
+                                              : nothing
+                                          }
+                                        </button>
+                                      `
+                                    : nothing
                                 }
-                              : () => {}
-                          }
-                          title="${localize("search.next_up")}"
-                        >
-                          <ha-icon
-                            .icon=${
-                              this._upcomingFilterActive
-                                ? "mdi:playlist-music"
-                                : "mdi:playlist-music-outline"
-                            }
-                          ></ha-icon>
-                          ${
-                            this._upcomingFilterActive
-                              ? html`
-                                  <span
-                                    style="margin-left:6px;font-size:0.82em;font-weight:600;white-space:nowrap;"
-                                  >
-                                    ${localize("search.next_up")}
-                                  </span>
-                                `
-                              : nothing
-                          }
-                        </button>
-                        ${
-                          this._hasMassQueueIntegration
-                            ? html`
-                                <button
-                                  class="button${this._recommendationsFilterActive ? " active" : ""}"
-                                  style="
+                                ${
+                                  this._upcomingFilterActive &&
+                                  this._massQueueAvailable &&
+                                  this.config?.disable_mass_queue !== true &&
+                                  Boolean(this.hass?.services?.mass_queue?.clear_queue_from_here) &&
+                                  (this._searchResults?.length || 0) > 0
+                                    ? html`
+                                        <button
+                                          class="button"
+                                          style="
+                  border: none;
+                  font-size: 1.2em;
+                  cursor: pointer;
+                  padding: 4px 8px;
+                  border-radius: 50%;
+                  transition: all 0.2s ease;
+                  margin-right: 8px;
+                  display: flex;
+                  align-items: center;
+                "
+                                          @click=${() => this._clearQueueFromHere?.()}
+                                          title="${localize("search.clear_queue")}"
+                                          aria-label="${localize("search.clear_queue")}"
+                                        >
+                                          <ha-icon .icon=${"mdi:playlist-remove"}></ha-icon>
+                                        </button>
+                                      `
+                                    : nothing
+                                }
+                                ${
+                                  this._hasMassQueueIntegration
+                                    ? html`
+                                        <button
+                                          class="button${
+                                            this._recommendationsFilterActive ? " active" : ""
+                                          }"
+                                          style="
                   border: none;
                   font-size: 1.2em;
                   cursor: ${this._searchAttempted ? "pointer" : "default"};
@@ -166,34 +250,37 @@ export function renderSearchSubFilters(showSearchHeaders) {
                   align-items: center;
                   opacity: ${this._searchAttempted ? "1" : "0.5"};
                 "
-                                  @click=${
-                                    this._searchAttempted
-                                      ? () => {
-                                          this._toggleRecommendationsFilter();
-                                        }
-                                      : () => {}
-                                  }
-                                  title="${localize("search.recommendations")}"
-                                >
-                                  <ha-icon
-                                    .icon=${
-                                      this._recommendationsFilterActive
-                                        ? "mdi:creation"
-                                        : "mdi:creation-outline"
-                                    }
-                                  ></ha-icon>
-                                  ${
-                                    this._recommendationsFilterActive
-                                      ? html`
-                                          <span
-                                            style="margin-left:6px;font-size:0.81em;font-weight:600;white-space:nowrap;"
-                                          >
-                                            ${localize("search.recommendations")}
-                                          </span>
-                                        `
-                                      : nothing
-                                  }
-                                </button>
+                                          @click=${
+                                            this._searchAttempted
+                                              ? () => {
+                                                  this._toggleRecommendationsFilter();
+                                                }
+                                              : () => {}
+                                          }
+                                          title="${localize("search.recommendations")}"
+                                        >
+                                          <ha-icon
+                                            .icon=${
+                                              this._recommendationsFilterActive
+                                                ? "mdi:creation"
+                                                : "mdi:creation-outline"
+                                            }
+                                          ></ha-icon>
+                                          ${
+                                            this._recommendationsFilterActive
+                                              ? html`
+                                                  <span
+                                                    style="margin-left:6px;font-size:0.81em;font-weight:600;white-space:nowrap;"
+                                                  >
+                                                    ${localize("search.recommendations")}
+                                                  </span>
+                                                `
+                                              : nothing
+                                          }
+                                        </button>
+                                      `
+                                    : nothing
+                                }
                               `
                             : nothing
                         }
@@ -434,10 +521,47 @@ export function renderSearchInOptions(showSearchHeaders, pinSearchHeaders = fals
         ${
           showSearchHeaders && this._cardType !== "up_next"
             ? (() => {
-                const classes = this._getVisibleSearchFilterClasses();
                 const filter = this._searchMediaClassFilter || "all";
 
-                if (this._searchHierarchy.length > 0) return nothing;
+                if (this._searchHierarchy.length > 0) {
+                  const canShowArtistTopTracks =
+                    currentLevel?.type === "artist" &&
+                    this._isMusicAssistantEntity?.() &&
+                    this._massQueueAvailable &&
+                    this.config?.disable_mass_queue !== true &&
+                    Boolean(
+                      this.hass?.services?.mass_queue?.get_artist_top_tracks ||
+                      this.hass?.services?.mass_queue?.send_command
+                    ) &&
+                    isMusicAssistantMediaUri(currentLevel.uri);
+                  if (!canShowArtistTopTracks) return nothing;
+
+                  return html`
+                    <div
+                      class="chip-row search-filter-chips"
+                      id="search-filter-chip-row"
+                      @wheel=${(e) => this._handleFilterChipsWheel(e)}
+                      style="margin-bottom:4px; justify-content: center; align-items: center;"
+                    >
+                      <button
+                        class="chip"
+                        ?selected=${filter !== "track"}
+                        @click=${() => this._doSearch("album")}
+                      >
+                        ${localize("search.albums")}
+                      </button>
+                      <button
+                        class="chip"
+                        ?selected=${filter === "track"}
+                        @click=${() => this._doSearch("track")}
+                      >
+                        ${localize("search.top_tracks")}
+                      </button>
+                    </div>
+                  `;
+                }
+
+                const classes = this._getVisibleSearchFilterClasses();
                 if (classes.length < 2 && !this._usingMusicAssistant) return nothing;
 
                 return html`

@@ -96,9 +96,20 @@ export default {
         description:
           "Ultrakompakte einzeilige Player-Leiste mit Artwork, Titel, Interpret und Schnellsteuerung.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Ein breites zweispaltiges Querformat-Layout mit moderner Steuerung, Zeitstempeln und adaptiven Details für Tablets.",
+      },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Ein Dual-Pane-Layout, das einen modernen Player mit einer nebeneinanderliegenden Music-Assistant-Suchkarte, skaliertem Artwork und zentrierten Details kombiniert.",
+      },
     },
     placeholders: {
       search: "Musik suchen...",
+      announcement_preset: "Schnellansage-Vorlage hinzufügen...",
     },
     sections: {
       artwork: {
@@ -146,6 +157,11 @@ export default {
         lyrics: {
           title: "Liedtexte",
           description: "Konfigurieren Sie, wie Liedtexte angezeigt werden und wann sie erscheinen.",
+        },
+        announcements: {
+          title: "Ansagen",
+          description:
+            "Konfigurieren Sie gesprochene TTS-Ansagen und optionale Kurznachricht-Schaltflächen.",
         },
       },
       look_and_feel: {
@@ -212,6 +228,11 @@ export default {
         "Wählen Sie, wie die Karte angezeigt wird: Standard (vollständige Karte), Mini (kompakte eingeklappte Karte) oder Tiny (einzeilige Leiste).",
       disable_mini_menu:
         "Kehrt zu Standardlisten zurück, anstatt die neuen Mini-Grid-Menüs im Modus 'Immer eingeklappt' zu verwenden.",
+      menu_style: "Wählen Sie, wie das Hauptoptionsmenü organisiert ist.",
+      menu_quick_bar:
+        "Wählen Sie, welche Menüoptionen oder benutzerdefinierten Aktionen in der oberen Schnellleiste erscheinen. Leer lassen, um alle Optionen als Kacheln anzuzeigen.",
+      only_available_hybrid_menu:
+        "Nur verfügbar, wenn der Menüstil auf 'Schnellleiste + Kacheln' eingestellt ist.",
       idle_screen: "Wählen Sie, welcher Bildschirm im Leerlauf automatisch angezeigt wird.",
       hide_controls:
         "Wählen Sie Steuerelemente aus, die für diese Entität ausgeblendet werden sollen.",
@@ -268,6 +289,14 @@ export default {
         "Geben Sie an, wie viele Spalten in der Kartenansicht verwendet werden sollen. Das Artwork wird automatisch skaliert.",
       card_type:
         "Wählen Sie den Kartenmodus. 'Standard' ist der normale Mediaplayer. 'Dedizierte Suche' macht die Karte zu einer permanenten Suchoberfläche.",
+      card_layout:
+        "Wählen Sie zwischen dem gestapelten Standardlayout und einem zweispaltigen Querformat-Layout für breite Bildschirme und Tablets.",
+      dual_pane:
+        "Zeigen Sie ein zweites, gleich großes Panel rechts neben der Karte mit einem beliebigen Kartentyp an",
+      dual_pane_same_type:
+        "Beide Bereiche verwenden derzeit denselben Kartentyp. Wählen Sie einen anderen sekundären Kartentyp oder konfigurieren Sie getrennte Entitäten in YAML.",
+      dual_pane_main_width:
+        "Prozentsatz der Kartenbreite für das Hauptpanel im Dual-Pane-Modus (20 %–80 %, Standard: 50 %). Das Seitenpanel nutzt die verbleibende Breite.",
       always_show_lyrics: "Liedtextansicht bei Seitenaktualisierung automatisch öffnen.",
       lyrics_source:
         "Music Assistant benötigt die mass_queue-Integration, um Liedtexte von seiner internen Metadaten-Engine abzurufen.",
@@ -275,6 +304,10 @@ export default {
         "Passen Sie das Timing der Songtext-Hervorhebung an. Positive Werte beschleunigen sie, negative verzögern sie (Standard: 0).",
       lrclib_url:
         "Benutzerdefinierte LRCLIB-Songtext-API-Basis-URL (Standard: https://lrclib.net). Nützlich für selbst gehostete Instanzen.",
+      music_assistant_username:
+        "Optionaler Music Assistant-Benutzername für Suche, Bibliothek, Warteschlange und Wiedergabe zur benutzerabhängigen Anbieterfilterung (unterstützt Vorlagen).",
+      entity_music_assistant_username:
+        "Optionale Überschreibung des Music Assistant-Benutzernamens für diese Entität (fällt auf die Karteneinstellung zurück; unterstützt Vorlagen).",
       background_fade:
         "Hintergrundüberblendung und Dimm-Deckkraft des Overlays anpassen (0% für transparentes Artwork, 100% für durchgehenden Hintergrund).",
       lyrics_background_fade:
@@ -297,6 +330,9 @@ export default {
         "Text- und Symbolfarben anpassen. Akzeptiert Hex, CSS-Namen, RGBA oder Vorlagen (Standard: Theme-Farbe).",
       queue_controls_style:
         "Wählen Sie, ob ein Ziehgriff oder einzelne Bewegungstasten für Warteschlangenelemente angezeigt werden sollen.",
+      tts_entity:
+        "Text-to-Speech-Entität für Sprachansagen (leer lassen zur automatischen Erkennung).",
+      announcement_presets: "Direkte Kurznachrichten, die im Ansage-Fenster angezeigt werden.",
     },
     titles: {
       edit_entity: "Entität bearbeiten",
@@ -336,6 +372,8 @@ export default {
       hide_reorder_progress_toggle: "Neusortierungs-Fortschritt ausblenden",
       always_collapsed: "Immer eingeklappt",
       disable_mini_menu: "Mini-Grid-Menüs deaktivieren",
+      menu_style: "Menüstil",
+      menu_quick_bar: "Favoriten der Schnellleiste",
       expand_on_search: "Bei Suche ausklappen",
       script_var: "Skript-Variable (yamp_entity)",
       use_ma_template: "Template für Music Assistant Entität verwenden",
@@ -349,6 +387,7 @@ export default {
       lyrics_source: "Liedtext-Quelle",
       lyrics_pre_roll: "Liedtext Pre-Roll (Sekunden)",
       lrclib_url: "LRCLIB-API-URL",
+      music_assistant_username: "Music Assistant-Benutzername",
       background_fade: "Hintergrundüberblendung",
       lyrics_background_fade: "Liedtext Hintergrundüberblendung",
       blurred_artwork: "Verschwommenes Artwork",
@@ -416,12 +455,18 @@ export default {
       search_view: "Suchergebnis-Ansicht",
       search_card_columns: "Spaltenanzahl",
       card_type: "Kartentyp",
+      card_layout: "Karten-Layout",
+      dual_pane: "Dual-Pane",
+      dual_pane_main_width: "Breite des Hauptpanels (%)",
       appearance: "Erscheinungsbild",
       no_artwork_option: "Kein Artwork",
       details_alignment: "Detail-Ausrichtung",
       background_fade: "Hintergrundüberblendung (%)",
       lyrics_background_fade: "Liedtext Hintergrundüberblendung (%)",
       queue_controls_style: "Warteschlangen-Steuerungsstil",
+      tts_entity: "TTS-Entität",
+      announcement_presets: "Ansage-Vorlagen",
+      add_preset: "Vorlage hinzufügen",
     },
     action_types: {
       menu: "Kartenmenüpunkt öffnen",
@@ -482,10 +527,17 @@ export default {
       remote_control: "Fernbedienung",
       tiny: "Tiny",
     },
+    dual_pane_options: {
+      none: "Keines (Einzelpanel)",
+    },
     always_collapsed_options: {
       standard: "Standard",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Standard",
+      landscape: "Querformat",
     },
     appearance_options: {
       automatic: "Automatisch",
@@ -526,6 +578,12 @@ export default {
       "bottom left": "Unten links",
       "bottom right": "Unten rechts",
     },
+    menu_styles: {
+      hybrid: "Schnellleiste + Kacheln",
+      grid: "Symbol-Kacheln",
+      grouped: "Kategorisierte Liste",
+      list: "Klassische Liste",
+    },
   },
   card: {
     sections: {
@@ -550,11 +608,18 @@ export default {
       more_info: "Mehr Info",
       search: "Suche",
       source: "Quelle",
+      sound_mode: "Klangmodus",
+      announce: "Ansagen",
       remote_controls: "Fernbedienung",
       show_lyrics: "Songtext",
       hide_lyrics: "Songtext ausblenden",
       full_screen: "Vollbild",
       exit_full_screen: "Vollbild beenden",
+      crossfade: "Überblenden",
+      autoplay: "Automatische Wiedergabe",
+      night_mode: "Nachtmodus",
+      speech_enhancement: "Sprachverbesserung",
+      loudness: "Loudness",
       transfer_queue: "Warteschlange übertragen",
       main_menu: "Hauptmenü",
       group_players: "Player",
@@ -567,6 +632,11 @@ export default {
       active: "(Aktiv)",
       set_active_entity: "Als aktive Entität festlegen",
       active_entity: "Aktive Entität",
+      section_media: "Medien",
+      section_playback: "Wiedergabe",
+      section_device: "Gerät",
+      section_display: "Anzeige",
+      section_actions: "Aktionen",
     },
     remote: {
       title: "Fernbedienung",
@@ -579,6 +649,20 @@ export default {
       menu: "Menü",
       home: "Startseite",
       power: "Ein/Aus",
+    },
+    announce: {
+      title: "Ansagen",
+      placeholder: "Ansage eingeben...",
+      message_label: "Ansagetext",
+      send: "Ansage senden",
+      sending: "Wird gesendet...",
+      sent: "Ansage gesendet",
+      error: "Ansage konnte nicht gesendet werden",
+      targets: "Lautsprecher",
+      all_speakers: "Alle Lautsprecher",
+      presets: "Kurznachrichten",
+      no_tts_entity:
+        "Keine TTS-Entität gefunden. Konfigurieren Sie eine im Tab Verhalten oder fügen Sie eine TTS-Integration in Home Assistant hinzu.",
     },
     grouping: {
       title: "Player",
@@ -637,6 +721,9 @@ export default {
     move_down: "Nach unten",
     move_next: "Als Nächstes verschieben",
     remove: "Aus Warteschlange entfernen",
+    clear_queue: "Warteschlange leeren",
+    albums: "Alben",
+    top_tracks: "Top-Titel",
     drag_to_reorder: "Ziehen zum Sortieren",
     added: "Zur Warteschlange hinzugefügt!",
     added_to_playlist: "Zur Playlist hinzugefügt!",

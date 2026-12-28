@@ -57,6 +57,8 @@ const createMockContext = (partial = {}) => {
     is_players: false,
     is_group_players: false,
     is_source: false,
+    is_sound_mode: false,
+    is_announce: false,
     is_lyrics: false,
     is_options: false,
     is_transfer_queue: false,
@@ -195,6 +197,8 @@ describe("template-engine", () => {
           is_idle: false,
           is_fullscreen: true,
           is_full_screen: true,
+          is_sound_mode: true,
+          is_announce: true,
           current: "media_player.living_room",
         });
 
@@ -205,6 +209,8 @@ describe("template-engine", () => {
         assert.equal(evaluateJsTemplate("[[[ is_idle ]]]", hass, context), false);
         assert.equal(evaluateJsTemplate("[[[ is_players ]]]", hass, context), false);
         assert.equal(evaluateJsTemplate("[[[ is_group_players ]]]", hass, context), false);
+        assert.equal(evaluateJsTemplate("[[[ is_sound_mode ]]]", hass, context), true);
+        assert.equal(evaluateJsTemplate("[[[ is_announce ]]]", hass, context), true);
         assert.equal(evaluateJsTemplate("[[[ is_fullscreen ]]]", hass, context), true);
         assert.equal(evaluateJsTemplate("[[[ is_full_screen ]]]", hass, context), true);
         assert.equal(

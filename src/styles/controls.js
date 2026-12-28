@@ -90,6 +90,7 @@ export const controlsStyles = css`
     color: inherit;
     cursor: pointer;
     border-radius: 999px;
+    flex-shrink: 0;
     transition:
       background var(--transition-normal),
       transform 0.12s ease;
@@ -128,6 +129,10 @@ export const controlsStyles = css`
     --mdc-icon-size: var(--yamp-modern-small-icon-size, 24px);
     width: var(--yamp-modern-small-icon-size, 24px);
     height: var(--yamp-modern-small-icon-size, 24px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
   }
 
   .modern-button.medium ha-icon {
@@ -203,6 +208,10 @@ export const controlsStyles = css`
   }
 
   /* Ensure active buttons still use the accent color */
+  .yamp-card-inner[data-has-font-color="true"] .button.active,
+  .yamp-card-inner[data-has-font-color="true"] .button.active ha-icon,
+  .yamp-card-inner[data-has-font-color="true"] .modern-button.active,
+  .yamp-card-inner[data-has-font-color="true"] .modern-button.active ha-icon,
   .yamp-card-inner[data-lyrics-active="true"] .button.active,
   .yamp-card-inner[data-lyrics-active="true"] .button.active ha-icon,
   .yamp-card-inner[data-lyrics-active="true"] .modern-button.active,

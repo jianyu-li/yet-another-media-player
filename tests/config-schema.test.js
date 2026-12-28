@@ -5,13 +5,18 @@ import {
   DEFAULT_IDLE_TIMEOUT_MS,
   DEFAULT_VOLUME_STEP,
   DEFAULT_LYRICS_BACKGROUND_FADE,
+  DEFAULT_DUAL_PANE_MAIN_WIDTH,
   DEFAULT_ADAPTIVE_TEXT_TARGETS,
+  DEFAULT_MENU_QUICK_BAR,
   CARD_CONFIG_DEFAULTS,
   ENTITY_CONFIG_DEFAULTS,
   TEMPLATE_CONFIGS,
   TEMPLATE_SUPPORTED_FIELDS,
   isFieldTemplateSupported,
   normalizeCollapsedMode,
+  normalizeCardLayout,
+  normalizeMenuStyle,
+  normalizeMenuQuickBar,
   getTemplatePresetDefaults,
   normalizeCardConfig,
   normalizeEntityConfig,
@@ -24,6 +29,7 @@ describe("config-schema", () => {
       assert.equal(DEFAULT_IDLE_TIMEOUT_MS, 60000);
       assert.equal(DEFAULT_VOLUME_STEP, 0.05);
       assert.equal(DEFAULT_LYRICS_BACKGROUND_FADE, 75);
+      assert.equal(DEFAULT_DUAL_PANE_MAIN_WIDTH, 50);
     });
   });
 
@@ -39,6 +45,13 @@ describe("config-schema", () => {
     });
   });
 
+  describe("DEFAULT_MENU_QUICK_BAR", () => {
+    it("is frozen and contains expected default quick bar items", () => {
+      assert.equal(Object.isFrozen(DEFAULT_MENU_QUICK_BAR), true);
+      assert.deepEqual(DEFAULT_MENU_QUICK_BAR, ["more_info", "search", "group_players"]);
+    });
+  });
+
   describe("CARD_CONFIG_DEFAULTS", () => {
     it("is frozen to prevent accidental mutation", () => {
       assert.equal(Object.isFrozen(CARD_CONFIG_DEFAULTS), true);
@@ -48,6 +61,7 @@ describe("config-schema", () => {
       assert.equal(CARD_CONFIG_DEFAULTS.template, "custom");
       assert.equal(CARD_CONFIG_DEFAULTS.appearance, "automatic");
       assert.equal(CARD_CONFIG_DEFAULTS.card_type, "standard");
+      assert.equal(CARD_CONFIG_DEFAULTS.card_layout, "standard");
       assert.equal(CARD_CONFIG_DEFAULTS.control_layout, "classic");
       assert.equal(CARD_CONFIG_DEFAULTS.volume_mode, "slider");
       assert.equal(CARD_CONFIG_DEFAULTS.volume_step, 0.05);
@@ -60,7 +74,11 @@ describe("config-schema", () => {
       assert.equal(CARD_CONFIG_DEFAULTS.full_screen, false);
       assert.equal(CARD_CONFIG_DEFAULTS.show_player_search, true);
       assert.equal(CARD_CONFIG_DEFAULTS.always_collapsed, "standard");
+      assert.equal(CARD_CONFIG_DEFAULTS.menu_style, "hybrid");
+      assert.equal(CARD_CONFIG_DEFAULTS.dual_pane_main_width, 50);
+      assert.deepEqual(CARD_CONFIG_DEFAULTS.menu_quick_bar, DEFAULT_MENU_QUICK_BAR);
       assert.equal(CARD_CONFIG_DEFAULTS.menu_artwork_gradient, false);
+      assert.equal(CARD_CONFIG_DEFAULTS.music_assistant_username, "");
     });
   });
 
@@ -97,6 +115,8 @@ describe("config-schema", () => {
         "dedicated_grouping",
         "quick_and_easy",
         "huge_yamp",
+        "landscape",
+        "i_challenge_you_to",
       ];
       presets.forEach((preset) => {
         assert.ok(preset in TEMPLATE_CONFIGS, `Missing preset: ${preset}`);
@@ -116,6 +136,14 @@ describe("config-schema", () => {
       assert.equal(TEMPLATE_CONFIGS.dedicated_grouping.card_type, "group_players");
       assert.equal(TEMPLATE_CONFIGS.quick_and_easy.always_show_quick_group, true);
       assert.equal(TEMPLATE_CONFIGS.huge_yamp.progress_bar_height, 48);
+      assert.equal(TEMPLATE_CONFIGS.landscape.card_layout, "landscape");
+      assert.equal(TEMPLATE_CONFIGS.landscape.control_layout, "modern");
+      assert.equal(TEMPLATE_CONFIGS.landscape.extend_artwork, true);
+      assert.equal("card_height" in TEMPLATE_CONFIGS.landscape, false);
+      assert.equal(TEMPLATE_CONFIGS.landscape.adaptive_text, true);
+      assert.deepEqual(TEMPLATE_CONFIGS.landscape.adaptive_text_targets, ["details"]);
+      assert.equal(TEMPLATE_CONFIGS.landscape.display_timestamps, true);
+      assert.equal(TEMPLATE_CONFIGS.landscape.disable_mass_queue, false);
     });
 
     it("configures adaptive_text_targets on large_modern and huge_yamp presets", () => {
@@ -191,8 +219,10 @@ describe("config-schema", () => {
         "always_collapsed",
         "control_layout",
         "music_assistant_entity",
+        "music_assistant_username",
         "volume_entity",
         "remote_entity",
+        "dual_pane",
         "lrclib_url",
       ];
       expectedFields.forEach((field) => {
@@ -218,6 +248,9 @@ describe("config-schema", () => {
       assert.equal(isFieldTemplateSupported("idle_image"), true);
       assert.equal(isFieldTemplateSupported("show_chip_row"), true);
       assert.equal(isFieldTemplateSupported("always_collapsed"), true);
+      assert.equal(isFieldTemplateSupported("card_layout"), true);
+      assert.equal(isFieldTemplateSupported("control_layout"), true);
+      assert.equal(isFieldTemplateSupported("dual_pane"), true);
       assert.equal(isFieldTemplateSupported("volume_step"), false);
       assert.equal(isFieldTemplateSupported("entities"), false);
       assert.equal(isFieldTemplateSupported("template"), false);
@@ -283,6 +316,90 @@ describe("config-schema", () => {
       assert.equal(normalizeCollapsedMode(/** @type {any} */ (123)), "standard");
       assert.equal(normalizeCollapsedMode(/** @type {any} */ ({})), "standard");
       assert.equal(normalizeCollapsedMode(/** @type {any} */ ([])), "standard");
+    });
+  });
+
+  describe("normalizeCardLayout", () => {
+    it("accepts standard and landscape values plus landscape aliases", () => {
+      assert.equal(normalizeCardLayout("standard"), "standard");
+      assert.equal(normalizeCardLayout("landscape"), "landscape");
+      assert.equal(normalizeCardLayout(" Landscape "), "landscape");
+      assert.equal(normalizeCardLayout("horizontal"), "landscape");
+      assert.equal(normalizeCardLayout("side_by_side"), "landscape");
+      assert.equal(normalizeCardLayout("side-by-side"), "landscape");
+    });
+
+    it("falls back to standard for empty, invalid, or non-string inputs", () => {
+      assert.equal(normalizeCardLayout(""), "standard");
+      assert.equal(normalizeCardLayout("portrait"), "standard");
+      assert.equal(normalizeCardLayout(null), "standard");
+      assert.equal(normalizeCardLayout(undefined), "standard");
+      assert.equal(normalizeCardLayout(/** @type {any} */ (42)), "standard");
+    });
+  });
+
+  describe("normalizeMenuStyle", () => {
+    it("accepts all valid menu style values", () => {
+      assert.equal(normalizeMenuStyle("hybrid"), "hybrid");
+      assert.equal(normalizeMenuStyle("grid"), "grid");
+      assert.equal(normalizeMenuStyle("grouped"), "grouped");
+      assert.equal(normalizeMenuStyle("list"), "list");
+    });
+
+    it("normalizes case and surrounding whitespace", () => {
+      assert.equal(normalizeMenuStyle(" Hybrid "), "hybrid");
+      assert.equal(normalizeMenuStyle("GRID"), "grid");
+      assert.equal(normalizeMenuStyle("  grouped\n"), "grouped");
+      assert.equal(normalizeMenuStyle("List"), "list");
+    });
+
+    it("falls back to hybrid for auto, invalid, null, undefined, or non-string values", () => {
+      assert.equal(normalizeMenuStyle("auto"), "hybrid");
+      assert.equal(normalizeMenuStyle(""), "hybrid");
+      assert.equal(normalizeMenuStyle("   "), "hybrid");
+      assert.equal(normalizeMenuStyle("invalid"), "hybrid");
+      assert.equal(normalizeMenuStyle(/** @type {any} */ (null)), "hybrid");
+      assert.equal(normalizeMenuStyle(/** @type {any} */ (undefined)), "hybrid");
+      assert.equal(normalizeMenuStyle(/** @type {any} */ (123)), "hybrid");
+      assert.equal(normalizeMenuStyle(/** @type {any} */ ({})), "hybrid");
+    });
+  });
+
+  describe("normalizeMenuQuickBar", () => {
+    it("returns a copy of DEFAULT_MENU_QUICK_BAR for undefined, null, or invalid non-array/non-string inputs", () => {
+      assert.deepEqual(normalizeMenuQuickBar(undefined), ["more_info", "search", "group_players"]);
+      assert.deepEqual(normalizeMenuQuickBar(null), ["more_info", "search", "group_players"]);
+      assert.deepEqual(normalizeMenuQuickBar(/** @type {any} */ (123)), [
+        "more_info",
+        "search",
+        "group_players",
+      ]);
+    });
+
+    it("returns an empty array when explicitly set to empty array or blank string", () => {
+      assert.deepEqual(normalizeMenuQuickBar([]), []);
+      assert.deepEqual(normalizeMenuQuickBar(""), []);
+      assert.deepEqual(normalizeMenuQuickBar("   "), []);
+    });
+
+    it("canonicalizes built-in aliases, preserves order, preserves custom action names, and deduplicates", () => {
+      assert.deepEqual(
+        normalizeMenuQuickBar([
+          "Search",
+          "players",
+          "remote",
+          "fullscreen",
+          "My Custom Action",
+          "group_players",
+          "my custom action",
+        ]),
+        ["search", "group_players", "remote_controls", "full_screen", "My Custom Action"]
+      );
+      assert.deepEqual(normalizeMenuQuickBar("more-info, sound mode, tts"), [
+        "more_info",
+        "sound_mode",
+        "announce",
+      ]);
     });
   });
 
@@ -413,6 +530,79 @@ describe("config-schema", () => {
       assert.deepEqual(normalized.adaptive_text_targets, ["details", "menu", "action_chips"]);
     });
 
+    it("applies landscape (Land Ho!) template defaults and land_ho alias", () => {
+      assert.deepEqual(getTemplatePresetDefaults("land_ho"), TEMPLATE_CONFIGS.landscape);
+      assert.deepEqual(getTemplatePresetDefaults("land-ho"), TEMPLATE_CONFIGS.landscape);
+      const normalized = normalizeCardConfig({ template: "landscape" });
+      assert.equal(normalized.card_layout, "landscape");
+      assert.equal(normalized.control_layout, "modern");
+      assert.equal(normalized.extend_artwork, true);
+      assert.equal(normalized.card_height, undefined);
+      assert.equal(normalized.adaptive_text, true);
+      assert.deepEqual(normalized.adaptive_text_targets, ["details"]);
+      assert.equal(normalized.display_timestamps, true);
+      assert.equal(normalized.disable_mass_queue, false);
+
+      const disabledAdaptive = normalizeCardConfig({
+        template: "landscape",
+        adaptive_text: false,
+      });
+      assert.deepEqual(disabledAdaptive.adaptive_text_targets, []);
+    });
+
+    it("applies i_challenge_you_to (I Challenge You To...) template defaults and aliases", () => {
+      const aliases = [
+        "i_challenge_you_to",
+        "I Challenge You To...",
+        "i-challenge-you-to",
+        "i_challenge_you",
+        "dual_pane",
+      ];
+      for (const alias of aliases) {
+        assert.deepEqual(
+          getTemplatePresetDefaults(alias),
+          TEMPLATE_CONFIGS.i_challenge_you_to,
+          `Expected alias '${alias}' to resolve to TEMPLATE_CONFIGS.i_challenge_you_to`
+        );
+      }
+
+      assert.equal("entities" in TEMPLATE_CONFIGS.i_challenge_you_to, false);
+      assert.equal("grid_options" in TEMPLATE_CONFIGS.i_challenge_you_to, false);
+      assert.equal("idle_image" in TEMPLATE_CONFIGS.i_challenge_you_to, false);
+
+      const normalized = normalizeCardConfig({ template: "i_challenge_you_to" });
+      assert.equal(normalized.disable_mass_queue, false);
+      assert.equal(normalized.dual_pane, "search");
+      assert.equal(normalized.background_fade, 75);
+      assert.equal(normalized.extend_artwork, true);
+      assert.equal(normalized.hold_to_pin, true);
+      assert.equal(normalized.appearance, "automatic");
+      assert.equal(normalized.control_layout, "modern");
+      assert.equal(normalized.alternate_progress_bar, true);
+      assert.equal(normalized.search_view, "card");
+      assert.equal(normalized.show_chip_row, "in_menu");
+      assert.equal(normalized.artwork_object_fit, "scaled-contain");
+      assert.equal(normalized.disable_autofocus, true);
+      assert.equal(normalized.menu_artwork_gradient, false);
+      assert.equal(normalized.disable_artwork_gradient, false);
+      assert.equal(normalized.details_alignment, "center");
+      assert.equal(normalized.card_type, "default");
+      assert.equal(normalized.match_theme, true);
+      assert.equal(normalized.card_layout, "standard");
+      assert.equal(normalized.search_card_columns, 4);
+      assert.equal(normalized.always_collapsed, "standard");
+      assert.equal(normalized.card_height, 500);
+
+      const overridden = normalizeCardConfig({
+        template: "i_challenge_you_to",
+        card_height: 600,
+        dual_pane: "up_next",
+      });
+      assert.equal(overridden.card_height, 600);
+      assert.equal(overridden.dual_pane, "up_next");
+      assert.equal(overridden.control_layout, "modern");
+    });
+
     it("sets adaptive_text_targets to empty array when adaptive_text is explicitly false under large_modern", () => {
       const normalized = normalizeCardConfig({
         template: "large_modern",
@@ -473,6 +663,23 @@ describe("config-schema", () => {
       );
     });
 
+    it("normalizes static card_layout values and preserves Jinja2/JS templates", () => {
+      assert.equal(normalizeCardConfig().card_layout, "standard");
+      assert.equal(normalizeCardConfig({ card_layout: "landscape" }).card_layout, "landscape");
+      assert.equal(normalizeCardConfig({ card_layout: "side-by-side" }).card_layout, "landscape");
+      assert.equal(normalizeCardConfig({ card_layout: "invalid" }).card_layout, "standard");
+
+      const jinjaExpr =
+        "{{ 'landscape' if is_state('input_boolean.tablet', 'on') else 'standard' }}";
+      const jinjaBlock =
+        "{% if is_state('input_boolean.tablet', 'on') %}landscape{% else %}standard{% endif %}";
+      const jsTemplate = "[[[ return is_playing ? 'landscape' : 'standard'; ]]]";
+
+      assert.equal(normalizeCardConfig({ card_layout: jinjaExpr }).card_layout, jinjaExpr);
+      assert.equal(normalizeCardConfig({ card_layout: jinjaBlock }).card_layout, jinjaBlock);
+      assert.equal(normalizeCardConfig({ card_layout: jsTemplate }).card_layout, jsTemplate);
+    });
+
     it("normalizes card_type tiny_player and tiny-player aliases to tiny", () => {
       assert.equal(normalizeCardConfig({ card_type: "tiny_player" }).card_type, "tiny");
       assert.equal(normalizeCardConfig({ card_type: "tiny-player" }).card_type, "tiny");
@@ -496,6 +703,42 @@ describe("config-schema", () => {
       assert.equal(
         normalizeCardConfig({ menu_artwork_gradient: false }).menu_artwork_gradient,
         false
+      );
+    });
+
+    it("normalizes menu_quick_bar while preserving explicit empty arrays and custom order", () => {
+      assert.deepEqual(normalizeCardConfig({}).menu_quick_bar, [
+        "more_info",
+        "search",
+        "group_players",
+      ]);
+      assert.deepEqual(normalizeCardConfig({ menu_quick_bar: [] }).menu_quick_bar, []);
+      assert.deepEqual(
+        normalizeCardConfig({ menu_quick_bar: ["search", "players", "Custom Radio"] })
+          .menu_quick_bar,
+        ["search", "group_players", "Custom Radio"]
+      );
+    });
+
+    it("normalizes and clamps dual_pane_main_width", () => {
+      assert.equal(normalizeCardConfig({}).dual_pane_main_width, 50);
+      assert.equal(normalizeCardConfig({ dual_pane_main_width: 75 }).dual_pane_main_width, 75);
+      assert.equal(normalizeCardConfig({ dual_pane_main_width: "75%" }).dual_pane_main_width, 75);
+      assert.equal(normalizeCardConfig({ dual_pane_main_width: 10 }).dual_pane_main_width, 20);
+      assert.equal(normalizeCardConfig({ dual_pane_main_width: 95 }).dual_pane_main_width, 80);
+      assert.equal(normalizeCardConfig({ dual_pane_main_width: "bad" }).dual_pane_main_width, 50);
+    });
+
+    it("normalizes and trims music_assistant_username", () => {
+      assert.equal(normalizeCardConfig({}).music_assistant_username, "");
+      assert.equal(
+        normalizeCardConfig({ music_assistant_username: "  alice  " }).music_assistant_username,
+        "alice"
+      );
+      assert.equal(
+        normalizeCardConfig({ music_assistant_username: /** @type {any} */ (123) })
+          .music_assistant_username,
+        ""
       );
     });
   });
@@ -524,6 +767,16 @@ describe("config-schema", () => {
       // Defaults filled in
       assert.equal(normalized.volume_mode, "slider");
       assert.equal(normalized.control_layout, "classic");
+    });
+
+    it("trims entity-level music_assistant_username when provided as string", () => {
+      const normalized = normalizeEntityConfig({
+        entity: "media_player.living_room",
+        music_assistant_username: "  bob  ",
+      });
+      assert.equal(normalized.music_assistant_username, "bob");
+      const omitted = normalizeEntityConfig("media_player.living_room");
+      assert.equal(omitted.music_assistant_username, undefined);
     });
   });
 });

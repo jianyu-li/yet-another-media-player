@@ -97,9 +97,20 @@ export default {
         description:
           "Izjemno kompaktna enovrstična vrstica predvajalnika z grafiko, naslovom, izvajalcem in hitrimi kontrolniki.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Široka dvostolpčna ležeča postavitev s sodobnimi kontrolniki, časovnimi žigi in prilagodljivimi podrobnostmi za tablice.",
+      },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Postavitev z dvema podoknoma, ki združuje sodoben predvajalnik z vzporedno iskalno kartico Music Assistant, prilagojeno naslovnico in sredinsko poravnanimi podrobnostmi.",
+      },
     },
     placeholders: {
       search: "Išči glasbo...",
+      announcement_preset: "Dodaj hitro prednastavitev obvestila...",
     },
     sections: {
       artwork: {
@@ -144,6 +155,11 @@ export default {
         lyrics: {
           title: "Besedila",
           description: "Konfigurirajte, kako so besedila prikazana in kdaj se pojavijo.",
+        },
+        announcements: {
+          title: "Obvestila",
+          description:
+            "Konfigurirajte govorjena TTS obvestila in izbirne gumbe za hitra sporočila.",
         },
       },
       look_and_feel: {
@@ -203,6 +219,11 @@ export default {
         "Izberite način prikaza kartice: Standardno (polna kartica), Mini (kompaktna strnjena kartica) ali Tiny (enovrstična vrstica).",
       disable_mini_menu:
         "Vrnite se na standardne sezname namesto uporabe novih mini mrežnih menijev v načinu 'Vedno strnjeno'.",
+      menu_style: "Izberite, kako je organiziran glavni meni z možnostmi.",
+      menu_quick_bar:
+        "Izberite, katere možnosti menija ali dejanja po meri se prikažejo v zgornji hitri vrstici. Pustite prazno, da se vse možnosti prikažejo kot ploščice.",
+      only_available_hybrid_menu:
+        "Na voljo le, ko je Slog menija nastavljen na 'Hitra vrstica + Ploščice'.",
       idle_screen: "Izberi zaslon, prikazan v mirovanju.",
       hide_controls: "Izberi kontrolnike za skrivanje.",
       hide_remote_buttons: "Izberite gumbe za skrivanje na daljinskem upravljalniku.",
@@ -251,6 +272,14 @@ export default {
         "Določite število stolpcev v pogledu kartic. Grafika se bo samodejno prilagodila.",
       card_type:
         "Izberite način kartice. 'Privzeto' je standardni medijski predvajalnik. 'Namensko iskanje' spremeni kartico v trajen iskalni vmesnik.",
+      card_layout:
+        "Izberite med privzeto navpično postavitvijo in dvostolpčno ležečo postavitvijo za široke zaslone ter tablice.",
+      dual_pane:
+        "Prikaži drugo podokno enake velikosti na desni strani kartice s poljubno vrsto kartice",
+      dual_pane_same_type:
+        "Obe podokni trenutno uporabljata isto vrsto kartice. Izberite drugo sekundarno vrsto kartice ali nastavite ločene entitete v YAML.",
+      dual_pane_main_width:
+        "Odstotek širine kartice, dodeljen glavnemu podoknu v načinu dvojnega podokna (20 %–80 %, privzeto: 50 %). Stransko podokno uporablja preostalo širino.",
       always_show_lyrics: "Samodejno odprite pogled besedila, ko se stran osveži.",
       lyrics_source:
         "Music Assistant zahteva integracijo mass_queue za pridobivanje besedil iz svojega notranjega mehanizma metapodatkov.",
@@ -258,6 +287,10 @@ export default {
         "Zamaknite časovno uskladitev označevanja besedila. Pozitivne vrednosti ga pospešijo, negativne pa upočasnijo (privzeto: 0).",
       lrclib_url:
         "Lastni osnovni URL naslov API LRCLIB za besedila (privzeto https://lrclib.net). Uporabno za lastno gostovane primerke.",
+      music_assistant_username:
+        "Izbirno uporabniško ime Music Assistant, posredovano dejanjem iskanja, knjižnice, čakalne vrste in predvajanja za večuporabniško filtriranje ponudnikov (podpira predloge).",
+      entity_music_assistant_username:
+        "Izbirni prepis uporabniškega imena Music Assistant za to entiteto (privzeto uporabi nastavitev kartice; podpira predloge).",
       lyrics_background_fade:
         "Prilagodite prelivanje ozadja in motnost zatemnitve prekrivne plošče z besedilom (0% za prosojno grafiko, 100% za enobarvno ozadje).",
       background_fade: "Prilagodite motnost prekrivanja ozadja in preliva ovitka (0-100%).",
@@ -278,6 +311,9 @@ export default {
         "Prilagodite barve besedila in ikon. Sprejema šestnajstiško, imena CSS, rgba ali predloge (privzeto: barva teme).",
       queue_controls_style:
         "Izberite, ali želite prikazati ročaj za vlečenje ali posamezne gumbe za premikanje elementov čakalne vrste.",
+      tts_entity:
+        "Entiteta pretvorbe besedila v govor za obvestila (pustite prazno za samodejno zaznavanje).",
+      announcement_presets: "Hitra sporočila z enim dotikom, prikazana v oknu za obvestila.",
     },
     titles: {
       edit_entity: "Uredi entiteto",
@@ -317,6 +353,8 @@ export default {
       hide_reorder_progress_toggle: "Skrij napredek prerazvrščanja",
       always_collapsed: "Vedno skrčeno",
       disable_mini_menu: "Onemogoči mini mrežne menije",
+      menu_style: "Slog menija",
+      menu_quick_bar: "Priljubljeni hitre vrstice",
       expand_on_search: "Razširi ob iskanju",
       script_var: "Skriptna spremenljivka",
       use_ma_template: "Uporabi predlogo za entiteto Music Assistant",
@@ -330,6 +368,7 @@ export default {
       lyrics_source: "Vir besedil",
       lyrics_pre_roll: "Pre-roll besedila (sekunde)",
       lrclib_url: "URL naslov API LRCLIB",
+      music_assistant_username: "Uporabniško ime Music Assistant",
       lyrics_background_fade: "Prelivanje ozadja besedila",
       background_fade: "Prelivanje ozadja",
       blurred_artwork: "Zamegljena grafika",
@@ -397,12 +436,18 @@ export default {
       search_view: "Pogled rezultatov iskanja",
       search_card_columns: "Stolpci kartic",
       card_type: "Vrsta kartice",
+      card_layout: "Postavitev kartice",
+      dual_pane: "Dvojno podokno",
+      dual_pane_main_width: "Širina glavnega podokna (%)",
       appearance: "Videz",
       no_artwork_option: "Brez grafike",
       details_alignment: "Poravnava podrobnosti",
       lyrics_background_fade: "Prelivanje ozadja besedila (%)",
       background_fade: "Prelivanje ozadja (%)",
       queue_controls_style: "Slog kontrol čakalne vrste",
+      tts_entity: "TTS entiteta",
+      announcement_presets: "Hitra obvestila",
+      add_preset: "Dodaj prednastavitev",
     },
     action_types: {
       menu: "Odpri element menija kartice",
@@ -464,10 +509,17 @@ export default {
       remote_control: "Daljinski upravljalnik",
       tiny: "Tiny",
     },
+    dual_pane_options: {
+      none: "Brez (eno podokno)",
+    },
     always_collapsed_options: {
       standard: "Standardno",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Standardno",
+      landscape: "Ležeče",
     },
     appearance_options: {
       automatic: "Samodejno",
@@ -508,6 +560,12 @@ export default {
       "bottom left": "Spodaj levo",
       "bottom right": "Spodaj desno",
     },
+    menu_styles: {
+      hybrid: "Hitra vrstica + Ploščice",
+      grid: "Ploščice z ikonami",
+      grouped: "Kategoriziran seznam",
+      list: "Klasični seznam",
+    },
   },
   card: {
     sections: {
@@ -532,11 +590,18 @@ export default {
       more_info: "Več informacij",
       search: "Išči",
       source: "Vir",
+      sound_mode: "Način zvoka",
+      announce: "Obvesti",
       remote_controls: "Daljinski upravljalnik",
       show_lyrics: "Besedilo",
       hide_lyrics: "Skrij besedilo",
       full_screen: "Celozaslonski način",
       exit_full_screen: "Izhod iz celozaslonskega načina",
+      crossfade: "Navzkrižno prelivanje",
+      autoplay: "Samodejno predvajanje",
+      night_mode: "Nočni način",
+      speech_enhancement: "Izboljšanje govora",
+      loudness: "Glasnost",
       transfer_queue: "Prenesi čakalno vrsto",
       main_menu: "Glavni meni",
       group_players: "Predvajalniki",
@@ -549,6 +614,11 @@ export default {
       active: "(Aktivno)",
       set_active_entity: "Nastavi kot aktivno entiteto",
       active_entity: "Aktivna entiteta",
+      section_media: "Predstavnost",
+      section_playback: "Predvajanje",
+      section_device: "Naprava",
+      section_display: "Prikaz",
+      section_actions: "Dejanja",
     },
     remote: {
       title: "Daljinski upravljalnik",
@@ -561,6 +631,20 @@ export default {
       menu: "Meni",
       home: "Domov",
       power: "Vklop/Izklop",
+    },
+    announce: {
+      title: "Obvesti",
+      placeholder: "Vnesite obvestilo...",
+      message_label: "Sporočilo obvestila",
+      send: "Pošlji obvestilo",
+      sending: "Pošiljanje...",
+      sent: "Obvestilo poslano",
+      error: "Pošiljanje obvestila ni uspelo",
+      targets: "Zvočniki",
+      all_speakers: "Vsi zvočniki",
+      presets: "Hitra sporočila",
+      no_tts_entity:
+        "Entiteta TTS ni bila najdena. Konfigurirajte jo na zavihku Vedenje ali dodajte integracijo TTS v Home Assistant.",
     },
     grouping: {
       title: "Predvajalniki",
@@ -619,6 +703,9 @@ export default {
     move_down: "Premakni dol",
     move_next: "Premakni na naslednje",
     remove: "Odstrani iz čakalne vrste",
+    clear_queue: "Počisti naslednje",
+    albums: "Albumi",
+    top_tracks: "Priljubljene skladbe",
     drag_to_reorder: "Povlecite za prerazvrstitev",
     added: "Dodano v čakalno vrsto!",
     added_to_playlist: "Dodano na seznam predvajanja!",

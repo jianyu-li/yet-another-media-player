@@ -1,6 +1,15 @@
 import { html } from "lit";
 import { localize } from "../../localize/localize.js";
-import { DEFAULT_BACKGROUND_FADE, normalizeCollapsedMode } from "../../constants.js";
+import {
+  BUILT_IN_MENU_OPTION_SEARCH_KEYS,
+  DEFAULT_BACKGROUND_FADE,
+  DEFAULT_MENU_QUICK_BAR,
+  getBuiltInMenuEditorOptions,
+  normalizeCollapsedMode,
+  normalizeCardLayout,
+  normalizeMenuQuickBar,
+} from "../../constants.js";
+import { getActionPlacement } from "../../yamp-utils.js";
 import {
   VOLUME_MODE_SELECTOR,
   VOLUME_STEP_SELECTOR,
@@ -17,6 +26,9 @@ export function renderVisualTab() {
     this._config.card_type === "tiny" ||
     this._config.card_type === "tiny_player" ||
     this._config.card_type === "tiny-player";
+  const cardTypeRaw = this._config.card_type ?? "default";
+  const isSpecializedCardType =
+    isCardTypeTiny || (cardTypeRaw !== "default" && cardTypeRaw !== "standard");
   const isAlwaysCollapsedTemplate =
     !isCardTypeTiny && this._isTemplateValue(this._config.always_collapsed);
   const collapsedMode = isCardTypeTiny
@@ -99,6 +111,85 @@ export function renderVisualTab() {
             @value-changed=${(e) => this._updateConfig("appearance", e.detail.value)}
           ></ha-selector>
           ${this._renderTemplateIndicator("appearance")}
+        </div>
+      </div>
+
+      <div class="form-row" data-search-keys="card_layout standard landscape horizontal tablet">
+        <div class="editor-field-wrapper">
+          ${
+            !isSpecializedCardType && this._isTemplateMode("card_layout", this._config.card_layout)
+              ? html`
+                  <div class="grow-children" style="flex-direction: column;">
+                    <span class="form-label"
+                      >${localize("editor.fields.card_layout") || "Card Layout"}</span
+                    >
+                    <ha-code-editor
+                      lint
+                      .hass=${this.hass}
+                      mode="jinja2"
+                      autocomplete-entities
+                      label="${localize("editor.fields.card_layout") || "Card Layout"}"
+                      .value=${
+                        typeof this._config.card_layout === "string" ? this._config.card_layout : ""
+                      }
+                      @value-changed=${(e) => this._updateConfig("card_layout", e.detail.value)}
+                    ></ha-code-editor>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateIndicator("card_layout")}
+                    ${this._renderTemplateToggle("card_layout", this._config.card_layout, (v) =>
+                      this._updateConfig("card_layout", v)
+                    )}
+                  </div>
+                `
+              : html`
+                  <div class="grow-children">
+                    <ha-selector
+                      .hass=${this.hass}
+                      class="full-width"
+                      .selector=${{
+                        select: {
+                          mode: "dropdown",
+                          options: [
+                            {
+                              value: "standard",
+                              label: localize("editor.card_layout_options.standard") || "Standard",
+                            },
+                            {
+                              value: "landscape",
+                              label:
+                                localize("editor.card_layout_options.landscape") || "Landscape",
+                            },
+                          ],
+                        },
+                      }}
+                      .value=${
+                        isSpecializedCardType
+                          ? "standard"
+                          : normalizeCardLayout(this._config.card_layout)
+                      }
+                      .disabled=${isSpecializedCardType}
+                      label="${localize("editor.fields.card_layout") || "Card Layout"}"
+                      helper="${
+                        isCardTypeTiny
+                          ? localize("editor.subtitles.forced_by_card_type_tiny") ||
+                            "Controlled by Card Type: Tiny"
+                          : localize("editor.subtitles.card_layout") || ""
+                      }"
+                      @value-changed=${(e) => this._updateConfig("card_layout", e.detail.value)}
+                    ></ha-selector>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateIndicator("card_layout")}
+                    ${this._renderTemplateToggle(
+                      "card_layout",
+                      this._config.card_layout,
+                      (v) => this._updateConfig("card_layout", v),
+                      isSpecializedCardType
+                    )}
+                  </div>
+                `
+          }
         </div>
       </div>
 
@@ -944,6 +1035,109 @@ export function renderVisualTab() {
       <div class="form-row">
         <div class="config-subtitle">${localize("editor.subtitles.disable_mini_menu")}</div>
       </div>
+      <div class="form-row" data-search-keys="menu_style">
+        <ha-selector
+          .hass=${this.hass}
+          .selector=${{
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "hybrid", label: localize("editor.menu_styles.hybrid") },
+                { value: "grid", label: localize("editor.menu_styles.grid") },
+                { value: "grouped", label: localize("editor.menu_styles.grouped") },
+                { value: "list", label: localize("editor.menu_styles.list") },
+              ],
+            },
+          }}
+          .value=${this._config.menu_style || "hybrid"}
+          label="${localize("editor.labels.menu_style")}"
+          @value-changed=${(e) => this._updateConfig("menu_style", e.detail.value)}
+        ></ha-selector>
+      </div>
+      <div class="form-row">
+        <div class="config-subtitle">${localize("editor.subtitles.menu_style")}</div>
+      </div>
+      ${(() => {
+        const isHybridMenu = (this._config.menu_style || "hybrid") === "hybrid";
+        const standardOptions = getBuiltInMenuEditorOptions(localize);
+        const configuredActions = Array.isArray(this._config?.actions) ? this._config.actions : [];
+        const seenCustomValues = new Set();
+        const customActionOptions = [];
+        for (let i = 0; i < configuredActions.length; i++) {
+          const a = configuredActions[i];
+          if (!a || a.action === "sync_selected_entity" || a.action === "select_entity") {
+            continue;
+          }
+          const placement = getActionPlacement(a, i);
+          const isTemplatedPlacement =
+            typeof placement === "string" &&
+            (placement.includes("{{") ||
+              placement.includes("{%") ||
+              placement.trim().startsWith("[[["));
+          if (placement !== "menu" && !isTemplatedPlacement) {
+            continue;
+          }
+          const val = a.id || a.name || a.label || a.service || "custom_action";
+          if (seenCustomValues.has(val)) continue;
+          seenCustomValues.add(val);
+          const label = a.name || a.label || a.id || a.service || "Custom Action";
+          customActionOptions.push({
+            value: val,
+            label: `${label} (${localize("editor.fields.menu_item") || "Menu Item"})`,
+          });
+        }
+        const existingQuickBar =
+          this._config.menu_quick_bar !== undefined
+            ? normalizeMenuQuickBar(this._config.menu_quick_bar)
+            : [...DEFAULT_MENU_QUICK_BAR];
+        const knownValues = new Set([
+          ...standardOptions.map((o) => o.value),
+          ...customActionOptions.map((o) => o.value),
+        ]);
+        const extraOptions = existingQuickBar
+          .filter((v) => !knownValues.has(v))
+          .map((v) => ({ value: v, label: v }));
+        const quickBarOptions = [...standardOptions, ...customActionOptions, ...extraOptions];
+
+        return html`
+          <div
+            class="form-row"
+            data-search-keys="menu_quick_bar quick_bar favorites ${BUILT_IN_MENU_OPTION_SEARCH_KEYS}"
+            style="${isHybridMenu ? "" : "opacity: 0.5;"}"
+            title="${isHybridMenu ? "" : localize("editor.subtitles.only_available_hybrid_menu")}"
+          >
+            <ha-selector
+              .hass=${this.hass}
+              .disabled=${!isHybridMenu}
+              .selector=${{
+                select: {
+                  mode: "dropdown",
+                  multiple: true,
+                  custom_value: true,
+                  options: quickBarOptions,
+                },
+              }}
+              .value=${existingQuickBar}
+              label="${localize("editor.labels.menu_quick_bar")}"
+              @value-changed=${(e) => {
+                const next = normalizeMenuQuickBar(
+                  Array.isArray(e.detail.value) ? e.detail.value : []
+                );
+                if (
+                  next.length === existingQuickBar.length &&
+                  next.every((val, idx) => val === existingQuickBar[idx])
+                ) {
+                  return;
+                }
+                this._updateConfig("menu_quick_bar", next);
+              }}
+            ></ha-selector>
+          </div>
+          <div class="form-row" style="${isHybridMenu ? "" : "opacity: 0.5;"}">
+            <div class="config-subtitle">${localize("editor.subtitles.menu_quick_bar")}</div>
+          </div>
+        `;
+      })()}
       <div class="form-row">
         <ha-selector
           .hass=${this.hass}

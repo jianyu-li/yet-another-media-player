@@ -1,8 +1,24 @@
 import { localize } from "./localize/localize.js";
 
 /**
- * Parses a standard LRC (LyRiCs) string into an array of timed lyric objects.
- * Supports basic [mm:ss.xx] and [mm:ss:xx] formats.
+ * Converts regex match groups (minutes, seconds, optional fractional seconds) to seconds.
+ *
+ * @param {string} minutesStr
+ * @param {string} secondsStr
+ * @param {string | undefined} fractionsStr
+ * @returns {number}
+ */
+function parseTimeMatch(minutesStr, secondsStr, fractionsStr) {
+  const minutes = parseInt(minutesStr, 10);
+  const seconds = parseInt(secondsStr, 10);
+  const fractions = fractionsStr ? parseInt(fractionsStr, 10) : 0;
+  const fractionModifier = fractionsStr ? 10 ** fractionsStr.length : 1000;
+  return minutes * 60 + seconds + fractions / fractionModifier;
+}
+
+/**
+ * Parses a standard or Enhanced LRC (LyRiCs) string into an array of timed lyric objects.
+ * Supports [mm:ss.xx], [mm:ss:xx], and Enhanced LRC <mm:ss.xx> word-level timestamps.
  *
  * @param {string} lrcString - The raw LRC text.
  * @returns {import("./types.d.ts").LyricsLine[]} Array of parsed lyric lines.
@@ -14,34 +30,47 @@ export function parseLrc(lrcString) {
   /** @type {import("./types.d.ts").LyricsLine[]} */
   const parsedLyrics = [];
 
-  // Regex to match [mm:ss.xx] or [mm:ss:xx]
+  // Regex to match standard [mm:ss.xx] / [mm:ss:xx] line timestamps
+  // and Enhanced LRC <mm:ss.xx> / <mm:ss:xx> inline word/syllable timestamps.
   // Strict seconds range [0-5]\d (00-59)
-  const timeRegex = /\[(\d+):([0-5]\d)(?:[.:](\d{2,3}))?\]/g;
+  const timeRegex = /\[(\d+):([0-5]\d)(?:[.:](\d{1,3}))?\]/g;
+  const inlineTimeRegex = /<(\d+):([0-5]\d)(?:[.:](\d{1,3}))?>/g;
 
   lines.forEach((line) => {
     line = line.trim();
     if (!line) return;
 
     // Check if it's a metadata tag like [ti:Title] and ignore it for rendering lines
-    if (line.match(/\[[a-zA-Z]+:[^\]]+\]/) && !line.match(timeRegex)) {
+    if (
+      line.match(/\[[a-zA-Z]+:[^\]]+\]/) &&
+      !line.match(timeRegex) &&
+      !line.match(inlineTimeRegex)
+    ) {
       return;
     }
 
     let match;
-    let text = line.replace(timeRegex, "").trim();
+    const text = line
+      .replace(timeRegex, "")
+      .replace(inlineTimeRegex, "")
+      .replace(/[ \t]{2,}/g, " ")
+      .trim();
 
     // Find all time tags in the line (some lines have multiple tags for repeated sections)
     const timeTags = [];
     timeRegex.lastIndex = 0; // Reset regex state
     while ((match = timeRegex.exec(line)) !== null) {
-      const minutes = parseInt(match[1], 10);
-      const seconds = parseInt(match[2], 10);
-      const fractions = match[3] ? parseInt(match[3], 10) : 0;
+      timeTags.push(parseTimeMatch(match[1], match[2], match[3]));
+    }
 
-      // Calculate fraction modifier based on length (xx vs xxx)
-      const fractionModifier = match[3] ? (match[3].length === 3 ? 1000 : 100) : 1000;
-      const timeInSeconds = minutes * 60 + seconds + fractions / fractionModifier;
-      timeTags.push(timeInSeconds);
+    // Fallback: if a line only contains Enhanced LRC <mm:ss.xx> inline timestamps,
+    // use the first inline timestamp as the line's start time
+    if (timeTags.length === 0) {
+      inlineTimeRegex.lastIndex = 0;
+      const inlineMatch = inlineTimeRegex.exec(line);
+      if (inlineMatch !== null) {
+        timeTags.push(parseTimeMatch(inlineMatch[1], inlineMatch[2], inlineMatch[3]));
+      }
     }
 
     if (timeTags.length > 0) {

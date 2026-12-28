@@ -91,6 +91,7 @@ describe("TemplateController (Reactive Lit Controller)", () => {
     assert.deepEqual(ctrl.volResolveCache, {});
     assert.deepEqual(ctrl.remoteResolveCache, {});
     assert.deepEqual(ctrl.alwaysCollapsedResolveCache, {});
+    assert.deepEqual(ctrl.cardLayoutResolveCache, {});
     assert.deepEqual(ctrl.fullScreenResolveCache, {});
     assert.deepEqual(ctrl.showChipRowResolveCache, {});
   });
@@ -287,5 +288,71 @@ describe("TemplateController (Reactive Lit Controller)", () => {
     // Backwards compatibility: lyrics_background_fade also resolves to backgroundFadeResolveCache
     ctrl.syncTemplateSubscriptions("lyrics_background_fade", contextStr, "[[[ return 60; ]]]");
     assert.equal(ctrl.backgroundFadeResolveCache["card"]?.value, 60);
+  });
+
+  it("syncs UI template subscriptions for card_layout (JS and Jinja2)", () => {
+    const host = createMockHost();
+    const ctrl = new TemplateController(host);
+
+    const contextStr = JSON.stringify(host._getTemplateContext());
+
+    ctrl.syncTemplateSubscriptions(
+      "card_layout",
+      contextStr,
+      "[[[ return is_playing ? 'landscape' : 'standard'; ]]]"
+    );
+    assert.equal(ctrl.cardLayoutResolveCache["card"]?.value, "landscape");
+
+    ctrl.subscribeToTemplate("card", "card_layout", "{{ 'landscape' }}");
+    assert.ok(host.hass.connection.lastSubscribedTemplate.includes("landscape"));
+    host.hass.connection.subscribeMessageCallback({
+      result: "landscape",
+    });
+    assert.equal(ctrl.cardLayoutResolveCache["card"]?.value, "landscape");
+
+    ctrl.syncTemplateSubscriptions("card_layout", contextStr, "standard");
+    assert.equal(ctrl.cardLayoutResolveCache["card"], undefined);
+  });
+
+  it("syncs UI template subscriptions for dual_pane (JS, Jinja2, object, and static)", () => {
+    const host = createMockHost();
+    const ctrl = new TemplateController(host);
+
+    const contextStr = JSON.stringify(host._getTemplateContext());
+
+    // JS string template
+    ctrl.syncTemplateSubscriptions(
+      "dual_pane",
+      contextStr,
+      "[[[ return is_playing ? 'up_next' : 'search'; ]]]"
+    );
+    assert.equal(ctrl.dualPaneResolveCache["card"]?.value, "up_next");
+
+    // JS boolean template
+    ctrl.syncTemplateSubscriptions("dual_pane", contextStr, "[[[ return false; ]]]");
+    assert.equal(ctrl.dualPaneResolveCache["card"]?.value, false);
+
+    // JS object template
+    ctrl.syncTemplateSubscriptions(
+      "dual_pane",
+      contextStr,
+      "[[[ return { card_type: 'search', main_width: 65 }; ]]]"
+    );
+    assert.deepEqual(ctrl.dualPaneResolveCache["card"]?.value, {
+      card_type: "search",
+      main_width: 65,
+    });
+
+    // Jinja2 template subscription
+    ctrl.subscribeToTemplate("card", "dual_pane", "{{ 'group_players' }}");
+    assert.ok(host.hass.connection.lastSubscribedTemplate.includes("group_players"));
+    host.hass.connection.subscribeMessageCallback({
+      result: "group_players",
+    });
+    assert.equal(ctrl.dualPaneResolveCache["card"]?.value, "group_players");
+
+    // Static configuration value cleans up the cache
+    ctrl.syncTemplateSubscriptions("dual_pane", contextStr, "search");
+    assert.equal(ctrl.dualPaneResolveCache["card"], undefined);
   });
 });

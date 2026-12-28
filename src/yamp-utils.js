@@ -17,20 +17,21 @@ export function isKioskSatellite() {
 }
 
 /**
- * Return media player entity IDs without enumerating hass.states if entitiesRegistry is provided.
+ * Return entity IDs for a domain prefix without enumerating hass.states if entitiesRegistry is provided.
  * Keeps Kiosk Satellite's 'Filter dashboard updates' optimization active.
  * @param {Record<string, any>|null|undefined} states - hass.states object
+ * @param {string} domainPrefix - Entity domain prefix including dot (e.g. "media_player.", "tts.")
  * @param {Record<string, any>|null} [entitiesRegistry=null] - hass.entities registry
- * @returns {string[]} Array of media_player entity IDs
+ * @returns {string[]} Array of matching entity IDs
  */
-export function getMediaPlayerEntityIds(states, entitiesRegistry = null) {
+export function getDomainEntityIds(states, domainPrefix, entitiesRegistry = null) {
   if (entitiesRegistry && typeof entitiesRegistry === "object") {
     const registryKeys = Object.keys(entitiesRegistry);
     if (registryKeys.length > 0) {
       const ids = [];
       for (let i = 0; i < registryKeys.length; i++) {
         const id = registryKeys[i];
-        if (id.startsWith("media_player.") && !entitiesRegistry[id]?.disabled_by) {
+        if (id.startsWith(domainPrefix) && !entitiesRegistry[id]?.disabled_by) {
           ids.push(id);
         }
       }
@@ -39,10 +40,32 @@ export function getMediaPlayerEntityIds(states, entitiesRegistry = null) {
   }
 
   if (states && typeof states === "object") {
-    return Object.keys(states).filter((id) => id.startsWith("media_player."));
+    return Object.keys(states).filter((id) => id.startsWith(domainPrefix));
   }
 
   return [];
+}
+
+/**
+ * Return media player entity IDs without enumerating hass.states if entitiesRegistry is provided.
+ * Keeps Kiosk Satellite's 'Filter dashboard updates' optimization active.
+ * @param {Record<string, any>|null|undefined} states - hass.states object
+ * @param {Record<string, any>|null} [entitiesRegistry=null] - hass.entities registry
+ * @returns {string[]} Array of media_player entity IDs
+ */
+export function getMediaPlayerEntityIds(states, entitiesRegistry = null) {
+  return getDomainEntityIds(states, "media_player.", entitiesRegistry);
+}
+
+/**
+ * Return TTS entity IDs without enumerating hass.states if entitiesRegistry is provided.
+ * Keeps Kiosk Satellite's 'Filter dashboard updates' optimization active.
+ * @param {Record<string, any>|null|undefined} states - hass.states object
+ * @param {Record<string, any>|null} [entitiesRegistry=null] - hass.entities registry
+ * @returns {string[]} Array of tts entity IDs
+ */
+export function getTtsEntityIds(states, entitiesRegistry = null) {
+  return getDomainEntityIds(states, "tts.", entitiesRegistry);
 }
 
 /**
@@ -351,6 +374,8 @@ export function evaluateJsTemplate(templateStr, hass, context = {}, compiledCach
         "is_players",
         "is_group_players",
         "is_source",
+        "is_sound_mode",
+        "is_announce",
         "is_lyrics",
         "is_options",
         "is_transfer_queue",
@@ -382,6 +407,8 @@ export function evaluateJsTemplate(templateStr, hass, context = {}, compiledCach
       context?.is_players ?? context?.is_grouping,
       context?.is_group_players ?? context?.is_grouping,
       context?.is_source,
+      context?.is_sound_mode,
+      context?.is_announce,
       context?.is_lyrics,
       context?.is_options,
       context?.is_transfer_queue ?? context?.is_grouping,
@@ -648,6 +675,76 @@ export function isMusicAssistantEntity(state) {
     Boolean(state.attributes.mass_player_id) ||
     Boolean(state.attributes.active_queue)
   );
+}
+
+const NON_MA_URI_SCHEMES = new Set([
+  "http",
+  "https",
+  "media-source",
+  "apple-device",
+  "file",
+  "ftp",
+  "rtsp",
+  "rtmp",
+  "data",
+  "blob",
+]);
+
+const MA_MEDIA_TYPES = new Set([
+  "track",
+  "album",
+  "artist",
+  "playlist",
+  "radio",
+  "audiobook",
+  "podcast",
+  "podcast_episode",
+  "genre",
+]);
+
+/**
+ * Validate whether a string matches Music Assistant's `<provider>://<media_type>/<item_id>` URI format.
+ * Rejects external/synthetic URIs (such as AirPlay `apple-device://...`, `http(s)://...`, or `media-source://...`)
+ * that cause `music/item_by_uri` to throw `No media controller available for media type: unknown`.
+ * @param {unknown} uri
+ * @returns {boolean}
+ */
+export function isMusicAssistantMediaUri(uri) {
+  if (typeof uri !== "string") return false;
+  const trimmed = uri.trim();
+  const sepIdx = trimmed.indexOf("://");
+  if (sepIdx <= 0) return false;
+
+  const scheme = trimmed.slice(0, sepIdx).toLowerCase();
+  if (!/^[a-z0-9_-]+$/.test(scheme) || NON_MA_URI_SCHEMES.has(scheme)) {
+    return false;
+  }
+
+  const rest = trimmed.slice(sepIdx + 3);
+  const slashIdx = rest.indexOf("/");
+  if (slashIdx <= 0) return false;
+
+  const mediaType = rest.slice(0, slashIdx).toLowerCase();
+  const itemId = rest.slice(slashIdx + 1);
+  return Boolean(itemId) && MA_MEDIA_TYPES.has(mediaType);
+}
+
+/**
+ * Parses a Music Assistant URI (`<provider>://<media_type>/<item_id>`) into its components.
+ * Preserves original case of `provider` (e.g. `apple_music--oJ7y23gg`) and `itemId` (including `/`).
+ * @param {unknown} uri
+ * @returns {{ provider: string, mediaType: string, itemId: string } | null}
+ */
+export function parseMusicAssistantUri(uri) {
+  if (!isMusicAssistantMediaUri(uri)) return null;
+  const trimmed = String(uri).trim();
+  const sepIdx = trimmed.indexOf("://");
+  const provider = trimmed.slice(0, sepIdx);
+  const rest = trimmed.slice(sepIdx + 3);
+  const slashIdx = rest.indexOf("/");
+  const mediaType = rest.slice(0, slashIdx).toLowerCase();
+  const itemId = rest.slice(slashIdx + 1);
+  return { provider, mediaType, itemId };
 }
 
 /**
@@ -1069,6 +1166,62 @@ export function applyHostnameToUrl(url, hostname) {
 const secureThumbnailCache = new Map();
 const inFlightThumbnailRequests = new Map();
 const MAX_SECURE_THUMBNAIL_CACHE_SIZE = 500;
+const massQueueProxyTokenCache = new Map();
+const inFlightProxyTokenRequests = new Map();
+const MASS_QUEUE_TOKEN_TTL_MS = 300000;
+/** @type {boolean | null} */
+let massQueueAccessTokenSupported = null;
+/** @type {boolean | null} */
+let massQueueGetImageSupported = null;
+/** @type {boolean | null} */
+let massQueueDownloadEncodeSupported = null;
+
+/**
+ * Unwraps the inner payload from a `mass_queue.send_command` Home Assistant service response.
+ * Supports v1.0.0 (`{ response: { result: payload } }`), pre-1.0.0 (`{ response: { response: payload } }`),
+ * flat `{ response: payload }`, and `{ result: payload }`.
+ *
+ * @param {any} res
+ * @returns {any}
+ */
+export function unwrapMassQueueCommandResponse(res) {
+  if (res == null) return undefined;
+  const inner = res.response;
+  if (inner !== undefined && inner !== null) {
+    if (typeof inner === "object" && !Array.isArray(inner)) {
+      if ("result" in inner && inner.result !== undefined) {
+        return inner.result;
+      }
+      if ("response" in inner && inner.response !== undefined) {
+        return inner.response;
+      }
+    }
+    return inner;
+  }
+  return res.result;
+}
+
+/**
+ * Checks whether a WebSocket error indicates an unregistered/unknown command.
+ * @param {any} err
+ * @returns {boolean}
+ */
+function isUnknownWsCommandError(err) {
+  return err?.code === "unknown_command" || /unknown command/i.test(String(err?.message || ""));
+}
+
+/**
+ * Stores a resolved thumbnail URI in the LRU-capped cache.
+ * @param {string} url
+ * @param {string} resolvedImage
+ */
+function cacheSecureThumbnail(url, resolvedImage) {
+  if (secureThumbnailCache.size >= MAX_SECURE_THUMBNAIL_CACHE_SIZE) {
+    const oldestKey = secureThumbnailCache.keys().next().value;
+    secureThumbnailCache.delete(oldestKey);
+  }
+  secureThumbnailCache.set(url, resolvedImage);
+}
 
 /**
  * Checks if a URL is an insecure http:// URL while running in an https: browser context.
@@ -1122,19 +1275,105 @@ export function clearSecureThumbnailCache(url) {
   } else {
     secureThumbnailCache.clear();
     inFlightThumbnailRequests.clear();
+    massQueueProxyTokenCache.clear();
+    inFlightProxyTokenRequests.clear();
+    massQueueAccessTokenSupported = null;
+    massQueueGetImageSupported = null;
+    massQueueDownloadEncodeSupported = null;
   }
 }
 
 /**
- * Asynchronously resolves an insecure http:// thumbnail URL to a data:image;base64 URI
- * using the mass_queue/download_and_encode_image WebSocket command if available.
+ * Resolves a browser-cached `/api/mass_queue_proxy/image/...` URL for a Music Assistant
+ * media URI using `mass_queue/get_access_token` (v1.0.0+). Returns `null` when unavailable
+ * or unsupported (e.g., pre-1.0.0 `mass_queue`, missing `configEntryId`).
+ *
+ * @param {any} hass
+ * @param {string | null | undefined} mediaUri
+ * @param {{ configEntryId?: string | null, entityId?: string | null }} [options={}]
+ * @returns {Promise<string | null>}
+ */
+export async function getMassQueueProxyImageUrl(hass, mediaUri, options = {}) {
+  if (
+    massQueueAccessTokenSupported === false ||
+    !hass?.callWS ||
+    !mediaUri ||
+    typeof mediaUri !== "string"
+  ) {
+    return null;
+  }
+  const trimmedUri = mediaUri.trim();
+  if (!isMusicAssistantMediaUri(trimmedUri)) {
+    return null;
+  }
+  const configEntryId =
+    typeof options?.configEntryId === "string" && options.configEntryId.trim() !== ""
+      ? options.configEntryId.trim()
+      : null;
+  if (!configEntryId || configEntryId === "auto") {
+    return null;
+  }
+
+  const now = Date.now();
+  const cachedEntry = massQueueProxyTokenCache.get(configEntryId);
+  let token =
+    cachedEntry && now - cachedEntry.ts < MASS_QUEUE_TOKEN_TTL_MS ? cachedEntry.token : null;
+
+  if (!token) {
+    if (inFlightProxyTokenRequests.has(configEntryId)) {
+      token = await inFlightProxyTokenRequests.get(configEntryId);
+    } else {
+      const tokenPromise = (async () => {
+        try {
+          const response = await hass.callWS({
+            type: "mass_queue/get_access_token",
+            config_entry_id: configEntryId,
+          });
+          if (typeof response?.status === "boolean") {
+            massQueueAccessTokenSupported = true;
+          }
+          if (response?.status === true && typeof response?.token === "string" && response.token) {
+            massQueueProxyTokenCache.set(configEntryId, {
+              token: response.token,
+              ts: Date.now(),
+            });
+            return response.token;
+          }
+          return null;
+        } catch (err) {
+          if (isUnknownWsCommandError(err)) {
+            massQueueAccessTokenSupported = false;
+          }
+          return null;
+        } finally {
+          inFlightProxyTokenRequests.delete(configEntryId);
+        }
+      })();
+      inFlightProxyTokenRequests.set(configEntryId, tokenPromise);
+      token = await tokenPromise;
+    }
+  }
+
+  if (!token) {
+    return null;
+  }
+  return `/api/mass_queue_proxy/image/${encodeURIComponent(configEntryId)}/${encodeURIComponent(
+    trimmedUri
+  )}?token=${encodeURIComponent(token)}`;
+}
+
+/**
+ * Asynchronously resolves an insecure http:// thumbnail URL to a browser-cached proxy URL
+ * (`mass_queue/get_access_token`, v1.0.0+) or data:image;base64 URI using `mass_queue/get_image`
+ * (v1.0.0+), falling back to `mass_queue/download_and_encode_image` (pre-1.0.0).
  * Caches resolved images in memory with an LRU cap.
  *
  * @param {any} hass - Home Assistant connection object with callWS
  * @param {string | null | undefined} [url] - Insecure artwork URL
- * @returns {Promise<string | null>} Base64 data URI or null if resolution fails
+ * @param {{ mediaUri?: string | null, entityId?: string | null, configEntryId?: string | null }} [options={}]
+ * @returns {Promise<string | null>} Secure/proxied URL or base64 data URI, or null if resolution fails
  */
-export async function resolveSecureThumbnailUrl(hass, url) {
+export async function resolveSecureThumbnailUrl(hass, url, options = {}) {
   if (!url || typeof url !== "string" || !hass?.callWS) {
     return null;
   }
@@ -1158,19 +1397,84 @@ export async function resolveSecureThumbnailUrl(hass, url) {
 
   const fetchPromise = (async () => {
     try {
-      const response = await hass.callWS({
-        type: "mass_queue/download_and_encode_image",
-        url: fetchUrl,
-      });
+      const mediaUri = typeof options?.mediaUri === "string" ? options.mediaUri.trim() : "";
+      const entityId = options?.entityId || null;
+      const configEntryId = options?.configEntryId || null;
 
-      if (response?.image && typeof response.image === "string") {
-        if (secureThumbnailCache.size >= MAX_SECURE_THUMBNAIL_CACHE_SIZE) {
-          const oldestKey = secureThumbnailCache.keys().next().value;
-          secureThumbnailCache.delete(oldestKey);
+      if (
+        mediaUri &&
+        isMusicAssistantMediaUri(mediaUri) &&
+        configEntryId &&
+        massQueueAccessTokenSupported !== false
+      ) {
+        const proxyUrl = await getMassQueueProxyImageUrl(hass, mediaUri, {
+          configEntryId,
+          entityId,
+        });
+        if (proxyUrl && !isInsecureHttpUrlOnHttps(proxyUrl)) {
+          cacheSecureThumbnail(url, proxyUrl);
+          return proxyUrl;
         }
-        secureThumbnailCache.set(url, response.image);
-        return response.image;
       }
+
+      if (
+        mediaUri &&
+        isMusicAssistantMediaUri(mediaUri) &&
+        (entityId || configEntryId) &&
+        massQueueGetImageSupported !== false
+      ) {
+        try {
+          const response = await hass.callWS({
+            type: "mass_queue/get_image",
+            media_uri: mediaUri,
+            force_download: true,
+            ...(entityId ? { entity_id: entityId } : { config_entry_id: configEntryId }),
+          });
+          if (typeof response?.status === "boolean") {
+            massQueueGetImageSupported = true;
+          }
+          if (
+            response?.image &&
+            typeof response.image === "string" &&
+            !isInsecureHttpUrlOnHttps(response.image)
+          ) {
+            massQueueGetImageSupported = true;
+            cacheSecureThumbnail(url, response.image);
+            return response.image;
+          }
+        } catch (err) {
+          if (isUnknownWsCommandError(err)) {
+            massQueueGetImageSupported = false;
+          }
+        }
+      }
+
+      if (
+        massQueueAccessTokenSupported !== true &&
+        massQueueGetImageSupported !== true &&
+        massQueueDownloadEncodeSupported !== false
+      ) {
+        try {
+          const response = await hass.callWS({
+            type: "mass_queue/download_and_encode_image",
+            url: fetchUrl,
+          });
+          if (
+            response?.image &&
+            typeof response.image === "string" &&
+            !isInsecureHttpUrlOnHttps(response.image)
+          ) {
+            massQueueDownloadEncodeSupported = true;
+            cacheSecureThumbnail(url, response.image);
+            return response.image;
+          }
+        } catch (err) {
+          if (isUnknownWsCommandError(err)) {
+            massQueueDownloadEncodeSupported = false;
+          }
+        }
+      }
+
       return null;
     } catch (_error) {
       return null;
@@ -1777,4 +2081,100 @@ export function isPodcastOrAudiobook(stateObj) {
     return true;
   }
   return false;
+}
+
+/**
+ * Resolve the entity and sound mode list/current mode for a selected player,
+ * checking the main entity first and falling back to a linked media_player volume_entity.
+ *
+ * @param {import("./types.d.ts").HomeAssistant|null|undefined} hass
+ * @param {string|null|undefined} mainEntityId
+ * @param {string|null|undefined} volumeEntityId
+ * @returns {{ entityId: string|null, soundModeList: string[], currentSoundMode: string|null }}
+ */
+export function resolveSoundModeSource(hass, mainEntityId, volumeEntityId) {
+  const states = hass?.states;
+  if (states && mainEntityId) {
+    const mainState = states[mainEntityId];
+    const mainList = mainState?.attributes?.sound_mode_list;
+    if (Array.isArray(mainList) && mainList.length > 0) {
+      return {
+        entityId: mainEntityId,
+        soundModeList: mainList,
+        currentSoundMode: mainState?.attributes?.sound_mode ?? null,
+      };
+    }
+  }
+
+  if (
+    states &&
+    volumeEntityId &&
+    volumeEntityId !== mainEntityId &&
+    typeof volumeEntityId === "string" &&
+    volumeEntityId.startsWith("media_player.")
+  ) {
+    const volState = states[volumeEntityId];
+    const volList = volState?.attributes?.sound_mode_list;
+    if (Array.isArray(volList) && volList.length > 0) {
+      return {
+        entityId: volumeEntityId,
+        soundModeList: volList,
+        currentSoundMode: volState?.attributes?.sound_mode ?? null,
+      };
+    }
+  }
+
+  return {
+    entityId: null,
+    soundModeList: [],
+    currentSoundMode: null,
+  };
+}
+
+/**
+ * Resolves the TTS entity ID to use for announcements, honoring any configured override
+ * or falling back to an available HA `tts.*` entity.
+ *
+ * @param {import("./types.d.ts").HomeAssistant|null|undefined} hass
+ * @param {string} [configuredTtsEntity=""]
+ * @returns {string|null}
+ */
+export function resolveTtsEntity(hass, configuredTtsEntity = "") {
+  if (typeof configuredTtsEntity === "string" && configuredTtsEntity.trim() !== "") {
+    return configuredTtsEntity.trim();
+  }
+  const ids = getTtsEntityIds(hass?.states, hass?.entities);
+  if (ids.length === 0) return null;
+  const availableId = ids.find((id) => hass?.states?.[id]?.state !== "unavailable");
+  return availableId || ids[0];
+}
+
+/**
+ * Build inline CSS custom property declarations for a custom card font color.
+ * Ensures both main card elements and overlay/search/sheet elements honor `font_color`.
+ * @param {string | null | undefined} cardFontColor
+ * @returns {string | null}
+ */
+export function buildFontColorCssVars(cardFontColor) {
+  if (typeof cardFontColor !== "string" || cardFontColor.trim().length === 0) {
+    return null;
+  }
+  const color = cardFontColor.trim();
+  const secondaryColor = `color-mix(in srgb, ${color} 72%, transparent)`;
+  const placeholderIconColor = `color-mix(in srgb, ${color} 65%, transparent)`;
+  return (
+    [
+      `--primary-text: ${color}`,
+      `--primary-text-color: ${color}`,
+      `--secondary-text: ${color}`,
+      `--secondary-text-color: ${color}`,
+      `--yamp-icon-color: ${color}`,
+      `--yamp-overlay-text: ${color}`,
+      `--yamp-overlay-text-secondary: ${secondaryColor}`,
+      `--search-text: ${color}`,
+      `--search-text-secondary: ${secondaryColor}`,
+      `--search-input-text: ${color}`,
+      `--search-thumb-placeholder-icon: ${placeholderIconColor}`,
+    ].join("; ") + ";"
+  );
 }

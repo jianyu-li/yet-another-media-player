@@ -255,6 +255,8 @@ export interface YampEntityConfig {
   artwork_override?: string | ArtworkOverrideRule[];
   hide_controls?: string[] | string;
   prefer_ma_metadata?: string;
+  music_assistant_entity?: string;
+  music_assistant_username?: string;
   custom_actions?: ActionConfig[];
   custom_chips?: CustomChipConfig[];
   shortcuts?: ShortcutConfig[];
@@ -278,6 +280,14 @@ export interface YampEntityConfig {
 
 export type YampEntityEntry = string | YampEntityConfig;
 
+export interface DualPaneConfig {
+  enabled?: boolean;
+  card_type?: string;
+  type?: string;
+  main_width?: number;
+  [key: string]: any;
+}
+
 export interface YampCardConfig {
   card_id?: string;
   type: "custom:yet-another-media-player";
@@ -286,6 +296,9 @@ export interface YampCardConfig {
   template?: string;
   entities: YampEntityEntry[];
   card_height?: string;
+  dual_pane?: boolean | string | DualPaneConfig;
+  dual_pane_card_type?: string;
+  dual_pane_main_width?: number;
   appearance?:
     "automatic" | "glassmorphism" | "minimal" | "flat" | "transparent" | "custom" | string;
   card_type?:
@@ -298,6 +311,7 @@ export interface YampCardConfig {
     | "remote_control"
     | "tiny"
     | string;
+  card_layout?: "standard" | "landscape" | string;
   control_layout?: "classic" | "modern" | "stacked" | string;
   hide_remote_buttons?: string[] | string;
   remote_platform?: string;
@@ -350,6 +364,9 @@ export interface YampCardConfig {
   hold_track_title_for_volume?: boolean;
   always_show_quick_group?: boolean;
   always_collapsed?: "standard" | "mini" | "tiny" | boolean | string;
+  disable_mini_menu?: boolean;
+  menu_style?: "hybrid" | "grid" | "grouped" | "list";
+  menu_quick_bar?: string[];
   hide_menu_player?: boolean;
   hide_active_entity_label?: boolean;
   hide_active_entity_label_on_idle?: boolean;
@@ -364,6 +381,9 @@ export interface YampCardConfig {
   auto_add_playing_entities?: boolean;
   auto_add_exclude?: string[];
   lrclib_url?: string;
+  music_assistant_username?: string;
+  tts_entity?: string;
+  announcement_presets?: string[];
   [key: string]: any;
 }
 
@@ -379,6 +399,8 @@ export interface TemplateContext {
   is_players?: boolean;
   is_group_players?: boolean;
   is_source?: boolean;
+  is_sound_mode?: boolean;
+  is_announce?: boolean;
   is_lyrics?: boolean;
   is_options?: boolean;
   is_transfer_queue?: boolean;
@@ -421,6 +443,36 @@ export interface LyricsLine {
 }
 
 export function normalizeCollapsedMode(value?: any): "standard" | "mini" | "tiny";
+export function normalizeMenuStyle(value?: any): "hybrid" | "grid" | "grouped" | "list";
+export const BUILT_IN_MENU_OPTIONS: ReadonlyArray<{
+  id: string;
+  labelKey: string;
+  secondaryLabelKey?: string;
+  fallbackLabel: string;
+  aliases?: readonly string[];
+}>;
+export const BUILT_IN_MENU_OPTION_SEARCH_KEYS: string;
+export function getBuiltInMenuEditorOptions(
+  localizeFn: (key: string) => string
+): Array<{ value: string; label: string }>;
+export function normalizeMenuQuickBar(value?: any): string[];
+export function normalizeCardType(type?: any): string;
+export function isOverlayCardType(cardType?: any): boolean;
+export function isPlayerCardType(cardType?: any): boolean;
+export function getDualPaneHiddenMenuOptions(companionCardType?: any): string[];
+export function resolveDualPaneConfig(config?: any): {
+  enabled: boolean;
+  cardType: string | null;
+  overrides: Record<string, any>;
+};
+export function buildSecondaryPaneConfig(
+  primaryConfig?: any,
+  resolvedDualPane?: {
+    enabled: boolean;
+    cardType: string | null;
+    overrides: Record<string, any>;
+  }
+): Record<string, any> | null;
 export function getEntityName(
   hass?: HomeAssistant | null,
   stateOrEntityId?: HassEntity | string | null
@@ -436,8 +488,22 @@ export function clearConfiguredArtworkHostnames(): void;
 export function isCastReceiver(): boolean;
 export function getCachedSecureThumbnail(url?: string | null): string | null;
 export function clearSecureThumbnailCache(url?: string): void;
-export function resolveSecureThumbnailUrl(hass?: any, url?: string | null): Promise<string | null>;
+export function getMassQueueProxyImageUrl(
+  hass?: any,
+  mediaUri?: string | null,
+  options?: { configEntryId?: string | null; entityId?: string | null }
+): Promise<string | null>;
+export function resolveSecureThumbnailUrl(
+  hass?: any,
+  url?: string | null,
+  options?: { mediaUri?: string | null; entityId?: string | null; configEntryId?: string | null }
+): Promise<string | null>;
 export function applyHostnameToUrl(url?: string | null, hostname?: string): string | null;
+export function buildFontColorCssVars(cardFontColor?: string | null): string | null;
+export function getFixedContainingBlockOffset(root?: ShadowRoot | Element | null): {
+  x: number;
+  y: number;
+};
 export function getLrclibBaseUrl(configUrl?: string | null): string;
 export function resolveTemplateAtActionTime(
   hass?: any,
@@ -465,6 +531,8 @@ export declare class TemplateController {
   compiledJsTemplates: Record<string, Function>;
   maTemplateValues: Record<string | number, TemplateValueEntry>;
   maResolveCache: Record<number, TemplateResolveCacheEntry>;
+  maUsernameTemplateValues: Record<string | number, TemplateValueEntry<any>>;
+  maUsernameResolveCache: Record<string | number, TemplateResolveCacheEntry<any>>;
   volTemplateValues: Record<string | number, TemplateValueEntry>;
   volResolveCache: Record<number, TemplateResolveCacheEntry>;
   remoteTemplateValues: Record<string | number, TemplateValueEntry>;
@@ -477,6 +545,8 @@ export declare class TemplateController {
   alwaysCollapsedResolveCache: Record<string, TemplateResolveCacheEntry<string | boolean>>;
   controlLayoutTemplateValue: Record<string, TemplateValueEntry>;
   controlLayoutResolveCache: Record<string, TemplateResolveCacheEntry>;
+  cardLayoutTemplateValue: Record<string, TemplateValueEntry>;
+  cardLayoutResolveCache: Record<string, TemplateResolveCacheEntry>;
   cardHeightTemplateValue: Record<string, TemplateValueEntry>;
   cardHeightResolveCache: Record<string, TemplateResolveCacheEntry<string | number>>;
   backgroundFadeTemplateValue: Record<string, TemplateValueEntry>;
@@ -489,6 +559,8 @@ export declare class TemplateController {
   fullScreenResolveCache: Record<string, TemplateResolveCacheEntry<string | boolean>>;
   showChipRowTemplateValue: Record<string, TemplateValueEntry>;
   showChipRowResolveCache: Record<string, TemplateResolveCacheEntry>;
+  dualPaneTemplateValue: Record<string, TemplateValueEntry>;
+  dualPaneResolveCache: Record<string, TemplateResolveCacheEntry<any>>;
   contextKeyMap: Record<string, string>;
   hostConnected(): void;
   hostDisconnected(): void;
@@ -505,6 +577,7 @@ export declare class TemplateController {
     customTemplateValsObj?: Record<string | number, any> | null
   ): Promise<void>;
   ensureResolvedMaForIndex(idx: number): Promise<void>;
+  ensureResolvedMaUsernameForIndex(idx: number): Promise<void>;
   ensureResolvedVolForIndex(idx: number): Promise<void>;
   ensureResolvedRemoteForIndex(idx: number): Promise<void>;
   ensureResolvedHiddenControlsForIndex(idx: number): Promise<void>;
@@ -663,9 +736,20 @@ export declare class QueueController {
   transferQueueStatus: { type: string; message: string } | null;
   hasTransferQueueForCurrent: boolean;
   transferQueueAutoCloseTimer: any;
+  entityInfoCache: Map<string, { data: any; ts: number }>;
+  entityInfoInFlight: Map<string, Promise<any>>;
+  queueInfoCache: Map<string, { data: any; ts: number }>;
+  queueInfoInFlight: Map<string, Promise<any>>;
+  queueInfoSupported: boolean | null;
   constructor(host: YetAnotherMediaPlayerCard);
   hostConnected(): void;
   hostDisconnected(): void;
+  resolveMassQueueTargetEntityId(): string | null;
+  hasFreshEntityInfo(entityId?: string | null): boolean;
+  getCachedEntityInfo(entityId?: string | null): any | null;
+  getEntityInfo(entityId?: string | null): Promise<any | null>;
+  getCachedQueueInfo(entityId?: string | null): any | null;
+  getQueueInfo(entityId?: string | null): Promise<any | null>;
   isMassQueueIntegrationAvailable(hass?: HomeAssistant): Promise<boolean>;
   getUpcomingQueue(hass?: HomeAssistant, entityId?: string, limit?: number): Promise<any>;
   getUpcomingQueueWithMassQueue(
@@ -681,12 +765,16 @@ export declare class QueueController {
     limit?: number
   ): Promise<any>;
   fetchMassQueueTracks(uri: string, serviceName: string): Promise<any[] | null>;
+  fetchMassQueueArtistAlbums(artistUri: string, fallbackArtist?: string): Promise<any[] | null>;
+  fetchMassQueueArtistTopTracks(artistUri: string, fallbackArtist?: string): Promise<any[] | null>;
+  fetchMassQueueArtistTracks(artistUri: string, fallbackArtist?: string): Promise<any[] | null>;
   setSearchResultsFromMassQueue(tracks: any[], queryName: string): void;
   enqueueQueueOperation(operationFn: () => Promise<void>): void;
   moveQueueItemUp(queueItemId: string): Promise<void>;
   moveQueueItemDown(queueItemId: string): Promise<void>;
   moveQueueItemNext(queueItemId: string): Promise<void>;
   removeQueueItem(queueItemId: string): Promise<void>;
+  clearQueueFromHere(): Promise<void>;
   onQueueItemMoved(e: { detail: { oldIndex: number; newIndex: number } }): Promise<void>;
   moveQueueItemInUI(queueItemId: string, direction: string): void;
   moveQueueItemInUIByIndex(oldIndex: number, newIndex: number): void;
@@ -709,6 +797,13 @@ export declare class QueueController {
   queueMediaFromSearch(item: any): Promise<void>;
 }
 
+export function resetMassQueueCapabilityFlagsForTests(): void;
+export function extractMassQueueControlEntities(
+  info: any,
+  hassStates?: Record<string, any> | null
+): Record<string, string>;
+export function normalizeMassQueueArtistAlbums(albums: any[], fallbackArtist?: string): any[];
+export function normalizeMassQueueArtistTracks(tracks: any[], fallbackArtist?: string): any[];
 export function checkMassQueueServices(services: any): boolean;
 export function calculateQueueMovePlan(
   oldIndex: number,
@@ -783,6 +878,10 @@ export function matchResolvedMediaUri(
   name?: string,
   artist?: string
 ): string | null;
+export function extractBrowseMediaResult(
+  browseRes: any,
+  entityId?: string | null
+): Record<string, any>;
 export function normalizeBrowseMediaChild(
   child: any,
   context?: { fallbackArtist?: string | null; fallbackAlbum?: string | null }
@@ -870,6 +969,7 @@ export declare class SearchController {
   performSearchOptionAction(item: any, mode: string): Promise<void>;
   invokePlayMedia(targetEntityId: string, item: any): Promise<boolean>;
   delay(ms: number): Promise<void>;
+  loadArtistTopTracks(artistUri: string, artistName: string): Promise<boolean>;
   loadArtistAlbums(artistUri: string | null, artistName: string): Promise<void>;
   searchArtistAlbums(artistName: string, artistUri?: string | null): Promise<void>;
   goBackInSearch(): void;
@@ -1051,6 +1151,11 @@ export function resolveRemoteCommand(
 export const DEFAULT_SKIP_SECONDS: number;
 export const ANDROIDTV_REMOTE_COMMAND_MAP: Readonly<Record<string, string>>;
 export function isPodcastOrAudiobook(stateObj?: any): boolean;
+export function isMusicAssistantMediaUri(uri: unknown): boolean;
+export function parseMusicAssistantUri(
+  uri: unknown
+): { provider: string; mediaType: string; itemId: string } | null;
+export function unwrapMassQueueCommandResponse(res: any): any;
 export function renderControlsRow(params: {
   stateObj?: any;
   showStop?: boolean;
@@ -1098,12 +1203,71 @@ export interface YetAnotherMediaPlayerCard {
   _collapsedMode?: "standard" | "mini" | "tiny";
   _isTinyMode?: boolean;
   _tinyChipOverlayOpen?: boolean;
+  _showSourceList?: boolean;
+  _showSoundModeList?: boolean;
+  _openSoundModeList?: () => void;
+  _closeSoundModeList?: () => void;
+  _selectSoundMode?: (mode: string) => void;
+  _renderSoundModeSheet?: (soundModeList: string[], currentSoundMode: string | null) => any;
+  _showAnnounceSheet?: boolean;
+  _announceMessage?: string;
+  _announceTargets?: string[];
+  _announceStatus?: "idle" | "sending" | "sent" | "error";
+  _announceError?: string | null;
+  _announceStatusTimeout?: any;
+  _getTtsEntity?: () => string | null;
+  _openAnnounceSheet?: () => void;
+  _closeAnnounceSheet?: () => void;
+  _clearAnnouncePendingState?: () => void;
+  _resetOverlaySheetFlags?: () => void;
+  _toggleAnnounceTarget?: (entityId: string) => void;
+  _toggleAllAnnounceTargets?: () => void;
+  _sendAnnouncement?: (message?: string) => Promise<void>;
+  _renderAnnounceSheet?: () => any;
+  _renderSourceListSheet?: (
+    sourceList: string[],
+    sourceLetters: string[],
+    availableSourceFirstLetters: Set<string>
+  ) => any;
+  isDualPaneSecondary?: boolean;
+  dualPaneHost?: YetAnotherMediaPlayerCard | null;
+  dualPaneConfig?: Record<string, any> | null;
+  dualPaneSelectedIndex?: number;
+  dualPanePinnedIndex?: number | null;
+  dualPaneSessionEntities?: string[];
+  dualPaneAutoEntities?: string[];
+  _isDualPaneSecondary?: boolean;
+  _isDualPaneEnabled?: boolean;
+  _dualPaneCompanionCardType?: string | null;
+  _shouldSuppressMenuPlayerForDualPane?: boolean;
+  _explicitShowChipRow?: any;
+  _explicitHideMenuPlayer?: boolean;
+  _getEffectiveShowChipRow?: () => string;
+  _dualPaneResolved?: {
+    enabled: boolean;
+    cardType: string | null;
+    overrides: Record<string, any>;
+  };
+  _getSecondaryPaneConfig?: () => Record<string, any> | null;
+  _getPrimaryCardElement?: () => HTMLElement | null;
+  _getSecondaryPaneElement?: () => YetAnotherMediaPlayerCard | null;
+  _notifyCompanionQueueChanged?: (delayMs?: number) => void;
+  _wrapWithDualPane?: (content: any) => any;
+  _dualPaneInitialSynced?: boolean;
+  _dualPanePendingSelectionSync?: boolean;
+  _lastAppliedDualPaneConfig?: Record<string, any> | null;
+  _lastAppliedDualPaneConfigKey?: string;
+  _dualPaneSecondaryConfigFor?: Record<string, any> | null;
+  _dualPaneSecondaryConfigKey?: string | null;
+  _syncDualPaneSecondaryProps?: (changedProps: Map<string | number | symbol, unknown>) => void;
+  _resetDedicatedOverlaySheet?: (options?: { resetQuickMenu?: boolean }) => boolean;
   templateController?: TemplateController;
   lyricsController?: LyricsController;
   artworkController?: ArtworkController;
   _artworkController?: ArtworkController;
   queueController?: QueueController;
   _queueController?: QueueController;
+  _clearQueueFromHere?: () => Promise<void>;
   searchController?: SearchController;
   _searchController?: SearchController;
   _volumeHoldController?: VolumeHoldController;
@@ -1184,6 +1348,14 @@ export interface YetAnotherMediaPlayerCard {
     sourceMaId: string;
     preventAutoSelect?: boolean;
   }) => Promise<void>;
+  _kioskObscured?: boolean;
+  _kioskDeviceName?: string;
+  _kioskListenersAttached?: boolean;
+  _cleanupKioskSatellite?: () => void;
+  _ensureResolvedMaUsernameForIndex?: (idx: number) => Promise<void>;
+  _getResolvedMusicAssistantUsernameSync?: (idx?: number) => string | null | undefined;
+  _resolveMusicAssistantUsername?: (idx?: number) => Promise<string | null>;
+  _lastResolvedMaUsername?: string | null;
   [key: string]: any;
 }
 

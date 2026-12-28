@@ -1,6 +1,14 @@
 import { html, nothing } from "lit";
 import { localize } from "../../localize/localize.js";
-import { normalizeCollapsedMode } from "../../constants.js";
+import {
+  DEFAULT_DUAL_PANE_MAIN_WIDTH,
+  normalizeCollapsedMode,
+  normalizeCardType,
+  normalizeDualPaneMainWidth,
+  resolveDualPaneConfig,
+  getTemplatePresetDefaults,
+} from "../../constants.js";
+import { DUAL_PANE_MAIN_WIDTH_SELECTOR } from "../constants.js";
 
 /**
  * Render the Behavior tab in the YAMP card editor.
@@ -18,6 +26,168 @@ export function renderBehaviorTab() {
     (this._config.entities?.length === 1 &&
       collapsedMode === "mini" &&
       this._config.expand_on_search !== true);
+
+  const dualPaneResolved = resolveDualPaneConfig(this._config);
+  const isDualPaneTemplate = this._isTemplateMode("dual_pane", this._config.dual_pane);
+  const dualPaneValue =
+    dualPaneResolved && dualPaneResolved.enabled && dualPaneResolved.cardType
+      ? dualPaneResolved.cardType
+      : "none";
+  const dualPaneEnabled = dualPaneValue !== "none" || isDualPaneTemplate;
+  const dualPaneMainWidth = isDualPaneTemplate
+    ? normalizeDualPaneMainWidth(this._config?.dual_pane_main_width)
+    : (dualPaneResolved?.mainWidth ?? DEFAULT_DUAL_PANE_MAIN_WIDTH);
+  const primaryCardType = normalizeCardType(this._config?.card_type);
+  const hasIsolatedDualPaneEntities = Boolean(dualPaneResolved?.overrides?.entities);
+  const allDualPaneOptions = [
+    {
+      value: "none",
+      label:
+        localize("editor.dual_pane_options.none") &&
+        localize("editor.dual_pane_options.none") !== "editor.dual_pane_options.none"
+          ? localize("editor.dual_pane_options.none")
+          : "None (Single Pane)",
+    },
+    {
+      value: "default",
+      label: localize("editor.card_type_options.default"),
+    },
+    {
+      value: "search",
+      label: localize("editor.card_type_options.search"),
+    },
+    {
+      value: "group_players",
+      label:
+        localize("editor.card_type_options.players") ||
+        localize("editor.card_type_options.group_players") ||
+        "Players",
+    },
+    {
+      value: "up_next",
+      label: localize("editor.card_type_options.up_next"),
+    },
+    {
+      value: "remote_control",
+      label: localize("editor.card_type_options.remote_control"),
+    },
+    {
+      value: "tiny",
+      label: localize("editor.card_type_options.tiny") || "Tiny",
+    },
+  ];
+  const dualPaneOptions = hasIsolatedDualPaneEntities
+    ? allDualPaneOptions
+    : allDualPaneOptions.filter(
+        (opt) =>
+          opt.value === "none" || opt.value !== primaryCardType || opt.value === dualPaneValue
+      );
+  const showSameTypeWarning =
+    !isDualPaneTemplate &&
+    !hasIsolatedDualPaneEntities &&
+    dualPaneValue !== "none" &&
+    dualPaneValue === primaryCardType;
+
+  const onDualPaneChange = (e) => {
+    const newVal = e.detail?.value;
+    if (!newVal) return;
+    const currentResolved = resolveDualPaneConfig(this._config);
+    const currentVal =
+      currentResolved && currentResolved.enabled && currentResolved.cardType
+        ? currentResolved.cardType
+        : "none";
+    if (newVal === currentVal) return;
+
+    const newYaml = { ...this._yamlConfig };
+    delete newYaml.dual_pane_card_type;
+
+    if (newVal === "none") {
+      const templateName =
+        (typeof this._getEffectiveTemplate === "function"
+          ? this._getEffectiveTemplate()
+          : this._config?.template) || "custom";
+      const templateBase = getTemplatePresetDefaults(templateName);
+      if (templateBase && templateBase.dual_pane) {
+        newYaml.dual_pane = false;
+      } else {
+        delete newYaml.dual_pane;
+      }
+    } else if (
+      typeof newYaml.dual_pane === "object" &&
+      newYaml.dual_pane !== null &&
+      !Array.isArray(newYaml.dual_pane)
+    ) {
+      const updatedDp = { ...newYaml.dual_pane, card_type: newVal };
+      if (updatedDp.enabled === false) {
+        delete updatedDp.enabled;
+      }
+      delete updatedDp.type;
+      newYaml.dual_pane = updatedDp;
+    } else {
+      newYaml.dual_pane = newVal;
+    }
+
+    this._yamlConfig = newYaml;
+    this._config = this._buildEffectiveConfig(newYaml, this._config?.entities);
+    this._isInternalUpdate = true;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config: newYaml },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  };
+
+  const onDualPaneMainWidthChange = (rawValue, isReset = false) => {
+    const newYaml = { ...this._yamlConfig };
+    let cleanedObjectKeys = false;
+    if (
+      typeof newYaml.dual_pane === "object" &&
+      newYaml.dual_pane !== null &&
+      !Array.isArray(newYaml.dual_pane) &&
+      ("main_width" in newYaml.dual_pane || "dual_pane_main_width" in newYaml.dual_pane)
+    ) {
+      const updatedDp = { ...newYaml.dual_pane };
+      delete updatedDp.main_width;
+      delete updatedDp.dual_pane_main_width;
+      newYaml.dual_pane = updatedDp;
+      cleanedObjectKeys = true;
+    }
+
+    if (isReset || rawValue === "" || rawValue === undefined || rawValue === null) {
+      const templateName =
+        (typeof this._getEffectiveTemplate === "function"
+          ? this._getEffectiveTemplate()
+          : this._config?.template) || "custom";
+      const templateBase = getTemplatePresetDefaults(templateName);
+      if (templateBase && templateBase.dual_pane_main_width !== undefined) {
+        newYaml.dual_pane_main_width = DEFAULT_DUAL_PANE_MAIN_WIDTH;
+      } else {
+        delete newYaml.dual_pane_main_width;
+      }
+      if (!cleanedObjectKeys && dualPaneMainWidth === DEFAULT_DUAL_PANE_MAIN_WIDTH) {
+        return;
+      }
+    } else {
+      const nextWidth = normalizeDualPaneMainWidth(rawValue);
+      if (!cleanedObjectKeys && nextWidth === dualPaneMainWidth) {
+        return;
+      }
+      newYaml.dual_pane_main_width = nextWidth;
+    }
+
+    this._yamlConfig = newYaml;
+    this._config = this._buildEffectiveConfig(newYaml, this._config?.entities);
+    this._isInternalUpdate = true;
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        detail: { config: newYaml },
+        bubbles: true,
+        composed: true,
+      })
+    );
+  };
 
   return html`
     <div class="config-section">
@@ -71,6 +241,101 @@ export function renderBehaviorTab() {
           ${this._renderTemplateIndicator("card_type")}
         </div>
         <div class="config-subtitle">${localize("editor.subtitles.card_type")}</div>
+      </div>
+      <div
+        class="form-row"
+        data-search-keys="dual_pane dual_pane_card_type secondary pane side none default search group_players players up_next remote_control tiny"
+      >
+        <div class="editor-field-wrapper">
+          ${
+            isDualPaneTemplate
+              ? html`
+                  <div class="grow-children" style="flex-direction: column;">
+                    <span class="form-label">${localize("editor.fields.dual_pane")}</span>
+                    <ha-code-editor
+                      lint
+                      .hass=${this.hass}
+                      mode="jinja2"
+                      autocomplete-entities
+                      label="${localize("editor.fields.dual_pane")}"
+                      .value=${
+                        typeof this._config.dual_pane === "string" ? this._config.dual_pane : ""
+                      }
+                      @value-changed=${(e) => this._updateConfig("dual_pane", e.detail.value)}
+                    ></ha-code-editor>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateIndicator ? this._renderTemplateIndicator("dual_pane") : ""}
+                    ${this._renderTemplateToggle("dual_pane", this._config.dual_pane, (v) =>
+                      this._updateConfig("dual_pane", v)
+                    )}
+                  </div>
+                `
+              : html`
+                  <div class="grow-children">
+                    <ha-selector
+                      .hass=${this.hass}
+                      class="full-width"
+                      .selector=${{
+                        select: {
+                          mode: "dropdown",
+                          options: dualPaneOptions,
+                        },
+                      }}
+                      .value=${dualPaneValue}
+                      label="${localize("editor.fields.dual_pane")}"
+                      @value-changed=${onDualPaneChange}
+                    ></ha-selector>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateIndicator ? this._renderTemplateIndicator("dual_pane") : ""}
+                    ${this._renderTemplateToggle("dual_pane", this._config.dual_pane, (v) =>
+                      this._updateConfig("dual_pane", v)
+                    )}
+                  </div>
+                `
+          }
+        </div>
+        <div class="config-subtitle">${localize("editor.subtitles.dual_pane")}</div>
+        ${
+          showSameTypeWarning
+            ? html`
+                <div
+                  class="config-subtitle"
+                  style="color: var(--warning-color, #ff9800); margin-top: 4px;"
+                >
+                  ${localize("editor.subtitles.dual_pane_same_type")}
+                </div>
+              `
+            : nothing
+        }
+      </div>
+      <div
+        class="form-row form-row-multi-column"
+        data-search-keys="dual_pane_main_width dual_pane width split percentage ratio pane"
+      >
+        <div class="grow-children">
+          <ha-selector
+            .hass=${this.hass}
+            .selector=${DUAL_PANE_MAIN_WIDTH_SELECTOR}
+            .value=${dualPaneMainWidth}
+            .disabled=${!dualPaneEnabled}
+            label="${localize("editor.fields.dual_pane_main_width")}"
+            helper="${localize("editor.subtitles.dual_pane_main_width")}"
+            @value-changed=${(e) => onDualPaneMainWidthChange(e.detail?.value)}
+          ></ha-selector>
+        </div>
+        <ha-icon
+          class="icon-button ${!dualPaneEnabled || dualPaneMainWidth === DEFAULT_DUAL_PANE_MAIN_WIDTH ? "icon-button-disabled" : ""}"
+          icon="mdi:restore"
+          role="button"
+          aria-label="${localize("common.reset_default")}"
+          title="${localize("common.reset_default")}"
+          @click=${() => {
+            if (!dualPaneEnabled || dualPaneMainWidth === DEFAULT_DUAL_PANE_MAIN_WIDTH) return;
+            onDualPaneMainWidthChange(undefined, true);
+          }}
+        ></ha-icon>
       </div>
     </div>
 
@@ -439,6 +704,77 @@ export function renderBehaviorTab() {
           ${this._renderTemplateIndicator("search_results_sort")}
         </div>
       </div>
+
+      <div
+        data-search-keys="music_assistant_username music assistant username user provider filter"
+        class="form-row"
+      >
+        <div class="editor-field-wrapper">
+          ${
+            this._isTemplateMode("music_assistant_username", this._config.music_assistant_username)
+              ? html`
+                  <div class="grow-children" style="flex-direction: column;">
+                    <span class="form-label"
+                      >${localize("editor.labels.music_assistant_username")}</span
+                    >
+                    <ha-code-editor
+                      lint
+                      .hass=${this.hass}
+                      mode="jinja2"
+                      autocomplete-entities
+                      label="${localize("editor.labels.music_assistant_username")}"
+                      .value=${
+                        typeof this._config.music_assistant_username === "string"
+                          ? this._config.music_assistant_username
+                          : ""
+                      }
+                      @value-changed=${(e) =>
+                        this._updateConfig("music_assistant_username", e.detail.value)}
+                    ></ha-code-editor>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateToggle(
+                      "music_assistant_username",
+                      this._config.music_assistant_username,
+                      (v) => this._updateConfig("music_assistant_username", v)
+                    )}
+                  </div>
+                `
+              : html`
+                  <div class="grow-children">
+                    <ha-selector
+                      .hass=${this.hass}
+                      class="full-width"
+                      .selector=${{ text: {} }}
+                      .value=${
+                        typeof this._config.music_assistant_username === "string"
+                          ? this._config.music_assistant_username
+                          : ""
+                      }
+                      label="${localize("editor.labels.music_assistant_username")}"
+                      helper="${localize("editor.subtitles.music_assistant_username")}"
+                      @value-changed=${(e) =>
+                        this._updateConfig("music_assistant_username", e.detail.value)}
+                    ></ha-selector>
+                  </div>
+                  <div class="field-actions">
+                    ${this._renderTemplateToggle(
+                      "music_assistant_username",
+                      this._config.music_assistant_username,
+                      (v) => this._updateConfig("music_assistant_username", v)
+                    )}
+                  </div>
+                `
+          }
+        </div>
+        ${
+          this._isTemplateMode("music_assistant_username", this._config.music_assistant_username)
+            ? html`<div class="config-subtitle">
+                ${localize("editor.subtitles.music_assistant_username")}
+              </div>`
+            : nothing
+        }
+      </div>
     </div>
 
     <div class="config-section">
@@ -581,6 +917,104 @@ export function renderBehaviorTab() {
           title="${localize("common.reset_default")}"
           @click=${() => this._updateConfig("lyrics_pre_roll", 0)}
         ></ha-icon>
+      </div>
+    </div>
+
+    <div class="config-section">
+      <div class="section-header">
+        <div class="section-title">${localize("editor.sections.behavior.announcements.title")}</div>
+        <div class="section-description">
+          ${localize("editor.sections.behavior.announcements.description")}
+        </div>
+      </div>
+      <div data-search-keys="tts_entity announce announcement tts" class="form-row">
+        <ha-selector
+          .hass=${this.hass}
+          .selector=${{ entity: { domain: "tts" } }}
+          .value=${this._config.tts_entity || ""}
+          label="${localize("editor.fields.tts_entity")}"
+          helper="${localize("editor.subtitles.tts_entity")}"
+          @value-changed=${(e) => this._updateConfig("tts_entity", e.detail.value || "")}
+        ></ha-selector>
+      </div>
+      <div data-search-keys="announcement_presets announce presets quick messages" class="form-row">
+        <span class="form-label">${localize("editor.fields.announcement_presets")}</span>
+        <div class="config-subtitle">${localize("editor.subtitles.announcement_presets")}</div>
+        ${(() => {
+          const presets = Array.isArray(this._config.announcement_presets)
+            ? this._config.announcement_presets
+            : [];
+          return html`
+            ${
+              presets.length > 0
+                ? html`
+                    <div style="display:flex;flex-direction:column;gap:4px;margin-top:8px;">
+                      ${presets.map(
+                        (preset, idx) => html`
+                          <div
+                            style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:6px;border:1px solid var(--divider-color,rgba(255,255,255,0.12));"
+                          >
+                            <span style="flex:1;min-width:0;overflow-wrap:anywhere;"
+                              >${preset}</span
+                            >
+                            <ha-icon
+                              class="icon-button icon-button-compact"
+                              icon="mdi:close"
+                              role="button"
+                              aria-label="${localize("common.clear")}"
+                              title="${localize("common.clear")}"
+                              @click=${() =>
+                                this._updateConfig(
+                                  "announcement_presets",
+                                  presets.filter((_, i) => i !== idx)
+                                )}
+                            ></ha-icon>
+                          </div>
+                        `
+                      )}
+                    </div>
+                  `
+                : nothing
+            }
+            <form
+              style="display:flex;align-items:center;gap:8px;margin-top:8px;"
+              @submit=${(e) => {
+                e.preventDefault();
+                const input = /** @type {HTMLInputElement | null} */ (
+                  e.currentTarget?.querySelector("#yamp-add-preset-input")
+                );
+                const val = input ? input.value.trim() : "";
+                if (!val || presets.includes(val)) {
+                  if (input) input.value = "";
+                  return;
+                }
+                this._updateConfig("announcement_presets", [...presets, val]);
+                if (input) input.value = "";
+              }}
+            >
+              <label
+                for="yamp-add-preset-input"
+                style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;"
+              >
+                ${localize("editor.fields.add_preset")}
+              </label>
+              <input
+                id="yamp-add-preset-input"
+                type="text"
+                placeholder="${localize("editor.placeholders.announcement_preset")}"
+                style="flex:1;min-width:0;padding:8px 10px;border-radius:4px;border:1px solid var(--divider-color,#666);background:var(--card-background-color,transparent);color:var(--primary-text-color);font:inherit;box-sizing:border-box;"
+              />
+              <button
+                type="submit"
+                title="${localize("editor.fields.add_preset")}"
+                aria-label="${localize("editor.fields.add_preset")}"
+                style="background:none;border:none;color:var(--primary-text-color);padding:0;cursor:pointer;display:inline-flex;align-items:center;"
+              >
+                <ha-icon class="icon-button icon-button-compact" icon="mdi:plus"></ha-icon>
+              </button>
+            </form>
+          `;
+        })()}
       </div>
     </div>
   `;

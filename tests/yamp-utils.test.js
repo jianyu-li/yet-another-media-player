@@ -8,6 +8,7 @@ import {
   getCachedSecureThumbnail,
   clearSecureThumbnailCache,
   resolveSecureThumbnailUrl,
+  unwrapMassQueueCommandResponse,
   applyHostnameToUrl,
   registerArtworkHostname,
   clearConfiguredArtworkHostnames,
@@ -16,6 +17,7 @@ import {
   isPlaceholderMediaTitle,
   areEntitiesPlayingSameMedia,
   isMusicAssistantEntity,
+  isMusicAssistantMediaUri,
   getMusicAssistantState,
   getActionPlacement,
   findAssociatedButtonEntities,
@@ -313,6 +315,179 @@ describe("yamp-utils & progress-bar helpers", () => {
       assert.equal(getCachedSecureThumbnail("http://example.com/1"), "data:http://example.com/1");
 
       clearSecureThumbnailCache();
+    });
+
+    it("prefers mass_queue/get_image (v1.0.0+) when mediaUri and entityId are provided", async () => {
+      clearSecureThumbnailCache();
+      const calls = [];
+      const mockHass = {
+        callWS: async (msg) => {
+          calls.push(msg);
+          if (msg.type === "mass_queue/get_image") {
+            return { status: true, image: "data:image/png;base64,V1_IMAGE" };
+          }
+          return null;
+        },
+      };
+
+      const testUrl = "http://192.168.6.90:8095/imageproxy/v1?size=0";
+      const result = await resolveSecureThumbnailUrl(mockHass, testUrl, {
+        mediaUri: "library://track/123",
+        entityId: "media_player.white_echo_8",
+      });
+      assert.equal(result, "data:image/png;base64,V1_IMAGE");
+      assert.equal(calls.length, 1);
+      assert.deepEqual(calls[0], {
+        type: "mass_queue/get_image",
+        media_uri: "library://track/123",
+        force_download: true,
+        entity_id: "media_player.white_echo_8",
+      });
+      assert.equal(getCachedSecureThumbnail(testUrl), "data:image/png;base64,V1_IMAGE");
+      clearSecureThumbnailCache();
+    });
+
+    it("falls back to mass_queue/download_and_encode_image on pre-1.0.0 and remembers unknown_command", async () => {
+      clearSecureThumbnailCache();
+      const calls = [];
+      const mockHass = {
+        callWS: async (msg) => {
+          calls.push(msg);
+          if (msg.type === "mass_queue/get_image") {
+            const err = /** @type {any} */ (new Error("Unknown command."));
+            err.code = "unknown_command";
+            throw err;
+          }
+          if (msg.type === "mass_queue/download_and_encode_image") {
+            return { image: "data:image/jpeg;base64,LEGACY_IMAGE" };
+          }
+          return null;
+        },
+      };
+
+      const res1 = await resolveSecureThumbnailUrl(
+        mockHass,
+        "http://192.168.6.90:8095/imageproxy/1?size=0",
+        { mediaUri: "library://track/1", entityId: "media_player.ma" }
+      );
+      assert.equal(res1, "data:image/jpeg;base64,LEGACY_IMAGE");
+      assert.deepEqual(
+        calls.map((c) => c.type),
+        ["mass_queue/get_image", "mass_queue/download_and_encode_image"]
+      );
+
+      // Subsequent call should skip mass_queue/get_image directly
+      const res2 = await resolveSecureThumbnailUrl(
+        mockHass,
+        "http://192.168.6.90:8095/imageproxy/2?size=0",
+        { mediaUri: "library://track/2", entityId: "media_player.ma" }
+      );
+      assert.equal(res2, "data:image/jpeg;base64,LEGACY_IMAGE");
+      assert.deepEqual(
+        calls.map((c) => c.type),
+        [
+          "mass_queue/get_image",
+          "mass_queue/download_and_encode_image",
+          "mass_queue/download_and_encode_image",
+        ]
+      );
+      clearSecureThumbnailCache();
+    });
+
+    it("suppresses repeated mass_queue/download_and_encode_image calls on v1.0.0 after unknown_command", async () => {
+      clearSecureThumbnailCache();
+      const calls = [];
+      const mockHass = {
+        callWS: async (msg) => {
+          calls.push(msg);
+          if (msg.type === "mass_queue/download_and_encode_image") {
+            const err = /** @type {any} */ (new Error("Unknown command."));
+            err.code = "unknown_command";
+            throw err;
+          }
+          return null;
+        },
+      };
+
+      const res1 = await resolveSecureThumbnailUrl(mockHass, "http://example.com/a.jpg");
+      assert.equal(res1, null);
+      assert.equal(calls.length, 1);
+
+      const res2 = await resolveSecureThumbnailUrl(mockHass, "http://example.com/b.jpg");
+      assert.equal(res2, null);
+      assert.equal(calls.length, 1);
+      clearSecureThumbnailCache();
+    });
+
+    it("does not fall back to download_and_encode_image when mass_queue/get_image reports status: false", async () => {
+      clearSecureThumbnailCache();
+      const calls = [];
+      const mockHass = {
+        callWS: async (msg) => {
+          calls.push(msg);
+          if (msg.type === "mass_queue/get_image") {
+            return { status: false, message: "No images found" };
+          }
+          return null;
+        },
+      };
+
+      const res = await resolveSecureThumbnailUrl(
+        mockHass,
+        "http://192.168.6.90:8095/imageproxy/missing?size=0",
+        { mediaUri: "library://track/404", entityId: "media_player.white_echo_8" }
+      );
+      assert.equal(res, null);
+      assert.deepEqual(
+        calls.map((c) => c.type),
+        ["mass_queue/get_image"]
+      );
+      clearSecureThumbnailCache();
+    });
+
+    it("does not cache or return insecure http:// URLs from mass_queue/get_image on https: origins", async () => {
+      clearSecureThumbnailCache();
+      const origWindow = globalThis.window;
+      try {
+        globalThis.window = /** @type {any} */ ({ location: { protocol: "https:" } });
+        const mockHass = {
+          callWS: async (msg) => {
+            if (msg.type === "mass_queue/get_image") {
+              return { status: true, image: "http://192.168.6.90:8095/imageproxy/raw.jpg" };
+            }
+            return null;
+          },
+        };
+
+        const testUrl = "http://192.168.6.90:8095/imageproxy/raw.jpg";
+        const res = await resolveSecureThumbnailUrl(mockHass, testUrl, {
+          mediaUri: "library://track/99",
+          entityId: "media_player.white_echo_8",
+        });
+        assert.equal(res, null);
+        assert.equal(getCachedSecureThumbnail(testUrl), null);
+      } finally {
+        globalThis.window = origWindow;
+        clearSecureThumbnailCache();
+      }
+    });
+  });
+
+  describe("unwrapMassQueueCommandResponse", () => {
+    it("unwraps v1.0.0, pre-1.0.0, flat, and direct result payloads", () => {
+      assert.deepEqual(unwrapMassQueueCommandResponse({ response: { result: { id: 1 } } }), {
+        id: 1,
+      });
+      assert.deepEqual(unwrapMassQueueCommandResponse({ response: { response: { id: 2 } } }), {
+        id: 2,
+      });
+      assert.deepEqual(unwrapMassQueueCommandResponse({ response: [1, 2] }), [1, 2]);
+      assert.deepEqual(unwrapMassQueueCommandResponse({ result: "ok" }), "ok");
+      assert.equal(unwrapMassQueueCommandResponse({ response: { result: false } }), false);
+      assert.equal(unwrapMassQueueCommandResponse({ response: { result: "" } }), "");
+      assert.deepEqual(unwrapMassQueueCommandResponse({ response: { result: [] } }), []);
+      assert.equal(unwrapMassQueueCommandResponse(null), undefined);
+      assert.equal(unwrapMassQueueCommandResponse(undefined), undefined);
     });
   });
 
@@ -970,6 +1145,48 @@ describe("yamp-utils & progress-bar helpers", () => {
         "[[[ return `${hass.states['media_player.' + context.room].attributes.friendly_name} is ${hass.states['media_player.' + context.room].state}`; ]]]";
       const result = resolveStringTemplateSync(hass, template, context);
       assert.equal(result, "Kitchen Speaker is paused");
+    });
+  });
+
+  describe("isMusicAssistantMediaUri", () => {
+    it("accepts valid Music Assistant provider://media_type/item_id URIs", () => {
+      const validUris = [
+        "library://track/28560",
+        "apple_music://track/300983131",
+        "spotify--aB12cD34://track/abc",
+        "filesystem_local--abc://track/Artist/Album/01 Song.flac",
+        "radiobrowser://radio/123",
+        "library://podcast_episode/42",
+        "library://audiobook/9",
+        "  library://album/55  ",
+      ];
+      for (const uri of validUris) {
+        assert.equal(isMusicAssistantMediaUri(uri), true, `Expected valid MA URI: ${uri}`);
+      }
+    });
+
+    it("rejects AirPlay apple-device://, HTTP(S), media-source://, and malformed URIs", () => {
+      const invalidUris = [
+        "apple-device://ap4a6d5fd3ac22/KLdaMIAXo:200:32fMnPyoJ",
+        "https://stream.example.com/track.mp3",
+        "https://track/123",
+        "http://192.168.1.5:8123/api/tts_proxy/a.mp3",
+        "media-source://tts/cloud",
+        "media-source://track/123",
+        "ai_radio://station/abc",
+        "95e7b2ce-5f45-4923-976d-b7e9968a7357",
+        "spotify://track/",
+        "spotify://unknown/123",
+        "library://folder/123",
+        "",
+        "   ",
+        null,
+        undefined,
+        123,
+      ];
+      for (const uri of invalidUris) {
+        assert.equal(isMusicAssistantMediaUri(uri), false, `Expected rejected URI: ${String(uri)}`);
+      }
     });
   });
 });

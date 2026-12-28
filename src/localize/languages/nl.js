@@ -96,9 +96,20 @@ export default {
         description:
           "Ultracompacte spelerbalk van één rij met artwork, titel, artiest en snelle bediening.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Een brede liggende indeling met twee kolommen, moderne bediening, tijdstempels en adaptieve details voor tablets.",
+      },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Een dual-pane-indeling die een moderne speler combineert met een Music Assistant-zoekkaart naast elkaar, geschaalde hoesafbeelding en gecentreerde details.",
+      },
     },
     placeholders: {
       search: "Zoek muziek...",
+      announcement_preset: "Snelle aankondiging toevoegen...",
     },
     sections: {
       artwork: {
@@ -145,6 +156,11 @@ export default {
         lyrics: {
           title: "Songteksten",
           description: "Configureer hoe songteksten worden weergegeven en wanneer ze verschijnen.",
+        },
+        announcements: {
+          title: "Aankondigingen",
+          description:
+            "Configureer gesproken TTS-aankondigingen en optionele knoppen voor snelle berichten.",
         },
       },
       look_and_feel: {
@@ -215,6 +231,11 @@ export default {
         "Kies hoe de kaart wordt weergegeven: Standaard (volledige kaart), Mini (compacte ingeklapte kaart) of Tiny (enkele rij).",
       disable_mini_menu:
         "Keer terug naar standaardlijsten in plaats van de nieuwe mini rastermenu's te gebruiken in de modus 'Altijd ingeklapt'.",
+      menu_style: "Kies hoe het hoofdoptiemenu is georganiseerd.",
+      menu_quick_bar:
+        "Kies welke menu-opties of aangepaste acties in de bovenste snelbalk verschijnen. Laat leeg om alle opties als tegels weer te geven.",
+      only_available_hybrid_menu:
+        "Alleen beschikbaar wanneer Menustijl is ingesteld op 'Snelbalk + Tegels'",
       idle_screen:
         "Kies welk scherm automatisch wordt weergegeven wanneer de kaart inactief wordt.",
       hide_controls:
@@ -276,6 +297,14 @@ export default {
         "Geef aan hoeveel kolommen er gebruikt moeten worden in de kaartweergave. De afbeelding wordt automatisch aangepast.",
       card_type:
         "Kies de kaartmodus. 'Standaard' is de standaard mediaspeler. 'Speciale zoekopdracht' maakt van de kaart een permanente zoekinterface.",
+      card_layout:
+        "Kies tussen de gestapelde standaardindeling en een liggende indeling met twee kolommen voor brede schermen en tablets.",
+      dual_pane:
+        "Toon een tweede paneel van dezelfde grootte rechts van de kaart met behulp van elk kaarttype",
+      dual_pane_same_type:
+        "Beide panelen gebruiken momenteel hetzelfde kaarttype. Kies een ander secundair kaarttype of configureer afzonderlijke entiteiten in YAML.",
+      dual_pane_main_width:
+        "Percentage van de kaartbreedte voor het hoofdpaneel in dubbel-paneelmodus (20%–80%, standaard: 50%). Het zijpaneel gebruikt de resterende breedte.",
       always_show_lyrics:
         "Open automatisch de songtekstweergave wanneer de pagina wordt vernieuwd.",
       lyrics_source:
@@ -284,6 +313,10 @@ export default {
         "Verschuif de timing van de songtekstmarkering. Positieve waarden versnellen het, negatieve waarden vertragen het (standaard: 0).",
       lrclib_url:
         "Aangepaste basis-URL voor de LRCLIB-songteksten-API (standaard https://lrclib.net). Handig voor zelf-gehoste instanties.",
+      music_assistant_username:
+        "Optionele Music Assistant-gebruikersnaam die wordt meegegeven aan zoek-, bibliotheek-, wachtrij- en afspeelacties voor providerfiltering per gebruiker (ondersteunt sjablonen).",
+      entity_music_assistant_username:
+        "Optionele overschrijving van de Music Assistant-gebruikersnaam voor deze entiteit (valt terug op de kaartinstelling; ondersteunt sjablonen).",
       lyrics_background_fade:
         "Pas de achtergrondvervaging en dim-dekking van de songtekst-overlay aan (0% voor transparant artwork, 100% voor een effen achtergrond).",
       background_fade:
@@ -306,6 +339,10 @@ export default {
         "Pas tekst- en pictogramkleuren aan. Accepteert hex, CSS-namen, rgba of sjablonen (standaard: themakleur).",
       queue_controls_style:
         "Kies of u een sleephandgreep of individuele bewegingsknoppen wilt weergeven voor wachtrij-items.",
+      tts_entity:
+        "Tekst-naar-spraak-entiteit die wordt gebruikt voor aankondigingen (laat leeg voor automatische detectie).",
+      announcement_presets:
+        "Snelle berichten met één tik die in het Aankondigingenscherm worden weergegeven.",
     },
     titles: {
       edit_entity: "Entiteit Bewerken",
@@ -345,6 +382,8 @@ export default {
       hide_reorder_progress_toggle: "Wachtrijsortering Verbergen",
       always_collapsed: "Altijd Ingeklapt",
       disable_mini_menu: "Mini rastermenu's uitschakelen",
+      menu_style: "Menustijl",
+      menu_quick_bar: "Snelbalk-favorieten",
       expand_on_search: "Uitklappen bij Zoeken",
       script_var: "Script Variabele (yamp_entity)",
       use_ma_template: "Sjabloon gebruiken voor Music Assistant Entiteit",
@@ -358,6 +397,7 @@ export default {
       lyrics_source: "Songtekstbron",
       lyrics_pre_roll: "Songtekst Pre-Roll (seconden)",
       lrclib_url: "LRCLIB API-URL",
+      music_assistant_username: "Music Assistant-gebruikersnaam",
       lyrics_background_fade: "Songtekst achtergrondvervaging",
       background_fade: "Achtergrondvervaging",
       blurred_artwork: "Vervaagde afbeelding",
@@ -425,12 +465,18 @@ export default {
       search_view: "Zoekresultaten weergave",
       search_card_columns: "Aantal kolommen",
       card_type: "Kaarttype",
+      card_layout: "Kaartindeling",
+      dual_pane: "Dubbel paneel",
+      dual_pane_main_width: "Breedte hoofdpaneel (%)",
       appearance: "Uiterlijk",
       no_artwork_option: "Geen afbeelding",
       details_alignment: "Details uitlijning",
       lyrics_background_fade: "Songtekst achtergrondvervaging (%)",
       background_fade: "Achtergrondvervaging (%)",
       queue_controls_style: "Wachtrijbesturingsstijl",
+      tts_entity: "TTS-entiteit",
+      announcement_presets: "Snelle aankondigingen",
+      add_preset: "Voorinstelling toevoegen",
     },
     action_types: {
       menu: "Open een kaartmenu-item",
@@ -491,10 +537,17 @@ export default {
       remote_control: "Afstandsbediening",
       tiny: "Tiny",
     },
+    dual_pane_options: {
+      none: "Geen (enkel paneel)",
+    },
     always_collapsed_options: {
       standard: "Standaard",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Standaard",
+      landscape: "Liggend",
     },
     appearance_options: {
       automatic: "Automatisch",
@@ -535,6 +588,12 @@ export default {
       "bottom left": "Onder links",
       "bottom right": "Onder rechts",
     },
+    menu_styles: {
+      hybrid: "Snelbalk + Tegels",
+      grid: "Pictogramtegels",
+      grouped: "Gecategoriseerde lijst",
+      list: "Klassieke lijst",
+    },
   },
   card: {
     sections: {
@@ -559,11 +618,18 @@ export default {
       more_info: "Meer Info",
       search: "Zoeken",
       source: "Bron",
+      sound_mode: "Geluidsmodus",
+      announce: "Aankondigen",
       remote_controls: "Afstandsbediening",
       show_lyrics: "Songtekst",
       hide_lyrics: "Songtekst verbergen",
       full_screen: "Volledig scherm",
       exit_full_screen: "Volledig scherm verlaten",
+      crossfade: "Crossfade",
+      autoplay: "Automatisch afspelen",
+      night_mode: "Nachtmodus",
+      speech_enhancement: "Spraakversterking",
+      loudness: "Loudness",
       transfer_queue: "Wachtrij Overdragen",
       main_menu: "Hoofdmenu",
       group_players: "Spelers",
@@ -576,6 +642,11 @@ export default {
       active: "(Actief)",
       set_active_entity: "Instellen als actieve entiteit",
       active_entity: "Actieve entiteit",
+      section_media: "Media",
+      section_playback: "Afspelen",
+      section_device: "Apparaat",
+      section_display: "Weergave",
+      section_actions: "Acties",
     },
     remote: {
       title: "Afstandsbediening",
@@ -588,6 +659,20 @@ export default {
       menu: "Menu",
       home: "Startscherm",
       power: "AAN/UIT",
+    },
+    announce: {
+      title: "Aankondigen",
+      placeholder: "Typ een aankondiging...",
+      message_label: "Aankondigingsbericht",
+      send: "Aankondiging verzenden",
+      sending: "Verzenden...",
+      sent: "Aankondiging verzonden",
+      error: "Verzenden van aankondiging mislukt",
+      targets: "Luidsprekers",
+      all_speakers: "Alle luidsprekers",
+      presets: "Snelle berichten",
+      no_tts_entity:
+        "Geen TTS-entiteit gevonden. Configureer er een op het tabblad Gedrag of voeg een TTS-integratie toe in Home Assistant.",
     },
     grouping: {
       title: "Spelers",
@@ -646,6 +731,9 @@ export default {
     move_down: "Omlaag verplaatsen",
     move_next: "Als volgende afspelen",
     remove: "Verwijderen uit wachtrij",
+    clear_queue: "Wachtrij wissen",
+    albums: "Albums",
+    top_tracks: "Topnummers",
     drag_to_reorder: "Sleep om te herordenen",
     added: "Toegevoegd aan wachtrij!",
     added_to_playlist: "Toegevoegd aan afspeellijst!",

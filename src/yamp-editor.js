@@ -7,6 +7,7 @@ import {
   TEMPLATE_CONFIGS,
   getTemplatePresetDefaults,
   normalizeCollapsedMode,
+  normalizeCardLayout,
 } from "./constants.js";
 import { getActionPlacement, getEntityName, isValidArtworkUrl } from "./yamp-utils.js";
 import { normalizeImageSourceValue } from "./controllers/artwork-controller.js";
@@ -558,6 +559,10 @@ export class YetAnotherMediaPlayerEditor extends LitElement {
     if (!Array.isArray(definedYaml.adaptive_text_targets)) {
       if (definedYaml.adaptive_text === false) {
         merged.adaptive_text_targets = [];
+      } else if (Array.isArray(templateBase.adaptive_text_targets)) {
+        merged.adaptive_text_targets = templateBase.adaptive_text_targets.filter((item) =>
+          ADAPTIVE_TEXT_SELECTOR_VALUES.includes(item)
+        );
       } else if (merged.adaptive_text === true) {
         merged.adaptive_text_targets = [...ADAPTIVE_TEXT_SELECTOR_VALUES];
       } else {
@@ -728,8 +733,15 @@ export class YetAnotherMediaPlayerEditor extends LitElement {
         delete newYaml.adaptive_text;
         delete newYaml.adaptive_text_targets;
       }
+      if ("dual_pane" in templateBase) {
+        delete newYaml.dual_pane_card_type;
+        delete newYaml.dual_pane_main_width;
+      }
       if (newYaml.card_type === "default" || newYaml.card_type === "standard") {
         delete newYaml.card_type;
+      }
+      if (newYaml.card_layout === "standard" || newYaml.card_layout === "default") {
+        delete newYaml.card_layout;
       }
       if (
         newYaml.always_collapsed === "standard" ||
@@ -791,6 +803,17 @@ export class YetAnotherMediaPlayerEditor extends LitElement {
     if (norm === "tiny" || norm === "tiny_player") {
       return "tiny";
     }
+    if (norm === "land_ho" || norm === "landscape") {
+      return "landscape";
+    }
+    const normNoEllipsis = norm.replace(/\.+$/, "");
+    if (
+      normNoEllipsis === "i_challenge_you_to" ||
+      normNoEllipsis === "i_challenge_you" ||
+      norm === "dual_pane"
+    ) {
+      return "i_challenge_you_to";
+    }
     return raw;
   }
 
@@ -829,6 +852,12 @@ export class YetAnotherMediaPlayerEditor extends LitElement {
       return (
         normalizeCollapsedMode(yamlVal) !== normalizeCollapsedMode(templateBase.always_collapsed)
       );
+    }
+    if (key === "card_layout") {
+      const yamlVal = this._yamlConfig.card_layout;
+      if (yamlVal === undefined || yamlVal === null) return false;
+      if (this._looksLikeTemplate(yamlVal)) return true;
+      return normalizeCardLayout(yamlVal) !== normalizeCardLayout(templateBase.card_layout);
     }
     if (key === "card_type") {
       const yamlVal = this._yamlConfig.card_type;

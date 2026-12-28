@@ -3,7 +3,7 @@ import { renderChipRow } from "./chip-row.js";
 import { renderProgressBar } from "./progress-bar.js";
 import { getVolumeIconForPercent } from "./controllers/volume-hold-controller.js";
 import { localize } from "./localize/localize.js";
-import { isValidArtworkUrl } from "./yamp-utils.js";
+import { isValidArtworkUrl, buildFontColorCssVars } from "./yamp-utils.js";
 import { SUPPORT_NEXT_TRACK, SUPPORT_STOP, DEFAULT_PROGRESS_BAR_HEIGHT } from "./constants.js";
 
 /**
@@ -376,9 +376,7 @@ export function renderTinyCard({
             hasCustomCardHeight ? `height:${customCardHeight}px;` : null,
             `--yamp-background-fade: ${backgroundFade}%`,
             `--yamp-overlay-bg: color-mix(in srgb, var(--yamp-overlay-base, #000) ${backgroundFade}%, transparent)`,
-            hasFontColor
-              ? `--primary-text: ${cardFontColor}; --primary-text-color: ${cardFontColor}; --secondary-text: ${cardFontColor}; --secondary-text-color: ${cardFontColor}; --yamp-icon-color: ${cardFontColor};`
-              : null,
+            hasFontColor ? buildFontColorCssVars(cardFontColor) : null,
           ]
             .filter(Boolean)
             .join("; ") || nothing

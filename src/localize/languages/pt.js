@@ -97,9 +97,20 @@ export default {
         description:
           "Barra de reprodução ultracompacta de linha única com capa, título, artista e controlos rápidos.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "Um layout horizontal amplo de duas colunas com controlos modernos, marcas de tempo e detalhes adaptativos para tablets.",
+      },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "Um layout de painel duplo que combina um reprodutor moderno com um cartão de busca do Music Assistant lado a lado, arte redimensionada e detalhes centralizados.",
+      },
     },
     placeholders: {
       search: "Procurar música...",
+      announcement_preset: "Adicionar um anúncio predefinido...",
     },
     sections: {
       artwork: {
@@ -142,6 +153,10 @@ export default {
         lyrics: {
           title: "Letras",
           description: "Configure como as letras são exibidas e quando aparecem.",
+        },
+        announcements: {
+          title: "Anúncios",
+          description: "Configure anúncios de voz TTS e botões opcionais de mensagens rápidas.",
         },
       },
       look_and_feel: {
@@ -201,6 +216,11 @@ export default {
         "Escolha como o cartão é exibido: Padrão (cartão completo), Mini (cartão compacto recolhido) ou Tiny (barra de linha única).",
       disable_mini_menu:
         "Reverter para listas padrão em vez de usar os novos mini menus em grade no modo 'Sempre recolhido'.",
+      menu_style: "Escolha como o menu principal de opções é organizado.",
+      menu_quick_bar:
+        "Escolha quais opções de menu ou ações personalizadas aparecem na barra rápida superior. Deixe vazio para mostrar todas as opções como mosaicos.",
+      only_available_hybrid_menu:
+        "Apenas disponível quando o estilo do menu está definido como 'Barra rápida + Mosaicos'.",
       idle_screen: "Escolher ecrã a mostrar em repouso.",
       hide_controls: "Selecionar controlos a ocultar.",
       hide_remote_buttons: "Selecione botões para ocultar do controle remoto.",
@@ -252,6 +272,14 @@ export default {
         "Especifique quantas colunas usar na visualização de cartões. A capa será redimensionada automaticamente.",
       card_type:
         "Escolha o modo do cartão. 'Padrão' é o reprodutor de mídia padrão. 'Busca dedicada' torna o cartão uma interface de busca permanente.",
+      card_layout:
+        "Escolha entre o layout empilhado padrão e um layout horizontal de duas colunas para telas largas e tablets.",
+      dual_pane:
+        "Mostra um segundo painel de tamanho idêntico à direita do cartão usando qualquer tipo de cartão",
+      dual_pane_same_type:
+        "Ambos os painéis usam atualmente o mesmo tipo de cartão. Escolha um tipo de cartão secundário diferente ou configure entidades separadas em YAML.",
+      dual_pane_main_width:
+        "Porcentagem da largura do cartão alocada ao painel principal no modo de painel duplo (20%–80%, padrão: 50%). O painel lateral usa a largura restante.",
       always_show_lyrics:
         "Abrir automaticamente a visualização de letras quando a página for atualizada.",
       lyrics_source:
@@ -260,6 +288,10 @@ export default {
         "Ajuste o tempo de destaque da letra. Valores positivos aceleram, valores negativos atrasam (padrão: 0).",
       lrclib_url:
         "URL base personalizada da API de letras LRCLIB (padrão https://lrclib.net). Útil para instâncias auto-hospedadas.",
+      music_assistant_username:
+        "Nome de utilizador opcional do Music Assistant enviado nas ações de pesquisa, biblioteca, fila e reprodução para filtragem de fornecedores por utilizador (suporta modelos).",
+      entity_music_assistant_username:
+        "Substituição opcional do nome de utilizador do Music Assistant para esta entidade (usa a definição do cartão se omitido; suporta modelos).",
       lyrics_background_fade:
         "Ajuste o desvanecimento do fundo e a opacidade de atenuação da sobreposição de letras (0% para arte transparente, 100% para fundo sólido).",
       background_fade:
@@ -282,6 +314,9 @@ export default {
         "Personalize as cores do texto e dos ícones. Aceita hexadecimal, nomes CSS, rgba ou modelos (padrão: cor do tema).",
       queue_controls_style:
         "Escolha se deseja mostrar uma alça de arrastar ou botões de movimento individuais para itens da fila.",
+      tts_entity:
+        "Entidade de texto para fala usada para reproduzir anúncios (deixe em branco para deteção automática).",
+      announcement_presets: "Mensagens rápidas de um toque apresentadas no painel de Anúncios.",
     },
     titles: {
       edit_entity: "Editar entidade",
@@ -321,6 +356,8 @@ export default {
       hide_reorder_progress_toggle: "Ocultar progresso de reordenação",
       always_collapsed: "Sempre contraído",
       disable_mini_menu: "Desativar mini menus em grade",
+      menu_style: "Estilo do menu",
+      menu_quick_bar: "Favoritos da barra rápida",
       expand_on_search: "Expandir ao procurar",
       script_var: "Variável script (yamp_entity)",
       use_ma_template: "Usar modelo MA",
@@ -334,6 +371,7 @@ export default {
       lyrics_source: "Fonte das letras",
       lyrics_pre_roll: "Antecipação de letra (segundos)",
       lrclib_url: "URL da API LRCLIB",
+      music_assistant_username: "Nome de utilizador do Music Assistant",
       lyrics_background_fade: "Desvanecimento de fundo de letras",
       background_fade: "Desvanecimento de fundo",
       blurred_artwork: "Imagem desfocada",
@@ -401,12 +439,18 @@ export default {
       search_view: "Vista de resultados de pesquisa",
       search_card_columns: "Colunas de cartões",
       card_type: "Tipo de cartão",
+      card_layout: "Layout do cartão",
+      dual_pane: "Painel duplo",
+      dual_pane_main_width: "Largura do painel principal (%)",
       appearance: "Aparência",
       no_artwork_option: "Sem imagem",
       details_alignment: "Alinhamento de detalhes",
       lyrics_background_fade: "Desvanecimento de fundo de letras (%)",
       background_fade: "Desvanecimento de fundo (%)",
       queue_controls_style: "Estilo de controles de fila",
+      tts_entity: "Entidade TTS",
+      announcement_presets: "Mensagens rápidas de anúncio",
+      add_preset: "Adicionar predefinição",
     },
     action_types: {
       menu: "Abrir um item do menu",
@@ -468,10 +512,17 @@ export default {
       remote_control: "Controle Remoto",
       tiny: "Tiny",
     },
+    dual_pane_options: {
+      none: "Nenhum (painel único)",
+    },
     always_collapsed_options: {
       standard: "Padrão",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Padrão",
+      landscape: "Paisagem",
     },
     appearance_options: {
       automatic: "Automático",
@@ -512,6 +563,12 @@ export default {
       "bottom left": "Fundo esquerda",
       "bottom right": "Fundo direita",
     },
+    menu_styles: {
+      hybrid: "Barra rápida + Mosaicos",
+      grid: "Mosaicos de ícones",
+      grouped: "Lista categorizada",
+      list: "Lista clássica",
+    },
   },
   card: {
     sections: {
@@ -536,11 +593,18 @@ export default {
       more_info: "Mais info",
       search: "Procurar",
       source: "Fonte",
+      sound_mode: "Modo de som",
+      announce: "Anunciar",
       remote_controls: "Controlo remoto",
       show_lyrics: "Letras",
       hide_lyrics: "Ocultar letras",
       full_screen: "Ecrã inteiro",
       exit_full_screen: "Sair do ecrã inteiro",
+      crossfade: "Transição suave",
+      autoplay: "Reprodução automática",
+      night_mode: "Modo noturno",
+      speech_enhancement: "Melhoria de voz",
+      loudness: "Sonoridade",
       transfer_queue: "Transferir fila",
       main_menu: "Menu Principal",
       group_players: "Leitores",
@@ -553,6 +617,11 @@ export default {
       active: "(Ativo)",
       set_active_entity: "Definir como entidade ativa",
       active_entity: "Entidade ativa",
+      section_media: "Multimédia",
+      section_playback: "Reprodução",
+      section_device: "Dispositivo",
+      section_display: "Visualização",
+      section_actions: "Ações",
     },
     remote: {
       title: "Controlo remoto",
@@ -565,6 +634,20 @@ export default {
       menu: "Menu",
       home: "Início",
       power: "Ligar/Desligar",
+    },
+    announce: {
+      title: "Anunciar",
+      placeholder: "Escreva um anúncio...",
+      message_label: "Mensagem do anúncio",
+      send: "Enviar anúncio",
+      sending: "A enviar...",
+      sent: "Anúncio enviado",
+      error: "Falha ao enviar anúncio",
+      targets: "Altifalantes",
+      all_speakers: "Todos os altifalantes",
+      presets: "Mensagens rápidas",
+      no_tts_entity:
+        "Nenhuma entidade TTS encontrada. Configure uma no separador Comportamento ou adicione uma integração TTS no Home Assistant.",
     },
     grouping: {
       title: "Leitores",
@@ -623,6 +706,9 @@ export default {
     move_down: "Descer",
     move_next: "Passar para seguinte",
     remove: "Remover da fila",
+    clear_queue: "Limpar fila seguinte",
+    albums: "Álbuns",
+    top_tracks: "Principais faixas",
     drag_to_reorder: "Arrastar para reordenar",
     added: "Adicionado!",
     added_to_playlist: "Adicionado à playlist!",

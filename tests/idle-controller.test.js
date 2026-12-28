@@ -46,6 +46,7 @@ function createMockHost(overrides = {}) {
     _showEntityOptions: false,
     _showGrouping: false,
     _showSourceList: false,
+    _showSoundModeList: false,
     _showTransferQueue: false,
     _showResolvedEntities: false,
     _showRemoteControl: false,
@@ -142,6 +143,27 @@ describe("IdleController & Pure Idle Helpers", () => {
     it("returns dismiss: false, reset: false for search card mode when dismiss_search_on_play is false", () => {
       const result = getSearchDismissBehavior({ dismiss_search_on_play: false }, "search");
       assert.deepStrictEqual(result, { shouldDismiss: false, shouldReset: false });
+    });
+
+    it("returns dismiss: false, reset: false for up_next mode regardless of dismiss_search_on_play", () => {
+      assert.deepStrictEqual(getSearchDismissBehavior({}, "up_next"), {
+        shouldDismiss: false,
+        shouldReset: false,
+      });
+      assert.deepStrictEqual(
+        getSearchDismissBehavior({ dismiss_search_on_play: true }, "up_next"),
+        {
+          shouldDismiss: false,
+          shouldReset: false,
+        }
+      );
+      assert.deepStrictEqual(
+        getSearchDismissBehavior({ dismiss_search_on_play: false }, "up_next"),
+        {
+          shouldDismiss: false,
+          shouldReset: false,
+        }
+      );
     });
 
     it("handles null or undefined config safely", () => {
@@ -398,6 +420,8 @@ describe("IdleController & Pure Idle Helpers", () => {
         _idleScreen: "search",
         _showGrouping: true,
         _showSourceList: true,
+        _showSoundModeList: true,
+        _showAnnounceSheet: true,
         _showTransferQueue: true,
         _showResolvedEntities: true,
       });
@@ -409,6 +433,8 @@ describe("IdleController & Pure Idle Helpers", () => {
       assert.strictEqual(mockHost._showEntityOptions, true);
       assert.strictEqual(mockHost._showGrouping, false);
       assert.strictEqual(mockHost._showSourceList, false);
+      assert.strictEqual(mockHost._showSoundModeList, false);
+      assert.strictEqual(mockHost._showAnnounceSheet, false);
       assert.strictEqual(mockHost._showTransferQueue, false);
       assert.strictEqual(mockHost._showResolvedEntities, false);
       assert.strictEqual(mockHost._showSearchSheetInOptions.mock.calls.length, 1);

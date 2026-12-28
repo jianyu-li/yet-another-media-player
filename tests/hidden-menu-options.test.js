@@ -194,6 +194,23 @@ describe("Entity-Specific Hidden Menu Options", () => {
       assert.equal(card._isMenuOptionHidden("full_screen"), true);
     });
 
+    it("supports announce canonical aliases", () => {
+      card.setConfig({
+        type: "custom:yet-another-media-player",
+        entities: [
+          {
+            entity: "media_player.living_room",
+            hidden_menu_options: ["announcements"],
+          },
+        ],
+      });
+
+      card._selectedIndex = 0;
+      assert.equal(card._isMenuOptionHidden("announce"), true);
+      assert.equal(card._isMenuOptionHidden("announcement"), true);
+      assert.equal(card._isMenuOptionHidden("announcements"), true);
+    });
+
     it("returns false for undefined, null, or unknown options", () => {
       card.setConfig({
         type: "custom:yet-another-media-player",
@@ -302,6 +319,20 @@ describe("Entity-Specific Hidden Menu Options", () => {
   });
 
   describe("renderMainMenu with hidden_menu_options", () => {
+    /**
+     * Recursively collect string values from a Lit TemplateResult tree.
+     * @param {any} node
+     * @returns {string[]}
+     */
+    const collectTemplateStrings = (node) => {
+      if (typeof node === "string") return [node];
+      if (Array.isArray(node)) return node.flatMap(collectTemplateStrings);
+      if (node && typeof node === "object" && Array.isArray(node.values)) {
+        return node.values.flatMap(collectTemplateStrings);
+      }
+      return [];
+    };
+
     it("renders all items when hidden_menu_options is empty", () => {
       card.setConfig({
         type: "custom:yet-another-media-player",
@@ -309,14 +340,24 @@ describe("Entity-Specific Hidden Menu Options", () => {
       });
       card._canShowTransferQueueOption = () => true;
       card._hasRemoteControlSupport = () => true;
+      card._getTtsEntity = () => "tts.piper";
       card._renderGroupingMenuOption = () => null;
 
-      const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false);
+      const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
       assert.ok(templateResult !== null && typeof templateResult === "object");
-      // When menuOnlyActions is empty, exactly 1 `nothing` symbol is produced for that slot.
-      // All menu items themselves are rendered (no nothing symbols from menu items).
-      const nothingSymbols = templateResult.values.filter((v) => typeof v === "symbol");
-      assert.equal(nothingSymbols.length, 1);
+      const labels = collectTemplateStrings(templateResult);
+      for (const expected of [
+        "More Info",
+        "Search",
+        "Source",
+        "Sound Mode",
+        "Remote",
+        "Announce",
+        "Lyrics",
+        "Full Screen",
+      ]) {
+        assert.ok(labels.includes(expected), `Expected menu to include '${expected}'`);
+      }
     });
 
     it("hides more_info, search, and source when configured in hidden_menu_options", () => {
@@ -331,13 +372,67 @@ describe("Entity-Specific Hidden Menu Options", () => {
       });
       card._canShowTransferQueueOption = () => true;
       card._hasRemoteControlSupport = () => true;
+      card._getTtsEntity = () => "tts.piper";
       card._renderGroupingMenuOption = () => null;
 
-      const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false);
+      const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
       assert.ok(templateResult !== null && typeof templateResult === "object");
-      // more_info, search, and source slots should contain the Lit `nothing` symbol, plus 1 for empty menuOnlyActions
-      const nothingSymbols = templateResult.values.filter((v) => typeof v === "symbol");
-      assert.equal(nothingSymbols.length, 4);
+      const labels = collectTemplateStrings(templateResult);
+      assert.ok(!labels.includes("More Info"));
+      assert.ok(!labels.includes("Search"));
+      assert.ok(!labels.includes("Source"));
+      assert.ok(labels.includes("Sound Mode"));
+      assert.ok(labels.includes("Announce"));
+    });
+
+    it("hides sound_mode when configured in hidden_menu_options", () => {
+      card.setConfig({
+        type: "custom:yet-another-media-player",
+        entities: [
+          {
+            entity: "media_player.living_room",
+            hidden_menu_options: ["sound_mode"],
+          },
+        ],
+      });
+      card._canShowTransferQueueOption = () => true;
+      card._hasRemoteControlSupport = () => true;
+      card._getTtsEntity = () => "tts.piper";
+      card._renderGroupingMenuOption = () => null;
+
+      const templateResult = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
+      assert.ok(templateResult !== null && typeof templateResult === "object");
+      const labels = collectTemplateStrings(templateResult);
+      assert.ok(!labels.includes("Sound Mode"));
+      assert.ok(labels.includes("Source"));
+      assert.ok(labels.includes("Announce"));
+    });
+
+    it("hides announce when configured in hidden_menu_options or when no TTS entity exists", () => {
+      card.setConfig({
+        type: "custom:yet-another-media-player",
+        entities: [
+          {
+            entity: "media_player.living_room",
+            hidden_menu_options: ["announce"],
+          },
+        ],
+      });
+      card._canShowTransferQueueOption = () => true;
+      card._hasRemoteControlSupport = () => true;
+      card._getTtsEntity = () => "tts.piper";
+      card._renderGroupingMenuOption = () => null;
+
+      const hiddenByConfig = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
+      assert.ok(!collectTemplateStrings(hiddenByConfig).includes("Announce"));
+
+      card.setConfig({
+        type: "custom:yet-another-media-player",
+        entities: ["media_player.living_room"],
+      });
+      card._getTtsEntity = () => null;
+      const hiddenByNoTts = renderMainMenu.call(card, ["HDMI 1"], [], false, ["Stereo", "Movie"]);
+      assert.ok(!collectTemplateStrings(hiddenByNoTts).includes("Announce"));
     });
   });
 });

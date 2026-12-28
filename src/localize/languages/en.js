@@ -93,9 +93,20 @@ export default {
         description:
           "Ultra-compact single-row player bar with artwork, title, artist, and quick controls.",
       },
+      landscape: {
+        label: "Land Ho!",
+        description:
+          "A wide two-column landscape layout with modern controls, timestamps, and adaptive details for tablets.",
+      },
+      i_challenge_you_to: {
+        label: "I Challenge You To...",
+        description:
+          "A dual-pane layout pairing a modern player with a side-by-side Music Assistant search card, scaled-contain artwork, and centered details.",
+      },
     },
     placeholders: {
       search: "Search music...",
+      announcement_preset: "Add a quick announcement preset...",
     },
     sections: {
       artwork: {
@@ -138,6 +149,11 @@ export default {
         lyrics: {
           title: "Lyrics",
           description: "Configure how lyrics are displayed and when they appear.",
+        },
+        announcements: {
+          title: "Announcements",
+          description:
+            "Configure spoken TTS announcements and optional quick-message preset buttons.",
         },
       },
       look_and_feel: {
@@ -204,6 +220,10 @@ export default {
         "Choose how the card is displayed: Standard (full card), Mini (compact collapsed card), or Tiny (single-row bar).",
       disable_mini_menu:
         "Revert to standard lists instead of using the new mini grid menus in Always Collapsed mode.",
+      menu_style: "Choose how the main options menu is organized.",
+      menu_quick_bar:
+        "Choose which menu options or custom actions appear in the top Quick Bar. Leave empty to show all options as tiles.",
+      only_available_hybrid_menu: "Only available when Menu Style is set to Quick Bar + Tiles",
       idle_screen: "Choose which screen to display automatically when the card becomes idle.",
       hide_controls: "Select buttons to hide from the persistent playback controls row.",
       hide_remote_buttons: "Select buttons to hide from the Remote Control overlay.",
@@ -260,6 +280,14 @@ export default {
         "Specify how many columns to use in the card view. Artwork will scale automatically.",
       card_type:
         "Choose the card mode. 'Default' is the standard media player. 'Dedicated Search' makes the card a permanent search interface.",
+      card_layout:
+        "Choose between the default stacked layout and a two-column landscape layout for wide screens and tablets.",
+      dual_pane:
+        "Show a second identically sized pane to the right of the card using any card type",
+      dual_pane_same_type:
+        "Both panes currently use the same card type. Choose a different secondary card type or configure separate entities in YAML.",
+      dual_pane_main_width:
+        "Percentage of the card width allocated to the main pane in dual-pane mode (20%–80%, default: 50%). The side pane uses the remaining width.",
       queue_controls_style:
         "Choose between a drag handle or classic movement buttons for the queue.",
       always_show_lyrics: "Automatically open the lyrics view when the page is refreshed.",
@@ -269,6 +297,10 @@ export default {
         "Shift the lyrics highlight timing. Positive values speed it up, negative values slow it down (default: 0).",
       lrclib_url:
         "Custom LRCLIB lyrics API base URL (defaults to https://lrclib.net). Useful for self-hosted instances.",
+      music_assistant_username:
+        "Optional Music Assistant username passed to search, library, queue, and playback actions for multi-user provider filtering (supports templates).",
+      entity_music_assistant_username:
+        "Optional Music Assistant username override for this entity (falls back to the card-level setting; supports templates).",
       background_fade:
         "Adjust the background fade and dimming opacity of the overlay (0% for transparent artwork, 100% for solid background).",
       lyrics_background_fade:
@@ -288,6 +320,8 @@ export default {
         "Press and hold the track title to open the volume overlay and adjust the volume.",
       font_color_helper:
         "Customize text and icon colors. Accepts hex, CSS names, rgba, or templates (default: theme color).",
+      tts_entity: "Text-to-Speech entity used to speak announcements (leave blank to auto-detect).",
+      announcement_presets: "One-tap quick messages shown inside the Announcement sheet.",
     },
     titles: {
       edit_entity: "Edit Entity",
@@ -327,6 +361,8 @@ export default {
       hide_reorder_progress_toggle: "Hide Re-ordering Progress",
       always_collapsed: "Always Collapsed",
       disable_mini_menu: "Disable mini grid menus",
+      menu_style: "Menu Style",
+      menu_quick_bar: "Quick Bar Favorites",
       expand_on_search: "Expand on Search",
       script_var: "Script Variable (yamp_entity)",
       use_ma_template: "Use template for Music Assistant Entity",
@@ -340,6 +376,7 @@ export default {
       lyrics_source: "Lyrics Source",
       lyrics_pre_roll: "Lyrics Pre-Roll (seconds)",
       lrclib_url: "LRCLIB API URL",
+      music_assistant_username: "Music Assistant Username",
       background_fade: "Background Fade",
       lyrics_background_fade: "Lyrics Background Fade",
       blurred_artwork: "Blurred Artwork",
@@ -407,12 +444,18 @@ export default {
       search_view: "Search Result View",
       search_card_columns: "Card Columns",
       card_type: "Card Type",
+      card_layout: "Card Layout",
+      dual_pane: "Dual Pane",
+      dual_pane_main_width: "Main Pane Width (%)",
       queue_controls_style: "Queue Controls Style",
       appearance: "Appearance",
       no_artwork_option: "No Artwork",
       details_alignment: "Details Alignment",
       background_fade: "Background Fade (%)",
       lyrics_background_fade: "Lyrics Background Fade (%)",
+      tts_entity: "TTS Entity",
+      announcement_presets: "Quick Announcement Presets",
+      add_preset: "Add preset",
     },
     action_types: {
       menu: "Open a Card Menu Item",
@@ -469,10 +512,17 @@ export default {
       remote_control: "Remote Control",
       tiny: "Tiny",
     },
+    dual_pane_options: {
+      none: "None (Single Pane)",
+    },
     always_collapsed_options: {
       standard: "Standard",
       mini: "Mini",
       tiny: "Tiny",
+    },
+    card_layout_options: {
+      standard: "Standard",
+      landscape: "Landscape",
     },
     queue_controls_style_options: {
       drag_handle: "Drag Handle",
@@ -517,6 +567,12 @@ export default {
       "bottom left": "Bottom Left",
       "bottom right": "Bottom Right",
     },
+    menu_styles: {
+      hybrid: "Quick Bar + Tiles",
+      grid: "Icon Tiles",
+      grouped: "Categorized List",
+      list: "Classic List",
+    },
   },
   card: {
     sections: {
@@ -541,11 +597,18 @@ export default {
       more_info: "More Info",
       search: "Search",
       source: "Source",
+      sound_mode: "Sound Mode",
+      announce: "Announce",
       remote_controls: "Remote",
       show_lyrics: "Lyrics",
       hide_lyrics: "Hide Lyrics",
       full_screen: "Full Screen",
       exit_full_screen: "Exit Full Screen",
+      crossfade: "Crossfade",
+      autoplay: "Autoplay",
+      night_mode: "Night Mode",
+      speech_enhancement: "Speech Enhancement",
+      loudness: "Loudness",
       transfer_queue: "Transfer Queue",
       main_menu: "Main Menu",
       group_players: "Players",
@@ -558,6 +621,11 @@ export default {
       active: "(Active)",
       set_active_entity: "Set as active entity",
       active_entity: "Active entity",
+      section_media: "Media",
+      section_playback: "Playback",
+      section_device: "Device",
+      section_display: "Display",
+      section_actions: "Actions",
     },
     remote: {
       title: "Remote Control",
@@ -570,6 +638,20 @@ export default {
       menu: "Menu",
       home: "Home",
       power: "Power",
+    },
+    announce: {
+      title: "Announce",
+      placeholder: "Type an announcement...",
+      message_label: "Announcement message",
+      send: "Send announcement",
+      sending: "Sending...",
+      sent: "Announcement sent",
+      error: "Failed to send announcement",
+      targets: "Speakers",
+      all_speakers: "All Speakers",
+      presets: "Quick Messages",
+      no_tts_entity:
+        "No TTS entity found. Configure one in the Behavior tab or add a TTS integration in Home Assistant.",
     },
     grouping: {
       title: "Players",
@@ -628,6 +710,9 @@ export default {
     move_down: "Move Down",
     move_next: "Move to Next",
     remove: "Remove from Queue",
+    clear_queue: "Clear Up Next",
+    albums: "Albums",
+    top_tracks: "Top Tracks",
     drag_to_reorder: "Drag to reorder",
     added: "Added to queue!",
     added_to_playlist: "Added to playlist!",

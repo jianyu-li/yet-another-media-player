@@ -243,4 +243,59 @@ describe("lyrics-parser (parseLrc)", () => {
       assert.equal(result[1].text, "Line 2");
     });
   });
+
+  describe("Enhanced LRC (Inline Word/Syllable Timestamps)", () => {
+    it("strips <mm:ss.xx> word-level timestamps and collapses extra spaces", () => {
+      const lrc =
+        "[00:02.84]<00:02.84>Oh, <00:03.28> <00:03.48>someday <00:03.89><00:04.29>yet <00:05.74><00:06.31>he'll <00:06.51><00:06.63>begin <00:07.36><00:07.48>his <00:07.88><00:08.05>life <00:08.45> <00:08.49>again<00:10.55>";
+      const result = parseLrc(lrc);
+      assert.equal(result.length, 1);
+      assert.equal(result[0].time, 2.84);
+      assert.equal(result[0].text, "Oh, someday yet he'll begin his life again");
+    });
+
+    it("preserves words split by syllable-level inline timestamps", () => {
+      const lrc = "[00:05.00]<00:05.00>some<00:05.20>day <00:05.50>yet<00:05.90>";
+      const result = parseLrc(lrc);
+      assert.equal(result.length, 1);
+      assert.equal(result[0].time, 5);
+      assert.equal(result[0].text, "someday yet");
+    });
+
+    it("supports colon separators and 1- to 3-digit fractions in inline timestamps", () => {
+      const lrc = "[00:03.5]<00:03:5>Hello <00:04.125>world <00:05>again";
+      const result = parseLrc(lrc);
+      assert.equal(result.length, 1);
+      assert.equal(result[0].time, 3.5);
+      assert.equal(result[0].text, "Hello world again");
+    });
+
+    it("uses the first inline timestamp when a line has no [mm:ss.xx] prefix", () => {
+      const lrc = "<00:04.50>Only <00:05.00>inline <00:05.50>tags";
+      const result = parseLrc(lrc);
+      assert.equal(result.length, 1);
+      assert.equal(result[0].time, 4.5);
+      assert.equal(result[0].text, "Only inline tags");
+    });
+
+    it("filters out lines containing only inline timestamps", () => {
+      const lrc = `
+        [00:02.00]<00:02.00>First line
+        [00:04.00]<00:04.00><00:05.00>
+        <00:06.00>
+        [00:07.00]<00:07.00>Second line
+      `;
+      const result = parseLrc(lrc);
+      assert.equal(result.length, 2);
+      assert.equal(result[0].text, "First line");
+      assert.equal(result[1].text, "Second line");
+    });
+
+    it("does not strip non-timestamp angle-bracket text", () => {
+      const lrc = "[00:03.00] I <3 you <Chorus>";
+      const result = parseLrc(lrc);
+      assert.equal(result.length, 1);
+      assert.equal(result[0].text, "I <3 you <Chorus>");
+    });
+  });
 });

@@ -1,10 +1,12 @@
 import { html, nothing } from "lit";
 import {
   isMusicAssistantEntity,
+  isMusicAssistantMediaUri,
   applyHostnameToUrl,
   isValidArtworkUrl,
   getCachedSecureThumbnail,
   getMediaPlayerEntityIds,
+  unwrapMassQueueCommandResponse,
 } from "./yamp-utils.js";
 import { localize } from "./localize/localize.js";
 import { playMedia } from "./services/ha-media-services.js";
@@ -27,8 +29,25 @@ export const ALLOWED_MEDIA_TYPES = [
   "audiobook",
 ];
 
+const MA_PLAY_MEDIA_TYPES = new Set([...ALLOWED_MEDIA_TYPES, "folder"]);
+
 export function isTrack(item) {
   return item && (item.media_class === "track" || item.media_content_type === "track");
+}
+
+/**
+ * Checks whether an item's comma-separated artist string matches the target artist (case-insensitive).
+ * @param {string | null | undefined} itemArtist
+ * @param {string | null | undefined} targetArtist
+ * @returns {boolean}
+ */
+export function matchesArtistName(itemArtist, targetArtist) {
+  if (typeof itemArtist !== "string" || typeof targetArtist !== "string") return false;
+  const raw = itemArtist.trim().toLowerCase();
+  const target = targetArtist.trim().toLowerCase();
+  if (!raw || !target) return false;
+  if (raw === target) return true;
+  return raw.split(/\s*,\s*/).some((part) => part === target);
 }
 
 export function isRadio(item) {
@@ -281,7 +300,7 @@ export async function isAiRadioAvailable(hass, entityId = null) {
       return_response: true,
     };
     const res = await hass.connection.sendMessagePromise(message);
-    const stations = res?.response?.response || res?.response || res?.result;
+    const stations = unwrapMassQueueCommandResponse(res);
     cachedAiRadioAvailable = Array.isArray(stations);
     cachedAiRadioAvailableTs = now;
     return cachedAiRadioAvailable;
@@ -327,9 +346,8 @@ export async function getAiRadioShows(hass, entityId = null, query = "") {
         .catch(() => null),
     ]);
 
-    const rawStations =
-      stationsRes?.response?.response || stationsRes?.response || stationsRes?.result;
-    const rawHosts = hostsRes?.response?.response || hostsRes?.response || hostsRes?.result;
+    const rawStations = unwrapMassQueueCommandResponse(stationsRes);
+    const rawHosts = unwrapMassQueueCommandResponse(hostsRes);
 
     if (!Array.isArray(rawStations)) return [];
 
@@ -1181,6 +1199,8 @@ export async function searchMedia(
     return { results: shows, usedMusicAssistant: true };
   }
 
+  const username = typeof searchParams?.username === "string" ? searchParams.username.trim() : "";
+
   const configEntryId = await getMusicAssistantConfigEntryId(hass, entityId);
   // Try Music Assistant search if we have a config entry
   if (configEntryId) {
@@ -1202,6 +1222,7 @@ export async function searchMedia(
                   media_type: mt,
                   favorite: true,
                   search: query,
+                  ...(username ? { username } : {}),
                 }),
                 return_response: true,
               };
@@ -1254,6 +1275,7 @@ export async function searchMedia(
             service_data: /** @type {Record<string, any>} */ ({
               ...(configEntryId && configEntryId !== "auto" && { config_entry_id: configEntryId }),
               media_type: mediaType,
+              ...(username ? { username } : {}),
               // favorite param omitted to get ALL items
             }),
             return_response: true,
@@ -1293,6 +1315,7 @@ export async function searchMedia(
       const serviceData = /** @type {Record<string, any>} */ ({
         name: searchQuery,
         ...(configEntryId && configEntryId !== "auto" && { config_entry_id: configEntryId }),
+        ...(username ? { username } : {}),
       });
       const searchLimit = resolveLimitValue(searchResultsLimit, {
         cap: mediaType === "all" ? 8 : undefined,
@@ -1350,7 +1373,12 @@ export async function searchMedia(
           }
         }
 
-        return { results: flatResults, usedMusicAssistant: true };
+        const finalResults =
+          searchParams.exactArtistMatch && searchParams.artist
+            ? flatResults.filter((item) => matchesArtistName(item.artist, searchParams.artist))
+            : flatResults;
+
+        return { results: finalResults, usedMusicAssistant: true };
       }
     } catch (error) {
       console.error("yamp: Error in searchMedia:", error);
@@ -1388,6 +1416,7 @@ export async function getRecentlyPlayed(
   if (!configEntryId) {
     return { results: [], usedMusicAssistant: false };
   }
+  const username = typeof options?.username === "string" ? options.username.trim() : "";
   const onChunk = typeof options.onChunk === "function" ? options.onChunk : null;
   const fetchMediaType = async (mt, limitArgs = {}) => {
     const message = {
@@ -1398,6 +1427,7 @@ export async function getRecentlyPlayed(
         ...(configEntryId && configEntryId !== "auto" && { config_entry_id: configEntryId }),
         media_type: mt,
         order_by: "last_played_desc",
+        ...(username ? { username } : {}),
       }),
       return_response: true,
     };
@@ -1459,6 +1489,7 @@ export async function getFavorites(
     return { results: [], usedMusicAssistant: false };
   }
 
+  const username = typeof options?.username === "string" ? options.username.trim() : "";
   const onChunk = typeof options.onChunk === "function" ? options.onChunk : null;
   const fetchFavoritesForType = async (type) => {
     const message = {
@@ -1469,6 +1500,7 @@ export async function getFavorites(
         ...(configEntryId && configEntryId !== "auto" && { config_entry_id: configEntryId }),
         media_type: type,
         favorite: true,
+        ...(username ? { username } : {}),
       }),
       return_response: true,
     };
@@ -1551,26 +1583,80 @@ async function fallbackToMediaPlayerSearch(hass, entityId, query, mediaType, sea
   return results;
 }
 
-export function playSearchedMedia(hass, entityId, item) {
+/**
+ * Plays media selected from search results, routing AI radio shows and Music Assistant
+ * requests (when a Music Assistant username is supplied) to the appropriate service.
+ * @param {any} hass
+ * @param {string} entityId
+ * @param {any} item
+ * @param {{ username?: string | null, isMusicAssistant?: boolean, enqueue?: string }} [options]
+ * @returns {Promise<any>}
+ */
+export function playSearchedMedia(hass, entityId, item, options = {}) {
   if (
     item &&
     (item.is_ai_radio || item.media_content_type === "show" || item.media_class === "show")
   ) {
     return playAiRadioStation(hass, entityId, item.station_id || item.item_id);
   }
-  return playMedia(hass, entityId, item.media_content_id, item.media_content_type);
+  const username = typeof options?.username === "string" ? options.username.trim() : "";
+  const isMaTarget =
+    Boolean(options?.isMusicAssistant) ||
+    isMusicAssistantMediaUri(item?.media_content_id) ||
+    isMusicAssistantEntity(hass?.states?.[entityId]);
+  if (username && isMaTarget && hass?.services?.music_assistant && hass?.callService) {
+    /** @type {Record<string, any>} */
+    const playParams = {
+      entity_id: entityId,
+      media_id: item.media_content_id,
+      username,
+    };
+    if (item?.media_content_type && MA_PLAY_MEDIA_TYPES.has(item.media_content_type)) {
+      playParams.media_type = item.media_content_type;
+    }
+    if (options?.enqueue) {
+      playParams.enqueue = options.enqueue;
+    }
+    return hass.callService("music_assistant", "play_media", playParams);
+  }
+  return playMedia(
+    hass,
+    entityId,
+    item.media_content_id,
+    item.media_content_type,
+    options?.enqueue
+  );
 }
 
-// Check if a track is favorited in Music Assistant
+/**
+ * Check if a track is favorited in Music Assistant.
+ * @param {any} hass
+ * @param {string} mediaContentId
+ * @param {string | null} [entityId]
+ * @param {string | null} [trackName]
+ * @param {string | null} [artistName]
+ * @param {number} [searchResultsLimit]
+ * @param {{ disableMassQueue?: boolean, username?: string | null }} [options]
+ * @returns {Promise<boolean>}
+ */
 export async function isTrackFavorited(
   hass,
   mediaContentId,
   entityId = null,
   trackName = null,
   artistName = null,
-  searchResultsLimit = 20
+  searchResultsLimit = 20,
+  options = {}
 ) {
   if (!mediaContentId) {
+    return false;
+  }
+
+  if (
+    typeof mediaContentId === "string" &&
+    mediaContentId.includes("://") &&
+    !isMusicAssistantMediaUri(mediaContentId)
+  ) {
     return false;
   }
 
@@ -1597,41 +1683,44 @@ export async function isTrackFavorited(
     }
 
     // Strategy 1: Direct targeted item lookup by URI via mass_queue integration (O(1) local DB lookup)
-    const mqConfigEntryId = await getMassQueueConfigEntryId(hass, targetEntityId);
-    if (mqConfigEntryId && mediaContentId.includes("://")) {
-      try {
-        const trackMsg = {
-          type: "call_service",
-          domain: "mass_queue",
-          service: "send_command",
-          service_data: {
-            command: "music/item_by_uri",
-            data: { uri: mediaContentId },
-            ...(mqConfigEntryId &&
-              mqConfigEntryId !== "auto" && { config_entry_id: mqConfigEntryId }),
-          },
-          return_response: true,
-        };
-        const trackRes = await hass.connection.sendMessagePromise(trackMsg);
-        const item = trackRes?.response?.response || trackRes?.response || trackRes?.result;
-        if (item && typeof item === "object") {
-          const fav =
-            typeof item.favorite === "boolean"
-              ? item.favorite
-              : typeof item.is_favorite === "boolean"
-                ? item.is_favorite
-                : null;
-          if (fav !== null) {
-            return fav;
+    if (options?.disableMassQueue !== true && isMusicAssistantMediaUri(mediaContentId)) {
+      const mqConfigEntryId = await getMassQueueConfigEntryId(hass, targetEntityId);
+      if (mqConfigEntryId) {
+        try {
+          const trackMsg = {
+            type: "call_service",
+            domain: "mass_queue",
+            service: "send_command",
+            service_data: {
+              command: "music/item_by_uri",
+              data: { uri: mediaContentId.trim() },
+              ...(mqConfigEntryId &&
+                mqConfigEntryId !== "auto" && { config_entry_id: mqConfigEntryId }),
+            },
+            return_response: true,
+          };
+          const trackRes = await hass.connection.sendMessagePromise(trackMsg);
+          const item = unwrapMassQueueCommandResponse(trackRes);
+          if (item && typeof item === "object") {
+            const fav =
+              typeof item.favorite === "boolean"
+                ? item.favorite
+                : typeof item.is_favorite === "boolean"
+                  ? item.is_favorite
+                  : null;
+            if (fav !== null) {
+              return fav;
+            }
           }
+        } catch (e) {
+          // Continue to fallback if mass_queue command fails
         }
-      } catch (e) {
-        // Continue to fallback if mass_queue command fails
       }
     }
 
     // Strategy 2: Targeted query to MA local library database (no external API calls)
     if (trackName || mediaContentId) {
+      const username = typeof options?.username === "string" ? options.username.trim() : "";
       try {
         const message = {
           type: "call_service",
@@ -1642,6 +1731,7 @@ export async function isTrackFavorited(
             media_type: "track",
             favorite: true,
             ...(trackName && { search: trackName.trim() }),
+            ...(username ? { username } : {}),
           }),
           return_response: true,
         };
