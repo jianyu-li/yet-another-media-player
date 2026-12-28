@@ -423,4 +423,94 @@ describe("2026.11.0 Code Review Fixes", () => {
       assert.equal(dismissCalled, true, "Fallback should call _dismissWithAnimation()");
     });
   });
+
+  describe("Overlay sheet opener symmetry and tiny-mode announce cleanup", () => {
+    it("resets all higher-precedence sibling sheet flags when opening source, sound mode, grouping, or search", () => {
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card.config = { entities: ["media_player.living_room"] };
+      card.hass = {
+        states: {
+          "media_player.living_room": { state: "playing", attributes: {} },
+        },
+      };
+      card.requestUpdate = () => {};
+      card.dispatchEvent = () => true;
+      card._searchController.checkAiRadioAvailability = async () => {};
+      card._searchController.doSearch = async () => {};
+      card._searchController.scheduleInitialFocus = () => {};
+
+      const setAllActive = () => {
+        card._showRemoteControl = true;
+        card._showGrouping = true;
+        card._showTransferQueue = true;
+        card._showResolvedEntities = true;
+        card._showSearchInSheet = true;
+        card._showAnnounceSheet = true;
+        card._showSoundModeList = true;
+        card._showSourceList = true;
+      };
+
+      setAllActive();
+      card._openSourceList();
+      assert.equal(card._showSourceList, true);
+      assert.equal(card._showRemoteControl, false);
+      assert.equal(card._showGrouping, false);
+      assert.equal(card._showTransferQueue, false);
+      assert.equal(card._showResolvedEntities, false);
+      assert.equal(card._showSearchInSheet, false);
+      assert.equal(card._showAnnounceSheet, false);
+      assert.equal(card._showSoundModeList, false);
+
+      setAllActive();
+      card._openSoundModeList();
+      assert.equal(card._showSoundModeList, true);
+      assert.equal(card._showRemoteControl, false);
+      assert.equal(card._showGrouping, false);
+      assert.equal(card._showSearchInSheet, false);
+      assert.equal(card._showSourceList, false);
+
+      setAllActive();
+      card._openGrouping();
+      assert.equal(card._showGrouping, true);
+      assert.equal(card._showRemoteControl, false);
+      assert.equal(card._showTransferQueue, false);
+      assert.equal(card._showResolvedEntities, false);
+      assert.equal(card._showSearchInSheet, false);
+      assert.equal(card._showAnnounceSheet, false);
+      assert.equal(card._showSoundModeList, false);
+      assert.equal(card._showSourceList, false);
+
+      setAllActive();
+      card._searchController.showSearchSheetInOptions("default");
+      assert.equal(card._showSearchInSheet, true);
+      assert.equal(card._showRemoteControl, false);
+      assert.equal(card._showGrouping, false);
+      assert.equal(card._showTransferQueue, false);
+      assert.equal(card._showResolvedEntities, false);
+      assert.equal(card._showAnnounceSheet, false);
+      assert.equal(card._showSoundModeList, false);
+      assert.equal(card._showSourceList, false);
+    });
+
+    it("clears pending announce timeout and invalidates request token in _clearMenuFlagsForTinyMode", () => {
+      const card = /** @type {any} */ (new YetAnotherMediaPlayerCard());
+      card._showAnnounceSheet = true;
+      card._announceStatus = "sent";
+      card._announceError = "previous error";
+      card._announceRequestToken = 5;
+      let timerFired = false;
+      card._announceStatusTimeout = setTimeout(() => {
+        timerFired = true;
+      }, 60000);
+
+      card._clearMenuFlagsForTinyMode();
+
+      assert.equal(card._showAnnounceSheet, false);
+      assert.equal(card._announceStatusTimeout, null);
+      assert.equal(card._announceStatus, "idle");
+      assert.equal(card._announceError, null);
+      assert.equal(card._announceRequestToken, 6);
+      assert.equal(timerFired, false);
+    });
+  });
 });
