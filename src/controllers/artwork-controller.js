@@ -413,7 +413,7 @@ export class ArtworkController {
       }
       const img = new window.Image();
       if (this.isExternalImageUrl(imgUrl)) {
-        img.crossOrigin = "Anonymous";
+        img.crossOrigin = "anonymous";
       }
       img.src = imgUrl;
       img.onload = function () {
@@ -489,7 +489,7 @@ export class ArtworkController {
 
     const img = new window.Image();
     if (this.isExternalImageUrl(url)) {
-      img.crossOrigin = "Anonymous";
+      img.crossOrigin = "anonymous";
     }
     img.src = url;
     img.onload = () => {

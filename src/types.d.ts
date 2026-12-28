@@ -1218,6 +1218,8 @@ export interface YetAnotherMediaPlayerCard {
   _getTtsEntity?: () => string | null;
   _openAnnounceSheet?: () => void;
   _closeAnnounceSheet?: () => void;
+  _clearAnnouncePendingState?: () => void;
+  _resetOverlaySheetFlags?: () => void;
   _toggleAnnounceTarget?: (entityId: string) => void;
   _toggleAllAnnounceTargets?: () => void;
   _sendAnnouncement?: (message?: string) => Promise<void>;

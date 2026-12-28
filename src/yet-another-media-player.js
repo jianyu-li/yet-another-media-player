@@ -6207,6 +6207,7 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
     if (this._showSourceList) this._showSourceList = false;
     if (this._showSoundModeList) this._showSoundModeList = false;
     if (this._showAnnounceSheet) this._showAnnounceSheet = false;
+    this._clearAnnouncePendingState();
     if (this._showTransferQueue) this._showTransferQueue = false;
     if (this._showResolvedEntities) this._showResolvedEntities = false;
     if (this._showSourceMenu) this._showSourceMenu = false;
@@ -6421,36 +6422,18 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
           }, 0);
           break;
         case "source":
-          this._idleScreenApplied = false;
-          this._showEntityOptions = true;
-          this._showSourceList = true;
-          this._showSoundModeList = false;
-          this._showAnnounceSheet = false;
-          this._showGrouping = false;
-          this.requestUpdate();
+          this._openSourceList();
           break;
         case "sound-mode":
         case "sound_mode":
-          this._idleScreenApplied = false;
-          this._showEntityOptions = true;
-          this._showSoundModeList = true;
-          this._showSourceList = false;
-          this._showAnnounceSheet = false;
-          this._showGrouping = false;
-          this.requestUpdate();
+          this._openSoundModeList();
           break;
         case "announce":
         case "announcement":
           this._openAnnounceSheet();
           break;
         case "main-menu":
-          this._showGrouping = false;
-          this._showSourceList = false;
-          this._showSoundModeList = false;
-          this._showAnnounceSheet = false;
-          this._showSearchInSheet = false;
-          this._showResolvedEntities = false;
-          this._showTransferQueue = false;
+          this._resetOverlaySheetFlags();
           await this._openEntityOptions();
           break;
         case "full-screen":
@@ -10163,12 +10146,34 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   // Deprecated: _triggerMoreInfo is replaced by _openMoreInfo for clarity.
 
 
+  _clearAnnouncePendingState() {
+    if (this._announceStatusTimeout) {
+      clearTimeout(this._announceStatusTimeout);
+      this._announceStatusTimeout = null;
+    }
+    this._announceRequestToken = (this._announceRequestToken || 0) + 1;
+    this._announceStatus = "idle";
+    this._announceError = null;
+  }
+
+  _resetOverlaySheetFlags() {
+    this._showGrouping = false;
+    this._showSourceList = false;
+    this._showSoundModeList = false;
+    this._showAnnounceSheet = false;
+    this._showSearchInSheet = false;
+    this._showResolvedEntities = false;
+    this._showTransferQueue = false;
+    this._showRemoteControl = false;
+    this._clearAnnouncePendingState();
+  }
+
   // Grouping Helper Methods 
   _openGrouping() {
     this._idleScreenApplied = false;
     this._showEntityOptions = true;  // ensure the overlay is visible
+    this._resetOverlaySheetFlags();
     this._showGrouping = true;       // show grouping sheet immediately
-    this._showAnnounceSheet = false;
     // Remember the actual group master for the current selection
     const currentId = this.currentEntityId;
     let masterId = currentId;
@@ -10317,14 +10322,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   _openRemoteControl() {
     this._idleScreenApplied = false;
     this._showEntityOptions = true;
+    this._resetOverlaySheetFlags();
     this._showRemoteControl = true;
-    this._showGrouping = false;
-    this._showSourceList = false;
-    this._showSoundModeList = false;
-    this._showAnnounceSheet = false;
-    this._showTransferQueue = false;
-    this._showSearchInSheet = false;
-    this._showResolvedEntities = false;
     this.requestUpdate();
   }
 
@@ -10444,10 +10443,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   _openSourceList() {
     this._idleScreenApplied = false;
     this._showEntityOptions = true;
+    this._resetOverlaySheetFlags();
     this._showSourceList = true;
-    this._showSoundModeList = false;
-    this._showAnnounceSheet = false;
-    this._showGrouping = false;
     this.requestUpdate();
   }
 
@@ -10465,10 +10462,8 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   _openSoundModeList() {
     this._idleScreenApplied = false;
     this._showEntityOptions = true;
+    this._resetOverlaySheetFlags();
     this._showSoundModeList = true;
-    this._showSourceList = false;
-    this._showAnnounceSheet = false;
-    this._showGrouping = false;
     this.requestUpdate();
   }
 
@@ -10490,38 +10485,19 @@ export class YetAnotherMediaPlayerCard extends QueueDragMixin(LitElement) {
   }
 
   _openAnnounceSheet() {
-    if (this._announceStatusTimeout) {
-      clearTimeout(this._announceStatusTimeout);
-      this._announceStatusTimeout = null;
-    }
-    this._announceRequestToken = (this._announceRequestToken || 0) + 1;
     this._idleScreenApplied = false;
     this._showEntityOptions = true;
+    this._resetOverlaySheetFlags();
     this._showAnnounceSheet = true;
-    this._showGrouping = false;
-    this._showSourceList = false;
-    this._showSoundModeList = false;
-    this._showSearchInSheet = false;
-    this._showResolvedEntities = false;
-    this._showTransferQueue = false;
-    this._showRemoteControl = false;
     this._announceMessage = "";
-    this._announceStatus = "idle";
-    this._announceError = null;
     const defaultTarget = this.currentEntityId || this.entityIds?.[0];
     this._announceTargets = defaultTarget ? [defaultTarget] : [];
     this.requestUpdate();
   }
 
   _closeAnnounceSheet() {
-    if (this._announceStatusTimeout) {
-      clearTimeout(this._announceStatusTimeout);
-      this._announceStatusTimeout = null;
-    }
-    this._announceRequestToken = (this._announceRequestToken || 0) + 1;
     this._showAnnounceSheet = false;
-    this._announceStatus = "idle";
-    this._announceError = null;
+    this._clearAnnouncePendingState();
     this.requestUpdate();
   }
 

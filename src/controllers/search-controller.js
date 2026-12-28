@@ -923,8 +923,18 @@ export class SearchController {
   }
 
   showSearchSheetInOptions(mode = "default") {
+    if (typeof this.host._resetOverlaySheetFlags === "function") {
+      this.host._resetOverlaySheetFlags();
+    } else {
+      this.host._showGrouping = false;
+      this.host._showSourceList = false;
+      this.host._showSoundModeList = false;
+      this.host._showAnnounceSheet = false;
+      this.host._showResolvedEntities = false;
+      this.host._showTransferQueue = false;
+      this.host._showRemoteControl = false;
+    }
     this.host._showSearchInSheet = true;
-    this.host._showAnnounceSheet = false;
     this.host._searchHeadersRetracted = false;
     this.host._searchHeaderOffset = 0;
     this.host._searchHeaderNaturalHeight = 0;
