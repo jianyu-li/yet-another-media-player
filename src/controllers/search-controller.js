@@ -1564,6 +1564,37 @@ export class SearchController {
     const currentLevel = this.host._searchHierarchy[this.host._searchHierarchy.length - 1];
     if (!currentLevel) return;
 
+    if (currentLevel.type === "artist" && this.host._searchMediaClassFilter === "track") {
+      if (this.host._searchLoading) return;
+      const displayedResults = this.getDisplaySearchResults();
+      const trackIds = displayedResults
+        .map((track) => track?.media_content_id || track?.uri)
+        .filter((id) => typeof id === "string" && id.trim().length > 0);
+
+      if (trackIds.length === 0) {
+        this.host._searchError = localize("search.play_collection_error");
+        this.host.requestUpdate();
+        return;
+      }
+
+      const collectionToken = currentLevel.uri || currentLevel.name;
+      this.host._loadingSearchRowMenuId = collectionToken;
+      this.host.requestUpdate();
+
+      try {
+        const item = {
+          media_content_id: trackIds.length === 1 ? trackIds[0] : trackIds,
+          media_content_type: "track",
+          loading_id: collectionToken,
+        };
+        await this.playMediaFromSearch(item);
+      } finally {
+        this.host._loadingSearchRowMenuId = null;
+        this.host.requestUpdate();
+      }
+      return;
+    }
+
     const collectionToken = currentLevel.uri || currentLevel.name;
     this.host._loadingSearchRowMenuId = collectionToken;
     this.host.requestUpdate();
@@ -1675,7 +1706,11 @@ export class SearchController {
     this.host._mediaSessionManager?.startPlaybackGesture(targetEntityId);
     this.host._searchError = "";
 
-    this.host._loadingSearchRowMenuId = item?.media_content_id || item?.uri || null;
+    this.host._loadingSearchRowMenuId =
+      item?.loading_id ||
+      (Array.isArray(item?.media_content_id) ? null : item?.media_content_id) ||
+      item?.uri ||
+      null;
     this.host.requestUpdate();
 
     let playbackStarted;
