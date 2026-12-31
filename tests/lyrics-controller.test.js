@@ -1346,6 +1346,204 @@ describe("LyricsController & Lyric Helpers", () => {
           dateMock.mock.restore();
         }
       });
+
+      it("prefers mass_queue.get_track_lyrics (v1.1.0+) with lyrics_type='all' and forwards username when supported", async () => {
+        const { getMassQueueConfigEntryId } = await import("../src/search-sheet.js");
+        let fakeNow = Date.now() + 360_000;
+        const dateMock = mock.method(Date, "now", () => fakeNow);
+        await getMassQueueConfigEntryId({ services: {} });
+
+        const wsCalls = /** @type {any[]} */ ([]);
+        mockHost.hass = {
+          user: { is_admin: true },
+          services: {
+            mass_queue: {
+              get_track_lyrics: {
+                fields: {
+                  config_entry_id: {},
+                  uri: {},
+                  lyrics_type: {},
+                  username: {},
+                },
+              },
+            },
+          },
+          connection: {
+            sendMessagePromise: async (/** @type {any} */ msg) => {
+              wsCalls.push(msg);
+              if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+                return [{ entry_id: "mq_entry_v110" }];
+              }
+              if (msg.type === "call_service" && msg.service === "get_track_lyrics") {
+                return {
+                  response: {
+                    lyrics: "Plain line 1\nPlain line 2",
+                    lrc_lyrics: "[00:05.50] Synced v1.1.0 line",
+                    parsed_lrc_lyrics: { 5.5: "Synced v1.1.0 line" },
+                  },
+                };
+              }
+              return {};
+            },
+          },
+        };
+        mockHost._isMassQueueIntegrationAvailable = async () => true;
+        mockHost._resolveMusicAssistantUsername = async () => "alice";
+        mockHost.config = { lyrics_source: "mass" };
+        mockHost.currentEntityId = "media_player.ma_bedroom";
+
+        try {
+          const controller = new LyricsController(/** @type {any} */ (mockHost));
+          const token = Symbol("token_v110");
+          controller.currentFetchToken = token;
+
+          const result = await controller.getMassLyrics(
+            /** @type {any} */ ({ attributes: { media_content_id: "library://track/999" } }),
+            token
+          );
+
+          assert.strictEqual(result?.length, 1);
+          assert.strictEqual(result?.[0]?.text, "Synced v1.1.0 line");
+          assert.strictEqual(result?.[0]?.time, 5.5);
+          const serviceCalls = wsCalls.filter((c) => c.type === "call_service");
+          assert.strictEqual(serviceCalls.length, 1);
+          assert.strictEqual(serviceCalls[0].service, "get_track_lyrics");
+          assert.deepStrictEqual(serviceCalls[0].service_data, {
+            config_entry_id: "mq_entry_v110",
+            uri: "library://track/999",
+            lyrics_type: "all",
+            username: "alice",
+          });
+        } finally {
+          fakeNow += 60_000;
+          await getMassQueueConfigEntryId({ services: {} });
+          dateMock.mock.restore();
+        }
+      });
+
+      it("falls back to plain lyrics when mass_queue.get_track_lyrics has no lrc_lyrics and returns [] when empty", async () => {
+        const { getMassQueueConfigEntryId } = await import("../src/search-sheet.js");
+        let fakeNow = Date.now() + 480_000;
+        const dateMock = mock.method(Date, "now", () => fakeNow);
+        await getMassQueueConfigEntryId({ services: {} });
+
+        let nextResponse = /** @type {any} */ ({
+          response: { lyrics: "Plain lyric line", lrc_lyrics: "   \n  ", parsed_lrc_lyrics: null },
+        });
+        const wsCalls = /** @type {any[]} */ ([]);
+        mockHost.hass = {
+          user: { is_admin: true },
+          services: { mass_queue: { get_track_lyrics: { fields: {} } } },
+          connection: {
+            sendMessagePromise: async (/** @type {any} */ msg) => {
+              wsCalls.push(msg);
+              if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+                return [{ entry_id: "mq_entry_v110_plain" }];
+              }
+              if (msg.type === "call_service" && msg.service === "get_track_lyrics") {
+                return nextResponse;
+              }
+              return {};
+            },
+          },
+        };
+        mockHost._isMassQueueIntegrationAvailable = async () => true;
+        mockHost.config = { lyrics_source: "mass" };
+        mockHost.currentEntityId = "media_player.ma_bedroom";
+
+        try {
+          const controller = new LyricsController(/** @type {any} */ (mockHost));
+          const token1 = Symbol("token_plain");
+          controller.currentFetchToken = token1;
+          const plainRes = await controller.getMassLyrics(
+            /** @type {any} */ ({ attributes: { media_content_id: "library://track/1001" } }),
+            token1
+          );
+          assert.strictEqual(plainRes?.length, 1);
+          assert.strictEqual(plainRes?.[0]?.text, "Plain lyric line");
+          assert.strictEqual(plainRes?.[0]?.time, null);
+
+          nextResponse = { response: { lyrics: null, lrc_lyrics: null, parsed_lrc_lyrics: null } };
+          const token2 = Symbol("token_empty");
+          controller.currentFetchToken = token2;
+          const emptyRes = await controller.getMassLyrics(
+            /** @type {any} */ ({ attributes: { media_content_id: "library://track/1002" } }),
+            token2
+          );
+          assert.deepStrictEqual(emptyRes, []);
+          // Must not fall back to send_command when get_track_lyrics succeeded with empty lyrics
+          assert.strictEqual(
+            wsCalls.filter((c) => c.type === "call_service" && c.service === "send_command").length,
+            0
+          );
+        } finally {
+          fakeNow += 60_000;
+          await getMassQueueConfigEntryId({ services: {} });
+          dateMock.mock.restore();
+        }
+      });
+
+      it("falls back to legacy send_command flow if mass_queue.get_track_lyrics throws", async () => {
+        const { getMassQueueConfigEntryId } = await import("../src/search-sheet.js");
+        let fakeNow = Date.now() + 600_000;
+        const dateMock = mock.method(Date, "now", () => fakeNow);
+        await getMassQueueConfigEntryId({ services: {} });
+
+        const wsCalls = /** @type {any[]} */ ([]);
+        mockHost.hass = {
+          user: { is_admin: true },
+          services: { mass_queue: { get_track_lyrics: { fields: {} } } },
+          connection: {
+            sendMessagePromise: async (/** @type {any} */ msg) => {
+              wsCalls.push(msg);
+              if (msg.type === "config_entries/get" && msg.domain === "mass_queue") {
+                return [{ entry_id: "mq_entry_v110_fallback" }];
+              }
+              if (msg.type === "call_service" && msg.service === "get_track_lyrics") {
+                throw new Error("Service validation failed");
+              }
+              if (msg.type === "call_service" && msg.service === "send_command") {
+                if (msg.service_data?.command === "music/item_by_uri") {
+                  return { response: { result: { item_id: "1003", uri: "library://track/1003" } } };
+                }
+                if (msg.service_data?.command === "metadata/get_track_lyrics") {
+                  return { response: { result: ["", "[00:03.00] Fallback lyric line"] } };
+                }
+              }
+              return {};
+            },
+          },
+        };
+        mockHost._isMassQueueIntegrationAvailable = async () => true;
+        mockHost.config = { lyrics_source: "mass" };
+        mockHost.currentEntityId = "media_player.ma_bedroom";
+
+        try {
+          const controller = new LyricsController(/** @type {any} */ (mockHost));
+          const token = Symbol("token_fallback");
+          controller.currentFetchToken = token;
+
+          const result = await controller.getMassLyrics(
+            /** @type {any} */ ({ attributes: { media_content_id: "library://track/1003" } }),
+            token
+          );
+
+          assert.strictEqual(result?.length, 1);
+          assert.strictEqual(result?.[0]?.text, "Fallback lyric line");
+          const servicesCalled = wsCalls
+            .filter((c) => c.type === "call_service")
+            .map((c) => c.service);
+          assert.deepStrictEqual(servicesCalled, [
+            "get_track_lyrics",
+            "send_command",
+            "send_command",
+          ]);
+        } finally {
+          fakeNow += 60_000;
+          await getMassQueueConfigEntryId({ services: {} });
+          dateMock.mock.restore();
+        }
+      });
     });
   });
 });

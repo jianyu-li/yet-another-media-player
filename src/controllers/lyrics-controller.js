@@ -510,6 +510,71 @@ export class LyricsController {
   }
 
   /**
+   * Attempts a single-round-trip fetch via `mass_queue.get_track_lyrics` (v1.1.0+).
+   * Returns a parsed lyrics array (possibly empty) when handled or cancelled, or `null`
+   * when the service is unavailable or errors so the caller can fall back to `send_command`.
+   * @param {string} trackUri
+   * @param {string} mqConfigEntryId
+   * @param {symbol} fetchToken
+   * @returns {Promise<LyricsLine[] | null>}
+   */
+  async _fetchMassLyricsDirect(trackUri, mqConfigEntryId, fetchToken) {
+    const host = this.host;
+    const getTrackLyricsSchema = host?.hass?.services?.mass_queue?.get_track_lyrics;
+    if (!getTrackLyricsSchema || mqConfigEntryId === "auto") return null;
+
+    let maUsername = null;
+    if (
+      getTrackLyricsSchema?.fields?.username &&
+      typeof host._resolveMusicAssistantUsername === "function"
+    ) {
+      try {
+        const resolvedUser = await host._resolveMusicAssistantUsername(host._selectedIndex);
+        if (this.currentFetchToken !== fetchToken) return [];
+        if (typeof resolvedUser === "string" && resolvedUser.trim() !== "") {
+          maUsername = resolvedUser.trim();
+        }
+      } catch {
+        maUsername = null;
+      }
+    }
+
+    try {
+      const directRes = await host.hass.connection.sendMessagePromise({
+        type: "call_service",
+        domain: "mass_queue",
+        service: "get_track_lyrics",
+        service_data: {
+          config_entry_id: mqConfigEntryId,
+          uri: trackUri,
+          lyrics_type: "all",
+          ...(maUsername ? { username: maUsername } : {}),
+        },
+        return_response: true,
+      });
+      if (this.currentFetchToken !== fetchToken) return [];
+
+      const directPayload = unwrapMassQueueCommandResponse(directRes);
+      if (directPayload && typeof directPayload === "object") {
+        const lrcCandidate =
+          typeof directPayload.lrc_lyrics === "string" && directPayload.lrc_lyrics.trim() !== ""
+            ? directPayload.lrc_lyrics
+            : "";
+        const plainCandidate =
+          typeof directPayload.lyrics === "string" && directPayload.lyrics.trim() !== ""
+            ? directPayload.lyrics
+            : "";
+        const lrcString = lrcCandidate || plainCandidate;
+        return lrcString ? parseLrc(lrcString) : [];
+      }
+      return [];
+    } catch (_directErr) {
+      if (this.currentFetchToken !== fetchToken) return [];
+      return null;
+    }
+  }
+
+  /**
    * Internal helper to fetch lyrics from Music Assistant.
    * @param {HassEntity} activeState
    * @param {symbol} fetchToken
@@ -544,9 +609,14 @@ export class LyricsController {
         typeof host._resolveTemplateAtActionTime === "function"
           ? await host._resolveTemplateAtActionTime(searchEntityIdTemplate, host.currentEntityId)
           : host.currentEntityId;
+      if (this.currentFetchToken !== fetchToken) return [];
 
       const mqConfigEntryId = await getMassQueueConfigEntryId(host.hass, searchEntityId);
+      if (this.currentFetchToken !== fetchToken) return [];
       if (!mqConfigEntryId) return [];
+
+      const directResult = await this._fetchMassLyricsDirect(trackUri, mqConfigEntryId, fetchToken);
+      if (directResult !== null) return directResult;
 
       const trackMsg = {
         type: "call_service",
