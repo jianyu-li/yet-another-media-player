@@ -18,7 +18,7 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-plugin-lit": "^2.4.0",
-    "globals": "^17.15.0",
+    "globals": "^17.15.1",
     "prettier": "^3.10.3",
     "rollup": "^4.71.1",
     "rollup-plugin-esbuild": "^6.2.1",
